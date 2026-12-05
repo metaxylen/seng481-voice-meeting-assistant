@@ -164,7 +164,7 @@ def parse_client_message(raw: str) -> ClientMessage:
 
 
 def validate_join(msg: JoinMessage) -> None:
-    if not _ROOM_ID_RE.match(msg.room_id):
+    if not _ROOM_ID_RE.fullmatch(msg.room_id):
         raise ProtocolError(ErrorCode.INVALID_ROOM_ID, "room_id must be 1-40 of A-Z a-z 0-9 _ -")
     if not 1 <= len(msg.name.strip()) <= 30:
         raise ProtocolError(ErrorCode.INVALID_NAME, "name must be 1-30 characters")
