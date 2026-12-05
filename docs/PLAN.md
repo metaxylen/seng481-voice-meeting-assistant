@@ -31,6 +31,9 @@ Inputs the spec implies but that are easy to forget. Each line names the task wh
 3. A participant disconnects in the middle of an utterance being processed: no crash, other participants still get the translation (T-10).
 4. Three or more participants where two share a language: the translator runs once per distinct target language, same-language peers get `translated: false` (T-10).
 5. Browser sends a MIME type the backend does not expect (Safari `audio/mp4`): decoding works or fails with `audio_empty`, never a server crash (T-05, T-10).
+6. Joining a room whose meeting already ended: rejected with `meeting_ended` (T-09). Use a fresh room name for each meeting or rehearsal.
+7. Idle rooms are removed after `ROOM_TTL_MINUTES`; rooms that still have people in them are never removed (T-08, T-09).
+8. Model crash while transcribing: `stt_failed`, not `audio_empty` (T-10).
 
 ## How to use this plan
 
@@ -51,7 +54,7 @@ Workstreams are a suggestion so each person has a home area. People still claim 
 | C | Backend rooms and WebSocket | T-01, T-02, T-04, T-07, T-08, T-09, T-10, T-16, T-24 |
 | D | Frontend UI | T-03, T-11, T-12, T-14, T-17, T-19, T-20, T-21, T-25 |
 | E | Summary and text-to-speech | T-18, T-23 |
-| F | Evaluation, report, demo | T-26, T-27, T-28, T-29, T-31, T-32 |
+| F | Evaluation, report, demo | T-26, T-27, T-28, T-29, T-31 |
 | All | Integration | T-15, T-30, T-33 |
 
 ## Progress table
@@ -70,7 +73,7 @@ Priority: **Must** = core pipeline, rooms, subtitles, transcript, CI, evaluation
 | T-06 | Translator interface, mock, NLLB | 1 | Must | T-02 | DONE | Alparslan | task/T-06-translate | 2026-12-05 |
 | T-07 | Protocol message models | 1 | Must | T-02 | DONE | Alparslan | task/T-01-backend-skeleton | 2026-12-05 |
 | T-08 | In-memory rooms and RoomManager | 1 | Must | T-07 | DONE | Alparslan | task/T-08-rooms | 2026-12-05 |
-| T-09 | WebSocket endpoint: join, leave, participants | 1 | Must | T-08 | TODO | - | - | - |
+| T-09 | WebSocket endpoint: join, leave, participants | 1 | Must | T-05, T-06, T-08 | TODO | - | - | - |
 | T-10 | Utterance pipeline wired to the WebSocket | 1 | Must | T-05, T-06, T-09 | TODO | - | - | - |
 | T-11 | Frontend protocol types and useRoomSocket | 1 | Must | T-03, T-07 | DONE | Alparslan | task/T-03-frontend-skeleton | 2026-12-05 |
 | T-12 | Frontend join screen | 1 | Must | T-11 | DONE | Alparslan | task/T-03-frontend-skeleton | 2026-12-05 |
@@ -79,12 +82,12 @@ Priority: **Must** = core pipeline, rooms, subtitles, transcript, CI, evaluation
 | T-15 | MVP integration check | 1 | Must | T-10, T-14 | TODO | - | - | - |
 | T-33 | Optional: demo on several devices over HTTPS | 2 | Could | T-15 | TODO | - | - | - |
 | T-16 | Transcript store and download endpoint | 2 | Must | T-10 | TODO | - | - | - |
-| T-17 | Frontend transcript download and end-meeting button | 2 | Must | T-14, T-16 | TODO | - | - | - |
+| T-17 | Frontend transcript download link | 2 | Must | T-14, T-16 | TODO | - | - | - |
 | T-18 | Summary backend and end_meeting handling | 2 | Should | T-16 | TODO | - | - | - |
 | T-19 | Frontend end-of-meeting screen with summary | 2 | Should | T-17, T-18 | TODO | - | - | - |
 | T-20 | Frontend error handling and reconnect | 2 | Should | T-14 | TODO | - | - | - |
 | T-21 | Frontend visual polish | 2 | Could | T-14 | TODO | - | - | - |
-| T-22 | Enable a third language (bonus) | 2 | Could | T-06, T-12 | TODO | - | - | - |
+| T-22 | Enable a third language (bonus) | 2 | Could | T-10, T-12 | TODO | - | - | - |
 | T-23 | Synthesizer interface, mock, ElevenLabs | 3 | Could | T-02 | TODO | - | - | - |
 | T-24 | TTS wiring: tts flag and tts_audio message | 3 | Could | T-10, T-23 | TODO | - | - | - |
 | T-25 | Frontend read-aloud toggle and audio playback | 3 | Could | T-14, T-24 | TODO | - | - | - |
@@ -93,19 +96,18 @@ Priority: **Must** = core pipeline, rooms, subtitles, transcript, CI, evaluation
 | T-28 | Evaluation: latency measurement | 4 | Must | T-10, T-26 | TODO | - | - | - |
 | T-29 | Evaluation report: table and slide | 4 | Must | T-26, T-27, T-28 | TODO | - | - | - |
 | T-30 | Final integration test with real models | 5 | Must | T-15, T-19 | TODO | - | - | - |
-| T-31 | Demo script, slides outline, rehearsal checklist | 5 | Must | T-30, T-29 | TODO | - | - | - |
-| T-32 | Demo-day checklist and fallback plan | 5 | Must | T-31 | TODO | - | - | - |
+| T-31 | Demo script, slides outline, demo-day checklist | 5 | Must | T-30, T-29 | TODO | - | - | - |
 
 ## Phases and parallel work
 
 | Phase | Goal | Can run in parallel |
 | --- | --- | --- |
 | 0 Setup | Both skeletons build; CI is green without models | T-01 and T-03 start together; T-02 after T-01; T-04 after both |
-| 1 MVP | Record, transcribe, translate, show subtitles in one room | After T-02: T-05, T-06, T-07 in parallel. After T-07: T-08 then T-09. Frontend T-11 (after T-03, T-07), T-13 (after T-03) in parallel with backend work. T-10 needs T-05, T-06, T-09. T-14 needs T-11, T-12, T-13. Then T-15. |
-| 2 Meeting features | Multi-user polish, transcript, summary, errors | T-16 then T-18 (backend); T-20, T-21, T-22 can run any time after their dependencies, in parallel with T-16/T-18; T-17 and T-19 follow the backend tasks; T-33 (optional) after T-15 |
+| 1 MVP | Record, transcribe, translate, show subtitles in one room | After T-02: T-05, T-06, T-07 in parallel. After T-07: T-08. T-09 needs T-05, T-06 and T-08. Frontend T-11 (after T-03, T-07), T-13 (after T-03) in parallel with backend work. T-10 needs T-09. T-14 needs T-11, T-12, T-13. Then T-15. |
+| 2 Meeting features | Multi-user polish, transcript, summary, errors | T-16 then T-18 (backend); T-20, T-21, T-22 can run any time after their dependencies, in parallel with T-16/T-18; T-17 follows T-16 and T-19 follows T-17 and T-18; T-33 (optional) after T-15 |
 | 3 Text-to-speech | ElevenLabs read-aloud | T-23 can start right after T-02, even during Phase 1; T-24 after T-10; T-25 after T-24 |
 | 4 Evaluation | WER, BLEU, latency, report | T-26, T-27 start as soon as T-05 and T-06 are DONE; T-28 after T-10 and T-26; T-29 last |
-| 5 Demo | Integration test, script, rehearsal | T-30, then T-31, then T-32 |
+| 5 Demo | Integration test, script, checklist, rehearsal | T-30, then T-31 |
 
 Interface summary used by many tasks (details in each task):
 
@@ -444,22 +446,27 @@ Expected: `11 passed`.
 
 ### T-09: WebSocket endpoint: join, leave, participants
 
-**Goal:** `/ws` accepts `join`, announces participants, handles `leave` and disconnects, and reports errors with the codes in DESIGN.md.
+**Goal:** `/ws` accepts `join`, announces participants, handles `leave` and disconnects, and reports errors with the codes in DESIGN.md. This task also wires CORS, the `/ws` route and the room cleanup.
 
-**Depends on:** T-08. **Workstream:** C.
+**Depends on:** T-05, T-06, T-08. **Workstream:** C.
 
 **Files:**
 - Create: `backend/app/services.py`, `backend/tests/test_ws_join.py`
 - Modify: `backend/app/main.py`
 
 **Interfaces:**
-- Produces in `app/services.py`: `@dataclass class Services: settings: Settings; rooms: RoomManager; transcriber: Transcriber | None = None; translator: Translator | None = None; synthesizer: Synthesizer | None = None` (annotate the optional ones with `TYPE_CHECKING` imports or `Any` so this task does not need T-05/T-06); `build_services(settings: Settings) -> Services` builds `RoomManager()` only for now.
-- Modifies `create_app(settings: Settings | None = None, services: Services | None = None) -> FastAPI`: stores `app.state.services`; adds CORS middleware with `settings.allowed_origins_list`; adds `@app.websocket("/ws")`.
-- WebSocket behavior: accept; first message must parse (`parse_client_message`) and be `join`, else send `error` `not_joined` (or `bad_message` for garbage) and keep waiting up to a few messages, then close with code 1008 after 5 bad attempts; `validate_join`; `language` must be in `settings.supported_language_codes` else `unsupported_language`; on `RoomError` send its code; on success send `joined` to the new client, then `participants` to everyone (using `room.broadcast`); on `leave` or `WebSocketDisconnect` remove the participant, broadcast `participants` to those who remain and call `rooms.delete_if_empty`. Messages other than `join`, `leave` after joining are accepted but ignored until later tasks add handlers (T-10, T-18); a second `join` on the same socket gives `bad_message`.
-- Helper: `async def send_json(websocket, message: dict) -> None` in `main.py` (used as the participant's `send`).
+- Produces in `app/services.py`: `@dataclass class Services: settings: Settings; rooms: RoomManager; transcriber: Transcriber; translator: Translator; synthesizer: Any | None = None` (`synthesizer` is filled in by T-24); `build_services(settings: Settings) -> Services` builds `RoomManager()`, `get_transcriber(settings)` and `get_translator(settings)` (constructing them is cheap: models load on first use).
+- Modifies `create_app(settings: Settings | None = None, services: Services | None = None) -> FastAPI`: uses `get_settings()` and `build_services(settings)` for the missing arguments; stores `app.state.services`; adds CORS middleware with `settings.allowed_origins_list` (this is the only place CORS is set up; T-16 relies on it); adds `@app.websocket("/ws")`.
+- WebSocket behavior:
+  - accept; the first valid message must be `join`. A message that does not parse gets `error` `bad_message`; a valid message other than `join` gets `not_joined`. The socket stays open and keeps waiting; after 5 such bad attempts close it with code 1008.
+  - on `join`: `validate_join`; `language` must be in `settings.supported_language_codes` else `unsupported_language`; then `services.rooms.cleanup_expired(time.time(), settings.room_ttl_minutes)` (this is the only place idle rooms are removed: no background task, every join does the check); then `room = rooms.get_or_create(room_id)`; if `room.ended` send `meeting_ended` (an ended room takes no new joins; use a new room name for a new meeting); then `room.add_participant(...)` and on `RoomError` send its code. A failed join calls `rooms.delete_if_empty(room_id)`.
+  - on success: `room.touch()`, send `joined` to the new client, then `participants` to everyone with `room.broadcast`.
+  - on `leave` or `WebSocketDisconnect`: remove the participant, `room.touch()`, broadcast `participants` to those who remain, call `rooms.delete_if_empty`.
+  - after joining, `utterance` and `end_meeting` are accepted but ignored until T-10 and T-18 add handlers; a second `join` on the same socket gives `bad_message`.
+- Helper: `async def send_json(websocket, message: dict) -> None` in `main.py` (used as the participant's `send`). Messages are built with the protocol models and `protocol.to_json`.
 
-- [ ] **Step 1:** Write failing tests (see Tests) using `TestClient(create_app()).websocket_connect("/ws")`.
-- [ ] **Step 2:** Create `services.py` and call `build_services` inside `create_app`.
+- [ ] **Step 1:** Write failing tests (see Tests) using `TestClient(create_app()).websocket_connect("/ws")`. Reach the rooms in tests through `app.state.services.rooms`.
+- [ ] **Step 2:** Create `services.py` and call `build_services` inside `create_app`; add the CORS middleware.
 - [ ] **Step 3:** Implement the `/ws` endpoint loop.
 - [ ] **Step 4:** Run tests; then start the server and connect by hand with `python -m websockets ws://localhost:8000/ws` (the `websockets` package comes with `uvicorn[standard]`) and send a join message.
 
@@ -473,16 +480,18 @@ Expected: `11 passed`.
 - `test_message_before_join_gives_not_joined`: sending `{"type":"end_meeting"}` first gives `not_joined`.
 - `test_garbage_gives_bad_message_and_connection_stays_open`: send `"not json"`, receive `bad_message`, then a valid join still works.
 - `test_invalid_room_id_error`: `room_id: "bad room"` gives `invalid_room_id`.
+- `test_join_ended_room_gets_meeting_ended_error`: after the first client joined `demo`, set `app.state.services.rooms.get("demo").ended = True`; a second join to `demo` receives `error` with `code == "meeting_ended"`.
+- `test_join_removes_expired_idle_rooms`: before connecting, create `rooms.get_or_create("old")` and set its `last_activity = 0`; after a client joins `demo`, `rooms.get("old") is None`.
 
 **Verify:** `cd backend && python -m pytest -q tests/test_ws_join.py`
-Expected: `9 passed`.
+Expected: `11 passed`.
 
 **Definition of done:**
 - [ ] Verify command passes; full test run and `ruff check .` pass.
 - [ ] Manual check with `python -m websockets` shows `joined` and `participants`.
 - [ ] After the PR is merged, the row is set to `DONE` by a direct one-row push to `main` (`AGENTS.md` section 3, step 11).
 
-**Common mistakes:** not catching `WebSocketDisconnect` (the server logs a traceback and never cleans up the participant); sending on a closed socket; forgetting CORS is not needed for WebSockets but is needed for the transcript download (T-16); blocking the event loop.
+**Common mistakes:** not catching `WebSocketDisconnect` (the server logs a traceback and never cleans up the participant); sending on a closed socket; forgetting CORS (browsers block the transcript download in T-16 without it; WebSockets themselves do not need it); blocking the event loop.
 
 ### T-10: Utterance pipeline wired to the WebSocket
 
@@ -492,20 +501,22 @@ Expected: `9 passed`.
 
 **Files:**
 - Create: `backend/app/pipeline.py`, `backend/tests/test_pipeline.py`, `backend/tests/test_ws_utterance.py`
-- Modify: `backend/app/services.py` (`build_services` now sets `transcriber=get_transcriber(settings)` and `translator=get_translator(settings)`), `backend/app/main.py` (handle `utterance`)
+- Modify: `backend/app/main.py` (handle `utterance`), `backend/app/stt.py` (narrow the error wrapping, see below), `backend/tests/test_stt.py`
 
 **Interfaces:**
 - Produces in `app/pipeline.py`:
   - `async def process_utterance(room: Room, speaker: Participant, msg: UtteranceMessage, services: Services) -> None`
-  - Behavior in order: decode `msg.audio_b64` (invalid base64 or empty gives `error` `audio_empty` to the speaker); reject decoded size above `settings.max_audio_bytes` with `audio_too_large`; reject `msg.duration_ms > settings.max_utterance_seconds * 1000` with `audio_too_large`; reject when `room.ended` with `meeting_ended`; run `services.transcriber.transcribe(...)` via `asyncio.to_thread` inside `async with model_semaphore` (module-level helper `get_model_semaphore(size: int) -> asyncio.Semaphore` creating one semaphore per event loop and size); `AudioDecodeError` gives `audio_empty`, other exceptions give `stt_failed`; empty text gives `no_speech`; send `transcript` to the speaker; for each distinct target language from `room.target_languages(speaker.participant_id)` that differs from the speaker's, translate once (thread plus semaphore); a failure gives `translation_failed` to the speaker and the pipeline stops; send one `translation` message per other participant (same-language peers get `translated: false` and the source text); fill `timings_ms`; append `TranscriptEntry` to `room.entries` with every translation produced plus the source text under `source_language`; call `room.touch()`.
-  - Every `error` message sets `utterance_id` to `msg.utterance_id`.
+  - Behavior in order: reject when `room.ended` with `meeting_ended`; decode `msg.audio_b64` (invalid base64 or empty gives `error` `audio_empty` to the speaker); reject decoded size above `settings.max_audio_bytes` with `audio_too_large`; reject `msg.duration_ms > settings.max_utterance_seconds * 1000` with `audio_too_large`; run `services.transcriber.transcribe(...)` via `asyncio.to_thread` inside `async with model_semaphore` (module-level helper `get_model_semaphore(size: int) -> asyncio.Semaphore` creating one semaphore per event loop and size); `AudioDecodeError` gives `audio_empty`, other exceptions give `stt_failed`; empty text gives `no_speech`; send `transcript` to the speaker; for each distinct target language from `room.target_languages(speaker.participant_id)` that differs from the speaker's, translate once (thread plus semaphore); a failure gives `translation_failed` to the speaker and the pipeline stops; send one `translation` message per other participant (same-language peers get `translated: false` and the source text); fill `timings_ms`; append `TranscriptEntry` to `room.entries` with every translation produced plus the source text under `source_language`; call `room.touch()`.
+  - Every `error` message sets `utterance_id` to `msg.utterance_id`. The speaker may have left while the models ran: send to the speaker through a small helper that swallows send errors, and send to the others with `room.broadcast`-style isolation (one failing `send` never stops the rest).
+  - Models are not thread-safe: `NllbTranslator` shares one tokenizer (`src_lang` is set per call) and both model classes load lazily without a lock. They are safe only because the semaphore keeps `MODEL_CONCURRENCY` at 1. Write this as a comment above `get_model_semaphore`; never raise the setting above 1.
+- Modifies `stt.py`: in `FasterWhisperTranscriber.transcribe` only the `model.transcribe(...)` call (it decodes the audio when it starts) is wrapped in `AudioDecodeError`; errors raised while iterating `segments` (a model crash) now propagate unchanged, so the pipeline reports them as `stt_failed` (T-05 wrapped everything, which made `stt_failed` unreachable for the real model).
 - WebSocket: in the `/ws` loop, an `utterance` message from a joined client starts `process_utterance` as an `asyncio.create_task` so the socket keeps reading; keep a reference to the task so exceptions are logged, not lost.
 
 - [ ] **Step 1:** Write the failing pipeline tests with fake participants (list-appending `send`) and `Services` built with `MockTranscriber`/`MockTranslator`; run `process_utterance` with `asyncio.run`.
 - [ ] **Step 2:** Implement `process_utterance`.
-- [ ] **Step 3:** Wire `build_services` and the WebSocket handler.
+- [ ] **Step 3:** Narrow the error wrapping in `stt.py` and add its two tests; wire the WebSocket handler (`build_services` already builds the transcriber and translator since T-09).
 - [ ] **Step 4:** Write the WebSocket tests with `TestClient` and two sockets.
-- [ ] **Step 5:** Run everything; then run the real models once by hand with `MOCK_MODELS=0` and a short recorded sentence, using `python -m websockets` or the frontend after T-15.
+- [ ] **Step 5:** Run everything; then run the real models once by hand with `MOCK_MODELS=0` and a short recorded sentence, using `python -m websockets` or the frontend after T-15. Also call `FasterWhisperTranscriber("tiny","cpu","int8").transcribe(b"not audio", "audio/webm", "en")` in a Python shell: it must raise `AudioDecodeError`. If it only fails while the segments are iterated, keep the old catch-all in `stt.py`, say so in the PR, and accept that `stt_failed` then only comes from other transcribers.
 
 **Tests:** `tests/test_pipeline.py`:
 - `test_speaker_gets_transcript_and_other_gets_translation`: speaker `tr`, other `en`; speaker's list has one `transcript` with `text == "mock transcript"`; other's list has one `translation` with `text == "[en] mock transcript"`, `translated is True`, `source_language == "tr"`, `target_language == "en"`.
@@ -521,18 +532,22 @@ Expected: `9 passed`.
 - `test_entry_saved_with_all_translations`: `room.entries[0].translations == {"tr": "mock transcript", "en": "[en] mock transcript"}`.
 - `test_timings_present`: `timings_ms` has integer `stt`, `translate`, `total`.
 
+`tests/test_stt.py` (two new fast tests that set `transcriber._model` to a fake object):
+- `test_faster_whisper_decode_error_becomes_audio_decode_error`: the fake `transcribe` raises `ValueError`; `pytest.raises(AudioDecodeError)`.
+- `test_faster_whisper_model_crash_is_not_a_decode_error`: the fake `transcribe` returns an iterator that raises `RuntimeError` and an `info` object; `pytest.raises(RuntimeError)`.
+
 `tests/test_ws_utterance.py`:
 - `test_end_to_end_two_clients`: two sockets join (`tr`, `en`); the first sends an `utterance` with base64 of `b"hello"`; first receives `transcript`, second receives `translation` with `text == "[en] mock transcript"`.
 
-**Verify:** `cd backend && python -m pytest -q tests/test_pipeline.py tests/test_ws_utterance.py`
-Expected: `13 passed`.
+**Verify:** `cd backend && python -m pytest -q tests/test_stt.py tests/test_pipeline.py tests/test_ws_utterance.py`
+Expected: `20 passed` (7 + 12 + 1).
 
 **Definition of done:**
 - [ ] Verify command passes; full test run and `ruff check .` pass.
 - [ ] The manual real-model run produced a real transcript and translation (paste both in the PR).
 - [ ] After the PR is merged, the row is set to `DONE` by a direct one-row push to `main` (`AGENTS.md` section 3, step 11).
 
-**Common mistakes:** calling the Whisper or NLLB function directly in `async def` (blocks every other participant); translating once per participant instead of once per language; sending the translation to the speaker; raising inside the background task so the user sees nothing (catch and send an `error`).
+**Common mistakes:** calling the Whisper or NLLB function directly in `async def` (blocks every other participant); translating once per participant instead of once per language; sending the translation to the speaker; raising inside the background task so the user sees nothing (catch and send an `error`); raising `MODEL_CONCURRENCY` above 1 (the model classes are not thread-safe).
 
 ### T-11: Frontend protocol types and useRoomSocket
 
@@ -651,7 +666,7 @@ Expected: all pass (`4` new tests). Manual: hold the button, speak, release, hea
 **Depends on:** T-11, T-12, T-13. **Workstream:** D.
 
 **Files:**
-- Create: `frontend/app/room/[roomId]/page.tsx`, `frontend/components/SubtitleList.tsx`, `frontend/components/ParticipantList.tsx`, `frontend/components/ErrorBanner.tsx`
+- Create: `frontend/app/room/[roomId]/page.tsx` (a thin wrapper), `frontend/components/RoomClient.tsx` (reads the join info, picks live or demo room), `frontend/components/RoomScreen.tsx` (the room layout), `frontend/components/SubtitleList.tsx`, `frontend/components/ParticipantList.tsx`, `frontend/components/ErrorBanner.tsx`; demo mode: `frontend/lib/demo.ts`, `frontend/lib/useDemoRoom.ts` (open `/room/demo?demo=1`, dev only, no backend needed; it does not replace the real check in T-15)
 
 **Interfaces:**
 - Consumes: `loadJoinInfo`, `useRoomSocket`, `PushToTalkButton`, `blobToBase64` (T-11, T-13).
@@ -691,7 +706,7 @@ Expected: all pass. Manual: two windows, mock subtitle `[en] mock transcript` sh
 
 - [ ] **Step 1:** Copy `.env.example` to `backend/.env` (leave keys empty); set `MOCK_MODELS=0`. Check disk space: `df -h` (first run downloads Whisper `small` about 0.5 GB and NLLB about 2.5 GB; see TECH-NOTES).
 - [ ] **Step 2:** `cd backend && pip install -r requirements-models.txt` then `uvicorn app.main:app --port 8000`. Watch the log: the first utterance loads the models and is slow; the second is the realistic one.
-- [ ] **Step 3:** `cd frontend && npm run dev`. Open `http://localhost:3000` in two windows on this one laptop (one normal and one private window, or two browsers, so each gets its own microphone permission; wear headphones). Join room `demo`: one as Turkish, one as English.
+- [ ] **Step 3:** `cd frontend && npm run dev`. Do not use demo mode (`?demo=1`) here: it has no backend. Open `http://localhost:3000` in two windows on this one laptop (one normal and one private window, or two browsers, so each gets its own microphone permission; wear headphones). Join room `demo`: one as Turkish, one as English.
 - [ ] **Step 4:** Say five Turkish sentences and five English sentences. Record in `docs/MVP-CHECK.md`: what you said, what Whisper heard (the `transcript`), what the other side saw, and the `timings_ms.total` of each.
 - [ ] **Step 5:** Try one failure on purpose: stay silent for a press; deny the microphone permission once.
 - [ ] **Step 6:** File each bug you find as a new row in the "Open items" section of this plan (or fix it now if it is small).
@@ -748,7 +763,7 @@ Expected: at least `1`.
 
 **Files:**
 - Create: `backend/app/transcript_export.py`, `backend/tests/test_transcript_export.py`, `backend/tests/test_transcript_endpoint.py`
-- Modify: `backend/app/main.py` (route `GET /rooms/{room_id}/transcript`)
+- Modify: `backend/app/main.py` (route `GET /rooms/{room_id}/transcript`; read the room with `app.state.services.rooms.get(room_id)`)
 
 **Interfaces:**
 - Produces in `app/transcript_export.py`: `render_transcript_txt(entries: list[TranscriptEntry], language: str, tz: tzinfo | None = None) -> str`: one line per entry, `[HH:MM:SS] Speaker: text`, joined with `\n`, final newline; `text` is `entry.translations[language]` if present, else `entry.source_text`; time from `entry.ts` in `tz` (default local time); an empty list returns `""`.
@@ -780,23 +795,23 @@ Expected: `7 passed`.
 
 **Common mistakes:** putting non-ASCII file names in the header (the file name only uses the room id and language code); forgetting the room still exists after everyone left (T-08 keeps rooms with entries); returning JSON instead of plain text.
 
-### T-17: Frontend transcript download and end-meeting button
+### T-17: Frontend transcript download link
 
-**Goal:** an "End meeting" button that sends `end_meeting`, and a link that downloads the transcript.
+**Goal:** a link in the room header that downloads the transcript in the user's language. (The "End meeting" button already exists in `RoomScreen.tsx` from T-14, with a tap-again confirmation; leave it as it is.)
 
 **Depends on:** T-14, T-16. **Workstream:** D.
 
 **Files:**
 - Create: `frontend/lib/transcriptUrl.ts`, `frontend/lib/transcriptUrl.test.ts`
-- Modify: `frontend/app/room/[roomId]/page.tsx`
+- Modify: `frontend/components/RoomScreen.tsx`
 
 **Interfaces:**
 - Produces: `buildTranscriptUrl(baseUrl: string, roomId: string, language: string): string` returning `${baseUrl}/rooms/${encodeURIComponent(roomId)}/transcript?lang=${encodeURIComponent(language)}`.
-- Room page: button "End meeting" calls `endMeeting()` from `useRoomSocket`; a "Download transcript" link (`<a href={buildTranscriptUrl(BACKEND_HTTP_URL, roomId, language)} download>`) is visible in the room header at any time.
+- `RoomScreen`: a "Download transcript" link (`<a href={buildTranscriptUrl(BACKEND_HTTP_URL, roomId, language)} download>`) in the room header, visible at any time. `RoomScreen` needs the user's language: pass it as a new prop `language` from `RoomClient` (`info.language`; the demo room passes `"en"`).
 
 - [ ] **Step 1:** Write the failing test, then implement `buildTranscriptUrl`.
-- [ ] **Step 2:** Add both controls to the room page; End meeting asks `confirm("End the meeting for everyone?")` first.
-- [ ] **Step 3:** Run lint, tests, build; try a download in the browser.
+- [ ] **Step 2:** Add the link and the `language` prop.
+- [ ] **Step 3:** Run lint, tests, build; try a download in the browser after a short conversation.
 
 **Tests:** `lib/transcriptUrl.test.ts`:
 - `builds the transcript url`: `buildTranscriptUrl("http://localhost:8000","demo","tr") === "http://localhost:8000/rooms/demo/transcript?lang=tr"`.
@@ -873,14 +888,14 @@ Expected: `12 passed`.
 
 **Files:**
 - Create: `frontend/components/MeetingEndedPanel.tsx`
-- Modify: `frontend/app/room/[roomId]/page.tsx`
+- Modify: `frontend/components/RoomScreen.tsx` (replace the placeholder "Meeting ended" block that T-14 left)
 
 **Interfaces:**
 - Produces: `MeetingEndedPanel` props `{summary: SummaryMessage | null; transcriptUrl: string; onLeave: () => void}`. While `summary` is `null` it shows "Writing the summary...". When `summary.backend === "extractive"` it shows the label "Basic summary (no AI key)".
-- Room page: when `useRoomSocket(...).ended` is true, render `MeetingEndedPanel` instead of the controls; Leave clears the stored join info and navigates to `/`.
+- `RoomScreen`: when `room.ended` is true, render `MeetingEndedPanel` instead of the controls (it already switches on `room.ended`); the transcript URL comes from `buildTranscriptUrl` (T-17); Leave calls `room.leave()` and navigates to `/`.
 
 - [ ] **Step 1:** Build the panel following the end-of-meeting wireframe in DESIGN.md section 12.
-- [ ] **Step 2:** Wire it into the room page.
+- [ ] **Step 2:** Wire it into `RoomScreen`.
 - [ ] **Step 3:** Run a mock meeting with two windows, press End meeting in one, and see the panel in both.
 - [ ] **Step 4:** Run lint, tests, build.
 
@@ -905,12 +920,12 @@ Expected: all pass (`2` new tests). Manual: two windows end the meeting and show
 
 **Files:**
 - Create: `frontend/lib/errorMessages.ts`, `frontend/lib/errorMessages.test.ts`
-- Modify: `frontend/app/room/[roomId]/page.tsx`, `frontend/components/ErrorBanner.tsx`, `frontend/lib/useRoomSocket.ts`, `frontend/components/PushToTalkButton.tsx`, `frontend/components/JoinForm.tsx`
+- Modify: `frontend/components/RoomClient.tsx`, `frontend/components/RoomScreen.tsx`, `frontend/components/ErrorBanner.tsx`, `frontend/lib/useRoomSocket.ts`, `frontend/components/PushToTalkButton.tsx`, `frontend/components/JoinForm.tsx`
 
 **Interfaces:**
 - Produces: `friendlyError(code: string): string` mapping every error `code` in DESIGN.md section 6 to one short English sentence (unknown codes give "Something went wrong."); `recorderMessage(state: RecorderState): string | null` returning the microphone-blocked sentence for `denied`, the cannot-record sentence for `unsupported`, else `null`.
 - `useRoomSocket`: when the socket closes unexpectedly set `status: "closed"`; `reconnect()` opens a new socket and sends `join` again (same name, language, room).
-- Join form shows `friendlyError` text for `name_taken`, `room_full`, `unsupported_language`, `invalid_room_id`, `invalid_name` under the form. Flow: when `error.code` is one of those five join codes and no `joined` message has arrived yet, the room page calls `sessionStorage.setItem('meeting-join-error', code)` then `router.replace('/')`; `JoinForm` reads and removes the key on mount. Pure helper `isJoinErrorCode(code: string): boolean` in `errorMessages.ts`.
+- Join form shows `friendlyError` text for `name_taken`, `room_full`, `unsupported_language`, `invalid_room_id`, `invalid_name`, `meeting_ended` (a join to a room whose meeting ended) under the form. Flow: when `error.code` is one of those six join codes and no `joined` message has arrived yet (`room.selfId` is still `null`), `LiveRoom` in `RoomClient.tsx` calls `sessionStorage.setItem('meeting-join-error', code)` then `router.replace('/')`; `JoinForm` reads and removes the key on mount. Pure helper `isJoinErrorCode(code: string): boolean` in `errorMessages.ts`. (`ErrorBanner` already has a minimal "Can't reach the server" banner with a Reconnect button from T-14; this task replaces its texts.)
 
 - [ ] **Step 1:** Write failing tests (see Tests), then implement both functions.
 - [ ] **Step 2:** Use them in `ErrorBanner`, the button and the join form.
@@ -922,7 +937,7 @@ Expected: all pass (`2` new tests). Manual: two windows end the meeting and show
 - `friendlyError covers every protocol error code`: for each of the 14 codes in the list copied from DESIGN.md the result is a non-empty string different from the generic fallback.
 - `friendlyError falls back for unknown codes`.
 - `recorderMessage explains denied permission`: contains `"Microphone blocked"`.
-- `isJoinErrorCode recognises the five join codes`: true for `name_taken`, `room_full`, `unsupported_language`, `invalid_room_id`, `invalid_name`; false for `no_speech`.
+- `isJoinErrorCode recognises the six join codes`: true for `name_taken`, `room_full`, `unsupported_language`, `invalid_room_id`, `invalid_name`, `meeting_ended`; false for `no_speech`.
 - `recorderMessage returns null when idle`.
 
 **Verify:** `cd frontend && npm run lint && npm test && npm run build`
@@ -932,7 +947,7 @@ Expected: all pass (`5` new tests).
 - [ ] Verify command passes; the four manual cases in step 4 behave as described.
 - [ ] After the PR is merged, the row is set to `DONE` by a direct one-row push to `main` (`AGENTS.md` section 3, step 11).
 
-**Common mistakes:** reconnecting without re-sending `join` (the backend ignores everything before a join); an error toast that never disappears; reconnect loops that hammer the server (one attempt per click is enough).
+**Common mistakes:** reconnecting without re-sending `join` (the backend ignores everything before a join); an error toast that never disappears; reconnect loops that hammer the server (one attempt per click is enough); a reconnect right after a drop can get `name_taken` because the server has not noticed the old socket yet (wait a few seconds and press Reconnect again).
 
 ### T-21: Frontend visual polish
 
@@ -941,7 +956,7 @@ Expected: all pass (`5` new tests).
 **Depends on:** T-14. **Workstream:** D.
 
 **Files:**
-- Modify: `frontend/app/globals.css`, `frontend/app/layout.tsx`, `frontend/app/page.tsx`, `frontend/components/*.tsx` (styling only, no behavior change)
+- Modify: `frontend/app/globals.css`, `frontend/app/layout.tsx`, `frontend/app/page.tsx`, `frontend/components/*.tsx` (styling only, no behavior change). The dark theme and violet/amber palette from T-03 and T-14 already exist; this task refines them, it does not start over.
 
 **Interfaces:** none new. Use the `frontend-design` skill for direction and the `web-design-guidelines` skill for the accessibility review.
 
@@ -969,7 +984,7 @@ Expected: all pass, unchanged test count.
 
 **Goal:** one extra language (default candidate: German `de`) works end to end through the language list, with no code changes beyond configuration and one table row.
 
-**Depends on:** T-06, T-12. **Workstream:** B.
+**Depends on:** T-10, T-12. **Workstream:** B.
 
 **Files:**
 - Modify: `frontend/lib/languages.ts`, `.env.example`, `backend/tests/test_languages.py`
@@ -977,7 +992,7 @@ Expected: all pass, unchanged test count.
 
 **Interfaces:**
 - Backend: add the language code to `SUPPORTED_LANGUAGES` (for example `tr,en,de`); `languages.LANGUAGES` already contains `de`, `fr`, `es` from T-02.
-- Frontend: add `{code: "de", label: "Deutsch"}` to `LANGUAGES`.
+- Frontend: `lib/languages.ts` offers only `tr` and `en` today; add `{code: "de", label: "Deutsch"}` to `LANGUAGES` (`languageLabel` uses the same list).
 - The team decides the language in the "Open items" section; this task starts only when that item is filled in.
 
 - [ ] **Step 1:** Fill in the chosen language in "Open items" below (team decision) and note it in the PR.
@@ -1056,7 +1071,7 @@ Expected: `7 passed`.
 - Create: `backend/tests/test_pipeline_tts.py`
 
 **Interfaces:**
-- In `process_utterance`: after all `translation` messages are sent, for every recipient with `tts == True` whose message has `translated == True`, if `services.synthesizer` is not `None`, run `synthesize(text, language)` in a worker thread (same semaphore rules) and send `TtsAudioMessage(utterance_id, mime_type="audio/mpeg", audio_b64=<base64 of the bytes>)` to that recipient. On `TtsError` or any other exception, log it and send nothing: no `error` message is sent for TTS failures. The client shows "Read aloud unavailable" when no audio arrives within 10 s (T-25). Subtitles are never delayed by TTS: all `translation` messages go out first.
+- In `process_utterance`: after all `translation` messages are sent, for every recipient with `tts == True` whose message has `translated == True`, if `services.synthesizer` is not `None`, run `synthesize(text, language)` in a worker thread with `asyncio.to_thread` (it is a network call, so it does not need the model semaphore) and send `TtsAudioMessage(utterance_id, mime_type="audio/mpeg", audio_b64=<base64 of the bytes>)` to that recipient. On `TtsError` or any other exception, log it and send nothing: no `error` message is sent for TTS failures. The client shows "Read aloud unavailable" when no audio arrives within 10 s (T-25). Subtitles are never delayed by TTS: all `translation` messages go out first.
 
 - [ ] **Step 1:** Write failing tests (see Tests) with `MockSynthesizer`.
 - [ ] **Step 2:** Implement the TTS step in `process_utterance`.
@@ -1088,12 +1103,12 @@ Expected: `17 passed`.
 
 **Files:**
 - Create: `frontend/lib/audioQueue.ts`, `frontend/lib/audioQueue.test.ts`
-- Modify: `frontend/lib/config.ts` (`TTS_ENABLED = true`), `frontend/lib/useRoomSocket.ts` (collect `tts_audio` into `ttsQueue`), `frontend/app/room/[roomId]/page.tsx`, `frontend/components/JoinForm.tsx`
+- Modify: `frontend/lib/config.ts` (`TTS_ENABLED = true`), `frontend/components/RoomScreen.tsx`, `frontend/components/JoinForm.tsx` (`useRoomSocket` and `roomState.ts` already collect `tts_audio` into `ttsQueue`)
 
 **Interfaces:**
 - Produces: `class AudioQueue`: `constructor(play: (src: string) => Promise<void>)`; `enqueue(src: string): void` (plays in order, one at a time); `get length(): number` (clips waiting plus playing); `clear(): void`. The default `play` creates `new Audio(src)`, plays it and resolves on `ended`.
 - Produces: `toDataUrl(msg: TtsAudioMessage): string` returning `data:${mime_type};base64,${audio_b64}`.
-- Room page: when `tts` was chosen at join, new items in `ttsQueue` go to the `AudioQueue`. If the user joined with `tts` and 10 seconds pass after a translation arrived without any `tts_audio`, show the toast "Read aloud unavailable". A "Mute" toggle clears the queue.
+- `RoomScreen`: when `tts` was chosen at join, new items in `ttsQueue` go to the `AudioQueue` (`ttsQueue` only grows, so remember how many items were already handed over). If the user joined with `tts` and 10 seconds pass after a translation arrived without any `tts_audio`, show the toast "Read aloud unavailable". A "Mute" toggle clears the queue.
 
 - [ ] **Step 1:** Write failing tests (see Tests), then implement `AudioQueue` and `toDataUrl`.
 - [ ] **Step 2:** Wire the queue, the toggle and the toast.
@@ -1240,14 +1255,14 @@ Expected: `3 passed`, then a two-row table and `results/latency.csv` written, fo
 - [ ] **Step 2:** Copy every number from the CSV files, never from memory.
 - [ ] **Step 3:** Ask one teammate to check that each number matches its CSV.
 
-**Tests:** consistency check: `python3 - <<'PY'` that reads the three CSVs and asserts each number appears in `docs/EVALUATION.md` (write it as `backend/eval/check_report.py` and run it).
+**Tests:** manual: a teammate compares every number in `docs/EVALUATION.md` with the three CSV files.
 
-**Verify:** `cd backend && python -m eval.check_report`
-Expected: `OK: all numbers in docs/EVALUATION.md match the result files`.
+**Verify:** `grep -c "^## " docs/EVALUATION.md`
+Expected: at least `5` (Setup, Method, Results, Discussion, Slide).
 
 **Definition of done:**
 - [ ] Verify command passes.
-- [ ] A teammate reviewed the numbers.
+- [ ] A teammate checked each number against its CSV.
 - [ ] After the PR is merged, the row is set to `DONE` by a direct one-row push to `main` (`AGENTS.md` section 3, step 11).
 
 **Common mistakes:** rounding differently in the table and the slide; presenting BLEU from 30 sentences as precise; forgetting the machine description.
@@ -1268,7 +1283,7 @@ Expected: `OK: all numbers in docs/EVALUATION.md match the result files`.
 
 - [ ] **Step 1:** On the demo laptop, do a fresh clone into a new folder and follow `README.md` from zero (this proves the instructions work). Note every place you got stuck and fix the README.
 - [ ] **Step 2:** Start backend and frontend with real models and keys (Gemini and ElevenLabs keys in local `.env` files).
-- [ ] **Step 3:** Run the demo scenario three times on this one laptop with three browser windows (a normal window, a private window, and a second browser), each joined as a different participant, headphones on to avoid echo: join, 6 utterances each way, end meeting, download transcript, read the summary. When T-25 is `DONE`, switch on read-aloud once as well.
+- [ ] **Step 3:** Run the demo scenario three times on this one laptop with three browser windows (a normal window, a private window, and a second browser), each joined as a different participant, headphones on to avoid echo: join, 6 utterances each way, end meeting, download transcript, read the summary. Use a new room name each run (`demo-1`, `demo-2`, `demo-3`): a room whose meeting ended refuses new joins. When T-25 is `DONE`, switch on read-aloud once as well.
 - [ ] **Step 4:** Test the offline fallback: remove `GEMINI_API_KEY`, repeat the end of meeting, confirm the extractive summary and its label.
 - [ ] **Step 5:** Record results and bugs in `docs/FINAL-CHECK.md`; fix every bug that breaks the scenario.
 - [ ] **Step 6:** Run the full CI commands one last time: backend `python -m pytest -q && ruff check .`, frontend `npm run lint && npm test && npm run build`.
@@ -1285,9 +1300,9 @@ Expected: all green. `docs/FINAL-CHECK.md` lists three scenario runs, all passin
 
 **Common mistakes:** testing only on your own machine; leaving mock mode on; a stale `.env` hiding a README gap; speaker echo (use headphones or sit apart).
 
-### T-31: Demo script, slides outline, rehearsal checklist
+### T-31: Demo script, slides outline, demo-day checklist
 
-**Goal:** a timed demo script, a slides outline that includes the evaluation slide, and a rehearsal checklist.
+**Goal:** one file, `docs/DEMO.md`, with a timed demo script, a slides outline that includes the evaluation slide, a rehearsal plan, and a checklist with fallbacks for the morning of the presentation.
 
 **Depends on:** T-30, T-29. **Workstream:** F.
 
@@ -1296,47 +1311,24 @@ Expected: all green. `docs/FINAL-CHECK.md` lists three scenario runs, all passin
 
 **Interfaces:** none.
 
-- [ ] **Step 1:** Write `docs/DEMO.md` with: a 3-minute live demo script (who says what, in which language, with the expected subtitle), the slide outline (problem, architecture diagram from DESIGN.md, models, live demo, evaluation slide from `docs/EVALUATION.md`, limitations and next steps, team and roles), and who presents (fill from the open item).
-- [ ] **Step 2:** Add the rehearsal checklist: two full run-throughs, timing, a backup screen recording of a good run, speaker positions.
-- [ ] **Step 3:** Rehearse twice with a timer and note the real duration.
+- [ ] **Step 1:** Write the section `## Demo script`: a 3-minute live script (who says what, in which language, with the expected subtitle). Use a new room name for every run (`demo-1`, `demo-2`, ...), because a room whose meeting ended takes no new joins.
+- [ ] **Step 2:** Write `## Slide outline`: problem, architecture diagram from DESIGN.md, models, live demo, evaluation slide from `docs/EVALUATION.md`, limitations and next steps, team and roles. Fill in who presents from the open item.
+- [ ] **Step 3:** Write `## Rehearsal`: two full run-throughs with a timer (note the real durations), speaker positions, and a backup screen recording of one good run (kept outside git; note its path).
+- [ ] **Step 4:** Write `## Morning checklist` with at least 10 `- [ ]` items: laptop charged and adapter, backend started 10 minutes early and warmed up with one utterance, frontend running, microphone permission granted, volume and headphones, `.env` keys present, disk space, Wi-Fi state, phone hotspot ready (summary and read-aloud need internet), slides open, backup recording ready.
+- [ ] **Step 5:** Write `## If something fails`: a table with one row per failure: Gemini or ElevenLabs fails (turn read-aloud off, use the extractive summary), microphone blocked (allow it in the address bar, or use the second browser), models too slow (`WHISPER_MODEL=base`), network down (everything except summary and read-aloud works offline), total failure (play the backup recording and show the evaluation slide).
+- [ ] **Step 6:** Run the checklist once the day before and note the date in the file.
 
-**Tests:** manual; `docs/DEMO.md` exists with all four sections.
+**Tests:** manual; the checklist was executed once and the date is noted.
 
-**Verify:** `grep -c "^## " docs/DEMO.md`
-Expected: at least `4`.
+**Verify:** `grep -c "^## " docs/DEMO.md && grep -c "\[ \]" docs/DEMO.md`
+Expected: at least `5`, then at least `10`.
 
 **Definition of done:**
-- [ ] Verify command passes; two timed rehearsals noted in the file.
+- [ ] Verify command passes; two timed rehearsals and one dry run of the checklist noted in the file.
 - [ ] A screen recording of one good run exists outside git (path noted in the file, not committed).
 - [ ] After the PR is merged, the row is set to `DONE` by a direct one-row push to `main` (`AGENTS.md` section 3, step 11).
 
-**Common mistakes:** a demo script that depends on the network; slides full of text; skipping the backup recording.
-
-### T-32: Demo-day checklist and fallback plan
-
-**Goal:** a one-page checklist for the morning of the presentation and a plan for each thing that can fail.
-
-**Depends on:** T-31. **Workstream:** F.
-
-**Files:**
-- Create: `docs/DEMO-DAY.md`
-
-**Interfaces:** none.
-
-- [ ] **Step 1:** Write the checklist: laptop charged, adapter, backend started 10 minutes early and warmed up with one utterance, frontend running, browser microphone permission granted, volume and headphones, `.env` keys present, disk space, Wi-Fi state, phone hotspot ready (the summary and read-aloud need internet), slides open, backup recording ready.
-- [ ] **Step 2:** Write the fallback table: Gemini or ElevenLabs fails (turn read-aloud off, use the extractive summary), microphone permission blocked (allow it in the browser address bar, or use the second browser), models too slow (switch `WHISPER_MODEL=base`), network down (everything except summary and TTS works offline), total failure (play the backup recording and show the evaluation slide).
-- [ ] **Step 3:** Run the checklist once the day before.
-
-**Tests:** manual; the checklist was executed once and the date is noted in the file.
-
-**Verify:** `grep -c "\[ \]" docs/DEMO-DAY.md`
-Expected: at least `10` checklist items.
-
-**Definition of done:**
-- [ ] Verify command passes; one dry run noted with its date.
-- [ ] After the PR is merged, the row is set to `DONE` by a direct one-row push to `main` (`AGENTS.md` section 3, step 11).
-
-**Common mistakes:** first-time model downloads on the presentation Wi-Fi (download everything beforehand); forgetting the models load on the first utterance (warm up); demoing with the keys missing.
+**Common mistakes:** a demo script that depends on the network; slides full of text; skipping the backup recording; first-time model downloads on the presentation Wi-Fi (download everything beforehand); forgetting the models load on the first utterance (warm up); reusing a room name after End meeting.
 
 ## Open items
 
