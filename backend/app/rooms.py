@@ -77,7 +77,7 @@ class Room:
                 continue
             try:
                 await participant.send(message)
-            except Exception:
+            except Exception:  # noqa: BLE001 - one broken socket must not stop the others
                 self.remove_participant(participant.participant_id)
 
     def touch(self) -> None:
