@@ -23,14 +23,12 @@ function Loading() {
 
 function LiveRoom({ roomId, info }: { roomId: string; info: JoinInfo }) {
   const room = useRoomSocket(info);
-  // Names are unique per room (name_taken), so the name finds our own participant entry.
-  const selfId = room.participants.find((p) => p.name === info.name)?.participant_id;
-  return <RoomScreen roomId={roomId} room={room} selfId={selfId} />;
+  return <RoomScreen roomId={roomId} room={room} selfId={room.selfId} />;
 }
 
 function DemoRoom({ roomId }: { roomId: string }) {
   const room = useDemoRoom();
-  return <RoomScreen roomId={roomId} room={room} selfId={DEMO_SELF_ID} demo />;
+  return <RoomScreen roomId={roomId} room={room} selfId={room.selfId ?? DEMO_SELF_ID} demo />;
 }
 
 export function RoomClient() {

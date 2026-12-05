@@ -101,3 +101,10 @@ def test_translation_message_serializes_to_design_shape():
 
 def test_error_code_values_are_lowercase_strings():
     assert ErrorCode.NAME_TAKEN == "name_taken"
+
+
+def test_validate_join_rejects_room_id_with_trailing_newline():
+    msg = JoinMessage(type="join", room_id="demo\n", name="Ada", language="tr")
+    with pytest.raises(ProtocolError) as exc:
+        validate_join(msg)
+    assert exc.value.code == ErrorCode.INVALID_ROOM_ID

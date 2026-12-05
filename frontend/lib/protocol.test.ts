@@ -41,6 +41,42 @@ describe("parseServerMessage", () => {
   });
 });
 
+describe("parseServerMessage field validation", () => {
+  const parse = (o: unknown) => parseServerMessage(JSON.stringify(o));
+  const participant = { participant_id: "p_1", name: "Serenay", language: "tr" };
+
+  it("returns null when the participants array is missing or wrong", () => {
+    expect(parse({ type: "participants" })).toBeNull();
+    expect(parse({ type: "participants", participants: "x" })).toBeNull();
+    expect(parse({ type: "participants", participants: [{ name: "x" }] })).toBeNull();
+    expect(parse({ type: "joined", participant_id: "p_1", room_id: "r" })).toBeNull();
+  });
+
+  it("returns null for translation with wrong field types", () => {
+    expect(parse({ ...translation, translated: "yes" })).toBeNull();
+    expect(parse({ ...translation, text: undefined })).toBeNull();
+    expect(parse({ ...translation, ts: "now" })).toBeNull();
+  });
+
+  it("returns null for summary without an action_items array and error without code", () => {
+    expect(parse({ type: "summary", language: "en", text: "t", backend: "gemini" })).toBeNull();
+    expect(parse({ type: "error", message: "m", utterance_id: null })).toBeNull();
+  });
+
+  it("still parses valid participants, joined, error, summary and meeting_ended", () => {
+    expect(parse({ type: "participants", participants: [participant] })?.type).toBe("participants");
+    expect(parse({ type: "participants", participants: [] })?.type).toBe("participants");
+    expect(
+      parse({ type: "joined", participant_id: "p_1", room_id: "r", participants: [participant] })?.type,
+    ).toBe("joined");
+    expect(parse({ type: "error", code: "no_speech", message: "m", utterance_id: null })?.type).toBe("error");
+    expect(
+      parse({ type: "summary", language: "en", text: "t", action_items: ["a"], backend: "extractive" })?.type,
+    ).toBe("summary");
+    expect(parse({ type: "meeting_ended" })?.type).toBe("meeting_ended");
+  });
+});
+
 describe("message builders", () => {
   it("buildJoinMessage produces the design shape", () => {
     expect(JSON.parse(buildJoinMessage("demo", "Serenay", "tr", false))).toEqual({

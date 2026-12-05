@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { ErrorBanner } from "@/components/ErrorBanner";
 import { ParticipantList } from "@/components/ParticipantList";
 import { PushToTalkButton } from "@/components/PushToTalkButton";
@@ -34,6 +34,14 @@ export function RoomScreen({
   demo?: boolean;
 }) {
   const [confirmEnd, setConfirmEnd] = useState(false);
+  const confirmTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  useEffect(
+    () => () => {
+      if (confirmTimer.current) clearTimeout(confirmTimer.current);
+    },
+    [],
+  );
 
   async function onRecorded(audio: RecordedAudio) {
     const b64 = await blobToBase64(audio.blob);
@@ -43,9 +51,10 @@ export function RoomScreen({
   function onEndClick() {
     if (!confirmEnd) {
       setConfirmEnd(true);
-      setTimeout(() => setConfirmEnd(false), 4000);
+      confirmTimer.current = setTimeout(() => setConfirmEnd(false), 4000);
       return;
     }
+    if (confirmTimer.current) clearTimeout(confirmTimer.current);
     setConfirmEnd(false);
     room.endMeeting();
   }
@@ -59,8 +68,8 @@ export function RoomScreen({
           <>
             <p className="text-xl">{room.summary.text}</p>
             <ul className="list-disc pl-6 text-lg text-fog-dim">
-              {room.summary.action_items.map((item) => (
-                <li key={item}>{item}</li>
+              {room.summary.action_items.map((item, i) => (
+                <li key={i}>{item}</li>
               ))}
             </ul>
           </>
