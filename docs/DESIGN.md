@@ -1,0 +1,375 @@
+# Design: Voice Translation Meeting Assistant
+
+SENG 481 Introduction to Generative AI, Team 25. Assigned topic: "P01 | Voice translation assistant, this will be a meeting assistant".
+
+This document is the single source of truth for scope, architecture, message formats and configuration names. `docs/PLAN.md` breaks it into tasks. If a task and this document disagree, fix this document first, then the task.
+
+External facts (install commands, model sizes, limits) live in `docs/TECH-NOTES.md`, each with a source URL.
+
+## 1. Goal
+
+A browser "meeting room" that shows live subtitles in each participant's own language.
+
+1. Each participant joins a room with a display name and a language (Turkish `tr` and English `en` required; a third language is a bonus).
+2. A participant holds a push-to-talk button and speaks. When they release it, the recorded audio goes to the server.
+3. The server turns the audio into text with Whisper, then translates the text into the language of every other participant with Meta NLLB-200.
+4. Everyone sees the subtitle in their own language with the speaker's name.
+5. At the end, the room offers a downloadable transcript and a short summary with action items.
+
+The visible goal is a demo that works in front of the class. It does not need to be perfect.
+
+## 2. Users and demo scenario
+
+Users: people in the same physical room, or on a Zoom/Discord call, who do not share a language.
+
+Demo scenario (3 minutes, 3 laptops or 2 laptops + 1 phone):
+
+1. Serenay opens the app, creates room `demo`, name "Serenay", language Turkish.
+2. Doruk joins `demo` as "Doruk", language English.
+3. Serenay holds the button and says "Merhaba, toplantıyı başlatalım." Doruk's screen shows `Serenay: Hello, let's start the meeting.` Serenay's screen shows her own Turkish line.
+4. Doruk answers in English. Serenay sees it in Turkish.
+5. Someone presses "End meeting". Both screens show the transcript download and the summary with action items.
+6. Optional last step: Doruk turns on "Read aloud" and hears the Turkish speech translated and spoken (ElevenLabs, one fixed voice).
+
+## 3. Goals and non-goals
+
+Goals:
+
+- Push-to-talk speech to subtitles in at most about 3 seconds for a short utterance on a laptop CPU (a target to measure, see section 9).
+- Rooms with 2 to `MAX_PARTICIPANTS` people, each with their own language.
+- Transcript download and an LLM (or extractive) summary.
+- A small evaluation: WER for two Whisper sizes, BLEU for NLLB, end-to-end latency.
+
+Non-goals (each one is a decision, not an omission):
+
+- No WebRTC, no LiveKit, no voice between people. The app is the translation screen next to a real room or a Zoom/Discord call.
+- No voice cloning. The optional text-to-speech uses one pre-made ElevenLabs voice.
+- No database. Room state lives in memory and disappears when the backend restarts.
+- No accounts, no login, no authentication. A room is joined by knowing its name.
+- No live "while you speak" streaming recognition. One button hold equals one utterance.
+- No cloud deployment. The demo runs on a laptop (`localhost`).
+
+## 4. Architecture
+
+```mermaid
+flowchart LR
+    subgraph Browser["Browser (Next.js, one per participant)"]
+        MIC["Microphone"] --> REC["MediaRecorder<br/>(push-to-talk)"]
+        REC -->|"utterance (JSON, base64 audio)"| WSC["WebSocket client"]
+        WSC -->|"translation / transcript / summary / tts_audio"| UI["Subtitles + controls"]
+    end
+
+    subgraph Server["Backend (FastAPI, one process)"]
+        WSS["WebSocket endpoint /ws"] --> RM["RoomManager<br/>(in-memory rooms)"]
+        WSS --> PIPE["process_utterance()"]
+        PIPE --> STT["Transcriber<br/>faster-whisper"]
+        PIPE --> TR["Translator<br/>NLLB-200 600M"]
+        RM --> STORE["Transcript entries<br/>(in memory)"]
+        WSS --> SUM["summarize_meeting()<br/>Gemini or extractive"]
+        PIPE -. optional .-> TTS["Synthesizer<br/>ElevenLabs"]
+        HTTP["GET /health<br/>GET /rooms/{id}/transcript"] --> STORE
+    end
+
+    WSC <--> WSS
+    SUM -. free tier .-> GEM["Gemini API"]
+    TTS -. free tier .-> EL["ElevenLabs API"]
+```
+
+One backend process, one WebSocket per participant, no queue, no database. Model calls run in worker threads (`asyncio.to_thread`) behind a semaphore of size `MODEL_CONCURRENCY` (default 1), so the event loop stays responsive and the CPU is not overloaded.
+
+Repo layout (created by the tasks in `docs/PLAN.md`):
+
+```text
+backend/
+  app/
+    main.py            # create_app(), /health, /ws, /rooms/{id}/transcript
+    services.py        # Services, build_services()
+    config.py          # Settings, get_settings()
+    languages.py       # LANGUAGES table
+    protocol.py        # message models (pydantic)
+    rooms.py           # Participant, TranscriptEntry, Room, RoomManager
+    stt.py             # Transcriber, MockTranscriber, FasterWhisperTranscriber, get_transcriber()
+    translate.py       # Translator, MockTranslator, NllbTranslator, get_translator()
+    pipeline.py        # process_utterance()
+    transcript_export.py  # render_transcript_txt()
+    summary.py         # SummaryResult, extractive_summary(), summarize_meeting()
+    tts.py             # Synthesizer, MockSynthesizer, ElevenLabsSynthesizer, get_synthesizer()
+  tests/
+  eval/                # WER, BLEU, latency scripts and test data
+  requirements.txt  requirements-dev.txt  requirements-models.txt  requirements-eval.txt
+frontend/
+  app/page.tsx                 # join screen
+  app/room/[roomId]/page.tsx   # room screen and end-of-meeting screen
+  components/                  # JoinForm, SubtitleList, PushToTalkButton, ParticipantList, MeetingEndedPanel, ErrorBanner
+  lib/                         # protocol.ts, languages.ts, audio.ts, config.ts, session.ts, useRoomSocket.ts, useRecorder.ts
+docs/  .github/  .env.example  AGENTS.md  CLAUDE.md  README.md
+```
+
+## 5. Data flow of one utterance
+
+Example: Serenay (Turkish) and Doruk (English) are in room `demo`.
+
+1. Serenay presses and holds the button. `useRecorder` calls `getUserMedia({audio: true})` (needs `https` or `localhost`) and starts a `MediaRecorder` with the first MIME type from `pickMimeType()` that `MediaRecorder.isTypeSupported()` accepts.
+2. She releases the button (or 30 seconds pass). The recorder stops, the chunks become one `Blob`, and the blob becomes base64.
+3. The browser sends an `utterance` message (section 6) over the existing WebSocket.
+4. The backend checks the sender joined, the audio is not empty and not larger than `MAX_AUDIO_BYTES`, then calls `process_utterance(...)`.
+5. `process_utterance` runs `transcriber.transcribe(audio, mime_type, language)` in a worker thread. Result: text in Serenay's language. If the text is empty, it sends an `error` with code `no_speech` to Serenay only and stops.
+6. It sends `transcript` to Serenay (what Whisper heard, so she can see mistakes).
+7. For each distinct target language among the other participants, it runs `translator.translate(text, "tr", target)` once, however many people speak that language. Participants whose language equals the speaker's language receive the original text with `translated: false`.
+8. It sends one `translation` message to every participant except the speaker (Doruk sees the English subtitle with "Serenay" as the speaker). Each message carries `timings_ms`.
+9. It appends a `TranscriptEntry` (speaker, source text, all translations, timestamp) to the room.
+10. If a participant joined with `tts: true`, the backend synthesizes their translation with `Synthesizer.synthesize` and sends `tts_audio` to them (Phase 3 only).
+
+## 6. WebSocket message protocol
+
+Endpoint: `ws://localhost:8000/ws`. All messages are JSON objects with a string `type`. The first message from a client must be `join`. Unknown or malformed messages get an `error` with code `bad_message` and the connection stays open.
+
+Language codes are lower-case two-letter codes from `languages.py`: `tr`, `en`, plus optional `de`, `fr`, `es`.
+
+### Client to server
+
+| `type` | Fields | Notes |
+| --- | --- | --- |
+| `join` | `room_id: str`, `name: str`, `language: str`, `tts: bool` (default `false`) | `room_id` 1-40 chars of `[a-zA-Z0-9_-]`; `name` 1-30 chars; the room is created if absent. |
+| `utterance` | `utterance_id: str`, `mime_type: str`, `audio_b64: str`, `duration_ms: int` | `utterance_id` is a client-generated UUID. `audio_b64` is a complete recording from one button hold. |
+| `end_meeting` | none | Any participant can end the meeting; the server replies with `summary` to everyone. |
+| `leave` | none | Clean exit; the server also treats a socket close as `leave`. |
+
+### Server to client
+
+| `type` | Fields | Sent to |
+| --- | --- | --- |
+| `joined` | `participant_id: str`, `room_id: str`, `participants: Participant[]` | the joining client |
+| `participants` | `participants: Participant[]` | everyone in the room, after each join or leave |
+| `transcript` | `utterance_id`, `speaker_id`, `speaker_name`, `language`, `text`, `ts` | the speaker only |
+| `translation` | `utterance_id`, `speaker_id`, `speaker_name`, `source_language`, `target_language`, `source_text`, `text`, `translated: bool`, `ts`, `timings_ms: {stt: int, translate: int, total: int}` | every participant except the speaker |
+| `tts_audio` | `utterance_id`, `mime_type` (`audio/mpeg`), `audio_b64` | participants who joined with `tts: true` (Phase 3) |
+| `summary` | `language`, `text`, `action_items: str[]`, `backend` (`gemini` or `extractive`) | each participant, in their own language, after `end_meeting` |
+| `meeting_ended` | none | everyone, right after `end_meeting` is accepted and before `summary` |
+| `error` | `code: str`, `message: str`, `utterance_id: str or null` | the client that caused it |
+
+`Participant` = `{participant_id: str, name: str, language: str}`. `ts` is a Unix timestamp in seconds (float).
+
+Example `translation` message:
+
+```json
+{
+  "type": "translation",
+  "utterance_id": "6f1c0a52-8d3e-4a8b-9c0e-2b7d4f1e9a11",
+  "speaker_id": "p_1",
+  "speaker_name": "Serenay",
+  "source_language": "tr",
+  "target_language": "en",
+  "source_text": "Merhaba, toplantıyı başlatalım.",
+  "text": "Hello, let's start the meeting.",
+  "translated": true,
+  "ts": 1765000000.5,
+  "timings_ms": {"stt": 1100, "translate": 450, "total": 1700}
+}
+```
+
+`error` codes (the `message` is English, the UI maps `code` to a friendly sentence):
+
+| `code` | Meaning |
+| --- | --- |
+| `bad_message` | Not JSON, unknown `type`, or missing fields |
+| `not_joined` | A message other than `join` arrived first |
+| `invalid_room_id` | `room_id` fails the pattern |
+| `invalid_name` | Empty or too long name |
+| `name_taken` | Another participant in the room already uses that name |
+| `unsupported_language` | Language not in `SUPPORTED_LANGUAGES` |
+| `room_full` | `MAX_PARTICIPANTS` reached |
+| `audio_too_large` | Decoded audio larger than `MAX_AUDIO_BYTES` |
+| `audio_empty` | Empty or undecodable audio |
+| `no_speech` | Whisper returned no text |
+| `stt_failed` | Transcriber raised an exception |
+| `translation_failed` | Translator raised an exception |
+| `meeting_ended` | An `utterance` arrived after the meeting ended |
+| `summary_failed` | Gemini and the extractive fallback both raised an exception |
+
+## 7. HTTP endpoints
+
+| Method and path | Result |
+| --- | --- |
+| `GET /health` | `{"status": "ok"}` |
+| `GET /rooms/{room_id}/transcript?lang=tr` | `text/plain; charset=utf-8` transcript in that language, header `Content-Disposition: attachment; filename="transcript-<room_id>-<lang>.txt"`. `404` if the room is unknown. |
+
+Transcript line format: `[HH:MM:SS] Speaker: text` (time is local time of the backend), one line per utterance, in `lang`; if an utterance has no translation into `lang`, the source text is used.
+
+## 8. Audio format decisions
+
+- The browser records with `MediaRecorder`. `pickMimeType()` tries, in order, `audio/webm;codecs=opus`, `audio/webm`, `audio/mp4`, `audio/ogg;codecs=opus` and uses the first one for which `MediaRecorder.isTypeSupported()` is true. Chrome and Firefox normally give WebM/Opus, Safari normally gives MP4 (verify on the demo machines; see TECH-NOTES).
+- One button hold is one complete recording: `recorder.start()` without a timeslice, `stop()` on release, auto-stop at 30 s (`MAX_UTTERANCE_SECONDS` on the server, `MAX_RECORD_SECONDS = 30` in the frontend).
+- The audio travels as base64 inside the JSON `utterance` message. Reason: one message type per step, no binary framing to get wrong; the cost is about 33 percent more bytes, irrelevant for 30 s of Opus on `localhost`.
+- The backend decodes whatever the browser sends with faster-whisper, which decodes through the PyAV library (it bundles FFmpeg, so no system `ffmpeg` is needed). faster-whisper resamples to 16 kHz mono internally. If a browser format fails to decode, task T-05 has a step to record a real sample and prove it.
+- `MAX_AUDIO_BYTES` default 2,000,000 (about 2 MB) protects the server from huge messages.
+
+## 9. Latency target
+
+Target (not yet measured): for an utterance of 3 to 5 seconds of speech, the time from the server receiving `utterance` to the last `translation` sent is at most about 3 seconds on a laptop CPU with Whisper `small` (int8) and NLLB-600M, with `MODEL_CONCURRENCY=1`. The fields `timings_ms.stt`, `timings_ms.translate` and `timings_ms.total` exist so task T-28 can measure it. If the target is missed, the fallback order is: use Whisper `base`, then use `MAX_UTTERANCE_SECONDS=15`. The target is a goal, the measured number goes into the evaluation report.
+
+## 10. Configuration (environment variables)
+
+Backend variables are read in `backend/app/config.py` (`Settings`) from the process environment and from a local `.env` file. The file `.env.example` lists the names. Never commit `.env`.
+
+| Variable | Default | Meaning |
+| --- | --- | --- |
+| `BACKEND_HOST` | `127.0.0.1` | uvicorn bind address |
+| `BACKEND_PORT` | `8000` | uvicorn port |
+| `ALLOWED_ORIGINS` | `http://localhost:3000` | CORS origins, comma separated |
+| `SUPPORTED_LANGUAGES` | `tr,en` | Enabled language codes; add `de` etc. for the bonus language |
+| `MAX_PARTICIPANTS` | `6` | Per room |
+| `MAX_AUDIO_BYTES` | `2000000` | Largest accepted decoded audio |
+| `MAX_UTTERANCE_SECONDS` | `30` | Longest accepted `duration_ms` |
+| `ROOM_TTL_MINUTES` | `120` | Idle rooms are dropped after this |
+| `MODEL_CONCURRENCY` | `1` | Parallel model calls |
+| `MOCK_MODELS` | `0` | `1` forces mock STT, translation, summary and TTS (no downloads, no keys) |
+| `WHISPER_BACKEND` | `faster-whisper` | `faster-whisper` or `mock` |
+| `WHISPER_MODEL` | `small` | Whisper size: `tiny`, `base`, `small`, `medium` |
+| `WHISPER_DEVICE` | `cpu` | `cpu` or `cuda` |
+| `WHISPER_COMPUTE_TYPE` | `int8` | CTranslate2 compute type |
+| `TRANSLATOR_BACKEND` | `nllb` | `nllb` or `mock` |
+| `NLLB_MODEL` | `facebook/nllb-200-distilled-600M` | Hugging Face model id |
+| `NLLB_DEVICE` | `cpu` | `cpu`, `cuda` or `mps` |
+| `SUMMARY_BACKEND` | `auto` | `auto` (Gemini if `GEMINI_API_KEY` set, else extractive), `gemini`, `extractive` |
+| `GEMINI_API_KEY` | empty | Google AI Studio key, optional |
+| `GEMINI_MODEL` | `gemini-4-hydrogen` | Model with a free tier at the time of writing |
+| `TTS_BACKEND` | `off` | `off`, `elevenlabs`, `mock` |
+| `ELEVENLABS_API_KEY` | empty | ElevenLabs key, optional, local `.env` only |
+| `ELEVENLABS_VOICE_ID` | `JBFqnCBsd6RMkjVDRZzb` | The one pre-made voice ("George" in the ElevenLabs quickstart) |
+| `ELEVENLABS_MODEL_ID` | `eleven_flash_v2_5` | Low-latency model that covers Turkish and English |
+| `HF_HOME` | Hugging Face default | Optional: where models are cached |
+
+Frontend variables (in `frontend/.env.local`, names start with `NEXT_PUBLIC_` because the browser reads them):
+
+| Variable | Default | Meaning |
+| --- | --- | --- |
+| `NEXT_PUBLIC_BACKEND_WS_URL` | `ws://localhost:8000/ws` | WebSocket endpoint |
+| `NEXT_PUBLIC_BACKEND_HTTP_URL` | `http://localhost:8000` | Transcript download base URL |
+
+## 11. Errors the user sees
+
+| Situation | What the UI shows |
+| --- | --- |
+| Microphone permission denied | Banner: "Microphone blocked. Allow it in the browser address bar and press the button again." |
+| Browser cannot record (no `MediaRecorder`) | Join screen warning: "This browser cannot record audio. Use Chrome, Edge, Firefox or Safari." |
+| WebSocket cannot connect or drops | Banner "Connection lost. Reconnecting..." with a Reconnect button; on reconnect the client re-sends `join` |
+| `no_speech` | Small toast "Didn't catch that, try again." |
+| `stt_failed`, `translation_failed` | Toast "Something went wrong with that sentence." The room keeps working. |
+| `name_taken`, `room_full`, `unsupported_language`, `invalid_*` | Message under the join form field; the user stays on the join screen |
+| Summary falls back to extractive | Summary panel shows a small label "Basic summary (no AI key)" |
+| TTS fails or quota ends | Toast "Read aloud unavailable"; subtitles continue |
+
+## 12. UI screens
+
+Visual direction: dark background (near-black blue-grey), light text, one accent colour (violet or amber, not green), large readable subtitles, no plain white page. Mobile first (390 px width), then desktop.
+
+Join screen (`/`):
+
+```text
++------------------------------------------+
+|  Meeting Translate                       |
+|  Everyone reads the meeting in their     |
+|  own language.                           |
+|                                          |
+|  Room    [ demo                    ]     |
+|  Name    [ Serenay                 ]     |
+|  Language [ Türkçe  v ]                  |
+|  [ ] Read translations aloud             |
+|                                          |
+|  [        Join room        ]             |
+|  (error text appears here)               |
++------------------------------------------+
+```
+
+Room screen (`/room/[roomId]`):
+
+```text
++------------------------------------------+
+| demo        Serenay (TR) · Doruk (EN)    |
++------------------------------------------+
+|                                          |
+|  Serenay  14:02:11                       |
+|  Hello, let's start the meeting.         |
+|                                          |
+|  Doruk (you)  14:02:20                   |
+|  Sure, I can take the first topic.       |
+|                                          |
++------------------------------------------+
+| (banner: errors and status)              |
+|   (   Hold to talk   )   [End meeting]   |
++------------------------------------------+
+```
+
+The subtitle list auto-scrolls to the newest line. The user's own lines come from `transcript`, other people's lines from `translation`.
+
+End-of-meeting screen (same route, shown after `meeting_ended`):
+
+```text
++------------------------------------------+
+|  Meeting ended                           |
+|  Summary          (Basic summary label)  |
+|  The team agreed to ...                  |
+|  Action items                            |
+|   - Doruk: send the slides               |
+|   - Serenay: book the room               |
+|                                          |
+|  [ Download transcript ]  [ Leave ]      |
++------------------------------------------+
+```
+
+## 13. Approaches considered
+
+| Decision | Chosen | Rejected | Why |
+| --- | --- | --- | --- |
+| Voice between people | None (translation screen only) | WebRTC / LiveKit voice rooms | Doubles the project and none of it is generative AI. The owner asked for a boring architecture. |
+| Recognition style | Push-to-talk, one utterance per hold | Continuous streaming recognition | Streaming Whisper needs chunk stitching and is hard to debug. Push-to-talk gives clean sentences, which also translate better. |
+| STT library | faster-whisper (CTranslate2) | openai-whisper on PyTorch | faster-whisper documents up to 4x speed on the same models, lower memory, int8 on CPU, and no system FFmpeg needed (PyAV bundles it). Useful for Windows laptops. openai-whisper stays as a documented alternative since it is the original PyTorch code. Both are MIT licensed. |
+| Translation | NLLB-200 distilled 600M | Whisper's own translate task, Google Translate API | Whisper translation only targets English. NLLB covers TR to EN and EN to TR and any third language with the same code path. License is CC-BY-NC, fine for a course. |
+| Audio transport | base64 in JSON | Binary WebSocket frames, HTTP upload | One message shape, easy to test with `TestClient`. |
+| State | In-memory dict | SQLite, Redis | Demo scope, no auth, no persistence needed. |
+| Summary LLM | Gemini API free tier, extractive fallback | Local LLM via Ollama | A local LLM adds another multi-GB download for five laptops. The extractive fallback keeps the demo working with no key and no network. |
+| TTS | ElevenLabs, one pre-made voice, added last | Voice cloning, local TTS | The owner decided: no cloning, TTS last. |
+| Frontend/back split | Next.js + FastAPI | Single Next.js app calling Python | The models are Python; the split keeps each side simple. |
+
+## 14. Code interfaces (names shared by all tasks)
+
+`docs/PLAN.md` gives the full signature of each name inside the task that creates it. This list is the index; if a name changes, change it here and in that task in the same pull request.
+
+Backend (`backend/app/`):
+
+| Module | Public names |
+| --- | --- |
+| `main.py` | `create_app`, `app`, `send_json` |
+| `config.py` | `Settings`, `get_settings` |
+| `languages.py` | `Language`, `LANGUAGES`, `UnsupportedLanguage`, `get_language`, `enabled_languages` |
+| `protocol.py` | `ErrorCode`, `ProtocolError`, `JoinMessage`, `UtteranceMessage`, `EndMeetingMessage`, `LeaveMessage`, `ParticipantInfo`, `JoinedMessage`, `ParticipantsMessage`, `TranscriptMessage`, `Timings`, `TranslationMessage`, `TtsAudioMessage`, `SummaryMessage`, `MeetingEndedMessage`, `ErrorMessage`, `parse_client_message`, `validate_join`, `to_json` |
+| `rooms.py` | `Send`, `Participant`, `TranscriptEntry`, `RoomError`, `Room`, `RoomManager` |
+| `services.py` | `Services`, `build_services` |
+| `stt.py` | `TranscriptResult`, `AudioDecodeError`, `Transcriber`, `MockTranscriber`, `FasterWhisperTranscriber`, `get_transcriber` |
+| `translate.py` | `Translator`, `MockTranslator`, `NllbTranslator`, `get_translator` |
+| `pipeline.py` | `process_utterance`, `get_model_semaphore` |
+| `transcript_export.py` | `render_transcript_txt` |
+| `summary.py` | `SummaryResult`, `extractive_summary`, `extract_action_items`, `build_prompt`, `parse_summary_text`, `summarize_meeting` |
+| `tts.py` | `TtsError`, `Synthesizer`, `MockSynthesizer`, `ElevenLabsSynthesizer`, `get_synthesizer` |
+
+Frontend (`frontend/lib/` and `frontend/components/`):
+
+| File | Public names |
+| --- | --- |
+| `lib/config.ts` | `BACKEND_WS_URL`, `BACKEND_HTTP_URL`, `TTS_ENABLED` |
+| `lib/protocol.ts` | message types, `ServerMessage`, `parseServerMessage`, `buildJoinMessage`, `buildUtteranceMessage`, `buildEndMeetingMessage`, `buildLeaveMessage` |
+| `lib/languages.ts` | `LANGUAGES` |
+| `lib/session.ts` | `JoinInfo`, `saveJoinInfo`, `loadJoinInfo` |
+| `lib/useRoomSocket.ts` | `SubtitleLine`, `SocketStatus`, `useRoomSocket` (returns `sendUtterance`, `endMeeting`, `leave`, `reconnect`, `clearError`) |
+| `lib/audio.ts` | `MIME_CANDIDATES`, `pickMimeType`, `blobToBase64`, `MAX_RECORD_SECONDS` |
+| `lib/useRecorder.ts` | `RecordedAudio`, `RecorderState`, `useRecorder` |
+| `lib/joinValidation.ts` | `validateJoinInput` |
+| `lib/subtitles.ts` | `formatTime` |
+| `lib/transcriptUrl.ts` | `buildTranscriptUrl` |
+| `lib/summaryLabel.ts` | `summaryLabel` |
+| `lib/errorMessages.ts` | `friendlyError`, `recorderMessage` |
+| `lib/audioQueue.ts` | `AudioQueue`, `toDataUrl` |
+| `components/` | `JoinForm`, `SubtitleList`, `ParticipantList`, `PushToTalkButton`, `ErrorBanner`, `MeetingEndedPanel` |
+
+Evaluation (`backend/eval/`): `metrics.py` (`normalize_text`, `compute_wer`, `compute_bleu`, `summarize_latencies`), `run_wer.py`, `run_bleu.py`, `run_latency.py`, `check_report.py`.
