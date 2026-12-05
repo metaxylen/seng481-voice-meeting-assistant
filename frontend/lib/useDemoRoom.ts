@@ -63,6 +63,7 @@ export function useDemoRoom(): RoomApi {
 
   return {
     status: state.status,
+    selfId: state.selfId,
     participants: state.participants,
     lines: state.lines,
     summary: state.summary,

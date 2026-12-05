@@ -45,6 +45,20 @@ describe("roomReducer", () => {
     expect(s.error).toBeNull();
   });
 
+  it("turns a localError action into an ErrorMessage-shaped error", () => {
+    const s = roomReducer(initialRoomState, {
+      type: "localError",
+      code: "not_sent",
+      message: "Not sent: the connection is down. Reconnect and try again.",
+    });
+    expect(s.error).toEqual({
+      type: "error",
+      code: "not_sent",
+      message: "Not sent: the connection is down. Reconnect and try again.",
+      utterance_id: null,
+    });
+  });
+
   it("marks the meeting ended", () => {
     const s = roomReducer(initialRoomState, {
       type: "server",

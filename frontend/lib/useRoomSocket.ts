@@ -25,13 +25,16 @@ export type { SocketStatus, SubtitleLine };
 
 export type RoomApi = {
   status: SocketStatus;
+  /** Our own participant id once the server confirmed the join. */
+  selfId: string | null;
   participants: ParticipantInfo[];
   lines: SubtitleLine[];
   summary: SummaryMessage | null;
   ended: boolean;
   error: ErrorMessage | null;
   ttsQueue: TtsAudioMessage[];
-  sendUtterance(audioB64: string, mimeType: string, durationMs: number): string;
+  /** Returns the utterance id, or null when the socket is not open (a local error is shown). */
+  sendUtterance(audioB64: string, mimeType: string, durationMs: number): string | null;
   endMeeting(): void;
   leave(): void;
   reconnect(): void;
@@ -42,6 +45,7 @@ export function useRoomSocket(info: JoinInfo | null): RoomApi {
   const [state, dispatch] = useReducer(roomReducer, initialRoomState);
   const [attempt, setAttempt] = useState(0);
   const wsRef = useRef<WebSocket | null>(null);
+  const leavingRef = useRef(false);
 
   // Primitive dependencies: a new `info` object with the same values must not reconnect.
   const roomId = info?.roomId;
@@ -52,6 +56,7 @@ export function useRoomSocket(info: JoinInfo | null): RoomApi {
   useEffect(() => {
     if (!roomId || !name || !language) return;
     let disposed = false;
+    leavingRef.current = false;
     const ws = new WebSocket(BACKEND_WS_URL);
     wsRef.current = ws;
 
@@ -67,7 +72,7 @@ export function useRoomSocket(info: JoinInfo | null): RoomApi {
       if (msg) dispatch({ type: "server", msg });
     };
     ws.onclose = () => {
-      if (!disposed) dispatch({ type: "status", status: "closed" });
+      if (!disposed && !leavingRef.current) dispatch({ type: "status", status: "closed" });
     };
 
     // Cleanup also runs between React StrictMode's double effect in development,
@@ -87,9 +92,16 @@ export function useRoomSocket(info: JoinInfo | null): RoomApi {
   }, []);
 
   const sendUtterance = useCallback(
-    (audioB64: string, mimeType: string, durationMs: number): string => {
+    (audioB64: string, mimeType: string, durationMs: number): string | null => {
       const id = crypto.randomUUID();
-      send(buildUtteranceMessage(id, mimeType, audioB64, durationMs));
+      if (!send(buildUtteranceMessage(id, mimeType, audioB64, durationMs))) {
+        dispatch({
+          type: "localError",
+          code: "not_sent",
+          message: "Not sent: the connection is down. Reconnect and try again.",
+        });
+        return null;
+      }
       return id;
     },
     [send],
@@ -100,6 +112,7 @@ export function useRoomSocket(info: JoinInfo | null): RoomApi {
   }, [send]);
 
   const leave = useCallback(() => {
+    leavingRef.current = true;
     send(buildLeaveMessage());
     wsRef.current?.close();
   }, [send]);
@@ -113,6 +126,7 @@ export function useRoomSocket(info: JoinInfo | null): RoomApi {
 
   return {
     status: state.status,
+    selfId: state.selfId,
     participants: state.participants,
     lines: state.lines,
     summary: state.summary,
