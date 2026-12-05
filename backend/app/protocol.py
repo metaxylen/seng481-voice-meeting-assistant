@@ -1,0 +1,174 @@
+"""WebSocket message models. Field names follow docs/DESIGN.md section 6 exactly."""
+
+import json
+import re
+from enum import StrEnum
+from typing import Annotated, Literal
+
+from pydantic import BaseModel, Field, TypeAdapter, ValidationError
+
+
+class ErrorCode(StrEnum):
+    BAD_MESSAGE = "bad_message"
+    NOT_JOINED = "not_joined"
+    INVALID_ROOM_ID = "invalid_room_id"
+    INVALID_NAME = "invalid_name"
+    NAME_TAKEN = "name_taken"
+    UNSUPPORTED_LANGUAGE = "unsupported_language"
+    ROOM_FULL = "room_full"
+    AUDIO_TOO_LARGE = "audio_too_large"
+    AUDIO_EMPTY = "audio_empty"
+    NO_SPEECH = "no_speech"
+    STT_FAILED = "stt_failed"
+    TRANSLATION_FAILED = "translation_failed"
+    MEETING_ENDED = "meeting_ended"
+    SUMMARY_FAILED = "summary_failed"
+
+
+class ProtocolError(Exception):
+    def __init__(self, code: ErrorCode, message: str):
+        super().__init__(message)
+        self.code = code
+        self.message = message
+
+
+# --- Client to server ---
+
+
+class JoinMessage(BaseModel):
+    type: Literal["join"]
+    room_id: str
+    name: str
+    language: str
+    tts: bool = False
+
+
+class UtteranceMessage(BaseModel):
+    type: Literal["utterance"]
+    utterance_id: str
+    mime_type: str
+    audio_b64: str
+    duration_ms: int
+
+
+class EndMeetingMessage(BaseModel):
+    type: Literal["end_meeting"]
+
+
+class LeaveMessage(BaseModel):
+    type: Literal["leave"]
+
+
+ClientMessage = JoinMessage | UtteranceMessage | EndMeetingMessage | LeaveMessage
+
+_client_adapter: TypeAdapter[ClientMessage] = TypeAdapter(
+    Annotated[ClientMessage, Field(discriminator="type")]
+)
+
+
+# --- Server to client ---
+
+
+class ParticipantInfo(BaseModel):
+    participant_id: str
+    name: str
+    language: str
+
+
+class JoinedMessage(BaseModel):
+    type: Literal["joined"] = "joined"
+    participant_id: str
+    room_id: str
+    participants: list[ParticipantInfo]
+
+
+class ParticipantsMessage(BaseModel):
+    type: Literal["participants"] = "participants"
+    participants: list[ParticipantInfo]
+
+
+class TranscriptMessage(BaseModel):
+    type: Literal["transcript"] = "transcript"
+    utterance_id: str
+    speaker_id: str
+    speaker_name: str
+    language: str
+    text: str
+    ts: float
+
+
+class Timings(BaseModel):
+    stt: int
+    translate: int
+    total: int
+
+
+class TranslationMessage(BaseModel):
+    type: Literal["translation"] = "translation"
+    utterance_id: str
+    speaker_id: str
+    speaker_name: str
+    source_language: str
+    target_language: str
+    source_text: str
+    text: str
+    translated: bool
+    ts: float
+    timings_ms: Timings
+
+
+class TtsAudioMessage(BaseModel):
+    type: Literal["tts_audio"] = "tts_audio"
+    utterance_id: str
+    mime_type: str = "audio/mpeg"
+    audio_b64: str
+
+
+class SummaryMessage(BaseModel):
+    type: Literal["summary"] = "summary"
+    language: str
+    text: str
+    action_items: list[str]
+    backend: Literal["gemini", "extractive"]
+
+
+class MeetingEndedMessage(BaseModel):
+    type: Literal["meeting_ended"] = "meeting_ended"
+
+
+class ErrorMessage(BaseModel):
+    type: Literal["error"] = "error"
+    code: str
+    message: str
+    utterance_id: str | None = None
+
+
+# --- Helpers ---
+
+_ROOM_ID_RE = re.compile(r"^[A-Za-z0-9_-]{1,40}$")
+
+
+def parse_client_message(raw: str) -> ClientMessage:
+    try:
+        data = json.loads(raw)
+    except (json.JSONDecodeError, TypeError) as exc:
+        raise ProtocolError(ErrorCode.BAD_MESSAGE, "Message is not valid JSON") from exc
+    if not isinstance(data, dict):
+        raise ProtocolError(ErrorCode.BAD_MESSAGE, "Message must be a JSON object")
+    try:
+        return _client_adapter.validate_python(data)
+    except ValidationError as exc:
+        raise ProtocolError(
+            ErrorCode.BAD_MESSAGE, f"Invalid message: {exc.error_count()} error(s)"
+        ) from exc
+
+
+def validate_join(msg: JoinMessage) -> None:
+    if not _ROOM_ID_RE.match(msg.room_id):
+        raise ProtocolError(ErrorCode.INVALID_ROOM_ID, "room_id must be 1-40 of A-Z a-z 0-9 _ -")
+    if not 1 <= len(msg.name.strip()) <= 30:
+        raise ProtocolError(ErrorCode.INVALID_NAME, "name must be 1-30 characters")
+
+
+def to_json(message: BaseModel) -> dict:
+    return message.model_dump(mode="json")
