@@ -22,7 +22,7 @@ The visible goal is a demo that works in front of the class. It does not need to
 
 Users: people in the same physical room, or on a Zoom/Discord call, who do not share a language.
 
-Demo scenario (3 minutes, 3 laptops or 2 laptops + 1 phone):
+Demo scenario (3 minutes, one laptop with 2 or 3 browser windows: a normal window, a private window and a second browser, each joined as a different participant, headphones on; plus a recorded backup video. Several devices are the optional task T-33):
 
 1. Serenay opens the app, creates room `demo`, name "Serenay", language Turkish.
 2. Doruk joins `demo` as "Doruk", language English.
@@ -47,7 +47,7 @@ Non-goals (each one is a decision, not an omission):
 - No database. Room state lives in memory and disappears when the backend restarts.
 - No accounts, no login, no authentication. A room is joined by knowing its name.
 - No live "while you speak" streaming recognition. One button hold equals one utterance.
-- No cloud deployment. The demo runs on a laptop (`localhost`).
+- No cloud deployment. The demo runs on one laptop (`localhost`); other devices need HTTPS (optional task T-33).
 
 ## 4. Architecture
 

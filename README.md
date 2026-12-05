@@ -59,16 +59,18 @@ Disk and download notes: the first run with real models downloads about 0.5 GB f
 
 ## Quick start (after tasks T-01 and T-03 are done)
 
+The repo is public, so anyone can clone it, but only collaborators can push. Accept the collaborator invitation (email, or https://github.com/notifications) before your first push; ask the repo owner if you have none. On Windows run every command in Git Bash (installed with Git for Windows).
+
 ```bash
-git clone <repo-url>
+git clone https://github.com/metaxylen/seng481-voice-meeting-assistant.git
 cd seng481-voice-meeting-assistant
 
 # Backend
 cd backend
-python3.11 -m venv .venv            # Windows: py -3.11 -m venv .venv
-source .venv/bin/activate           # Windows: .venv\Scripts\activate
+python3.11 -m venv .venv            # Git Bash on Windows: py -3.11 -m venv .venv
+source .venv/bin/activate           # Git Bash on Windows: source .venv/Scripts/activate
 pip install -r requirements-dev.txt
-cp ../.env.example .env             # Windows: copy ..\.env.example .env
+cp ../.env.example .env
 uvicorn app.main:app --reload --port 8000
 
 # Frontend (second terminal, from the repo root)
@@ -79,7 +81,9 @@ npm run dev                         # opens http://localhost:3000
 
 With `MOCK_MODELS=1` (the default in `.env.example`) the app runs with fake transcripts and translations, so you can try the screens without downloads. For real speech translation set `MOCK_MODELS=0` and run `pip install -r requirements-models.txt` in the backend environment.
 
-Microphone access works only on `localhost` or `https`, so open the app as `http://localhost:3000`.
+Microphone access works only on `localhost` or `https`, so open the app as `http://localhost:3000`. The demo runs on one laptop with two or three browser windows (normal, private, a second browser) and headphones; the optional task T-33 covers other devices.
+
+Troubleshooting: after opening a new terminal activate the virtual environment again; restart the backend after editing `backend/.env`; the first utterance is slow because models load; no GPU is needed.
 
 ## Status
 

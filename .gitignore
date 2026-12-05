@@ -38,14 +38,14 @@ models/
 *.onnx
 *.ct2
 
-# --- Recordings and scratch audio (the committed evaluation clips live in backend/eval/data/) ---
+# --- Recordings and scratch audio (teammates' voice clips are shared in the team drive folder, never committed) ---
 recordings/
 tmp/
 *.webm
 *.m4a
 *.mp3
-!backend/eval/data/**/*.m4a
-!backend/eval/data/**/*.mp3
+*.wav
+*.ogg
 
 # --- OS / editor ---
 .DS_Store
