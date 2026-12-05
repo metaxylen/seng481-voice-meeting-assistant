@@ -1,0 +1,103 @@
+import json
+
+import pytest
+
+from app.protocol import (
+    ErrorCode,
+    JoinMessage,
+    ProtocolError,
+    Timings,
+    TranslationMessage,
+    UtteranceMessage,
+    parse_client_message,
+    to_json,
+    validate_join,
+)
+
+
+def test_parse_join_ok():
+    msg = parse_client_message(
+        json.dumps({"type": "join", "room_id": "r1", "name": "Ada", "language": "tr"})
+    )
+    assert isinstance(msg, JoinMessage)
+    assert msg.tts is False
+
+
+def test_parse_utterance_ok():
+    raw = json.dumps(
+        {
+            "type": "utterance",
+            "utterance_id": "u1",
+            "mime_type": "audio/webm",
+            "audio_b64": "AAAA",
+            "duration_ms": 1200,
+        }
+    )
+    msg = parse_client_message(raw)
+    assert isinstance(msg, UtteranceMessage)
+    assert msg.audio_b64 == "AAAA"
+    assert msg.duration_ms == 1200
+
+
+def test_parse_invalid_json_raises_bad_message():
+    with pytest.raises(ProtocolError) as exc:
+        parse_client_message("not json")
+    assert exc.value.code == ErrorCode.BAD_MESSAGE
+
+
+def test_parse_non_object_raises_bad_message():
+    with pytest.raises(ProtocolError) as exc:
+        parse_client_message("[1, 2]")
+    assert exc.value.code == ErrorCode.BAD_MESSAGE
+
+
+def test_parse_unknown_type_raises_bad_message():
+    with pytest.raises(ProtocolError) as exc:
+        parse_client_message(json.dumps({"type": "dance"}))
+    assert exc.value.code == ErrorCode.BAD_MESSAGE
+
+
+def test_parse_missing_field_raises_bad_message():
+    with pytest.raises(ProtocolError) as exc:
+        parse_client_message(json.dumps({"type": "join", "room_id": "r1", "language": "tr"}))
+    assert exc.value.code == ErrorCode.BAD_MESSAGE
+
+
+def test_validate_join_rejects_bad_room_id():
+    msg = JoinMessage(type="join", room_id="has space", name="Ada", language="tr")
+    with pytest.raises(ProtocolError) as exc:
+        validate_join(msg)
+    assert exc.value.code == ErrorCode.INVALID_ROOM_ID
+
+
+def test_validate_join_rejects_empty_name():
+    msg = JoinMessage(type="join", room_id="r1", name="   ", language="tr")
+    with pytest.raises(ProtocolError) as exc:
+        validate_join(msg)
+    assert exc.value.code == ErrorCode.INVALID_NAME
+
+
+def test_translation_message_serializes_to_design_shape():
+    msg = TranslationMessage(
+        utterance_id="u1",
+        speaker_id="p_1",
+        speaker_name="Ada",
+        source_language="tr",
+        target_language="en",
+        source_text="Merhaba",
+        text="Hello",
+        translated=True,
+        ts=1765000000.5,
+        timings_ms=Timings(stt=1, translate=2, total=3),
+    )
+    data = to_json(msg)
+    assert set(data) == {
+        "type", "utterance_id", "speaker_id", "speaker_name", "source_language",
+        "target_language", "source_text", "text", "translated", "ts", "timings_ms",
+    }
+    assert data["type"] == "translation"
+    assert data["timings_ms"] == {"stt": 1, "translate": 2, "total": 3}
+
+
+def test_error_code_values_are_lowercase_strings():
+    assert ErrorCode.NAME_TAKEN == "name_taken"
