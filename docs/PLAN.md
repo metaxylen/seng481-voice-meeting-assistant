@@ -62,20 +62,20 @@ Priority: **Must** = core pipeline, rooms, subtitles, transcript, CI, evaluation
 
 | ID | Title | Phase | Priority | Depends on | Status | Owner | Branch | Last update |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| T-01 | Backend skeleton with health endpoint and pytest | 0 | Must | none | TODO | - | - | - |
-| T-02 | Settings and languages modules | 0 | Must | T-01 | TODO | - | - | - |
-| T-03 | Frontend skeleton, dark theme, lint, test, build | 0 | Must | none | TODO | - | - | - |
-| T-04 | GitHub Actions CI | 0 | Must | T-01, T-03 | TODO | - | - | - |
+| T-01 | Backend skeleton with health endpoint and pytest | 0 | Must | none | IN PROGRESS | Alparslan | task/T-01-backend-skeleton | 2026-12-05 |
+| T-02 | Settings and languages modules | 0 | Must | T-01 | IN PROGRESS | Alparslan | task/T-01-backend-skeleton | 2026-12-05 |
+| T-03 | Frontend skeleton, dark theme, lint, test, build | 0 | Must | none | IN PROGRESS | Alparslan | task/T-03-frontend-skeleton | 2026-12-05 |
+| T-04 | GitHub Actions CI | 0 | Must | T-01, T-03 | IN PROGRESS | Alparslan | task/T-01-backend-skeleton | 2026-12-05 |
 | T-05 | Transcriber interface, mock, faster-whisper | 1 | Must | T-02 | TODO | - | - | - |
 | T-06 | Translator interface, mock, NLLB | 1 | Must | T-02 | TODO | - | - | - |
-| T-07 | Protocol message models | 1 | Must | T-02 | TODO | - | - | - |
+| T-07 | Protocol message models | 1 | Must | T-02 | IN PROGRESS | Alparslan | task/T-01-backend-skeleton | 2026-12-05 |
 | T-08 | In-memory rooms and RoomManager | 1 | Must | T-07 | TODO | - | - | - |
 | T-09 | WebSocket endpoint: join, leave, participants | 1 | Must | T-08 | TODO | - | - | - |
 | T-10 | Utterance pipeline wired to the WebSocket | 1 | Must | T-05, T-06, T-09 | TODO | - | - | - |
-| T-11 | Frontend protocol types and useRoomSocket | 1 | Must | T-03, T-07 | TODO | - | - | - |
-| T-12 | Frontend join screen | 1 | Must | T-11 | TODO | - | - | - |
-| T-13 | Frontend push-to-talk recorder | 1 | Must | T-03 | TODO | - | - | - |
-| T-14 | Frontend room screen with live subtitles | 1 | Must | T-11, T-12, T-13 | TODO | - | - | - |
+| T-11 | Frontend protocol types and useRoomSocket | 1 | Must | T-03, T-07 | IN PROGRESS | Alparslan | task/T-03-frontend-skeleton | 2026-12-05 |
+| T-12 | Frontend join screen | 1 | Must | T-11 | IN PROGRESS | Alparslan | task/T-03-frontend-skeleton | 2026-12-05 |
+| T-13 | Frontend push-to-talk recorder | 1 | Must | T-03 | IN PROGRESS | Alparslan | task/T-03-frontend-skeleton | 2026-12-05 |
+| T-14 | Frontend room screen with live subtitles | 1 | Must | T-11, T-12, T-13 | IN PROGRESS | Alparslan | task/T-03-frontend-skeleton | 2026-12-05 |
 | T-15 | MVP integration check | 1 | Must | T-10, T-14 | TODO | - | - | - |
 | T-33 | Optional: demo on several devices over HTTPS | 2 | Could | T-15 | TODO | - | - | - |
 | T-16 | Transcript store and download endpoint | 2 | Must | T-10 | TODO | - | - | - |
