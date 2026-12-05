@@ -83,6 +83,8 @@ With `MOCK_MODELS=1` (the default in `.env.example`) the app runs with fake tran
 
 Microphone access works only on `localhost` or `https`, so open the app as `http://localhost:3000`. The demo runs on one laptop with two or three browser windows (normal, private, a second browser) and headphones; the optional task T-33 covers other devices.
 
+To look at the room screen without a backend, open `http://localhost:3000/room/demo?demo=1` (development only). After someone presses End meeting the room accepts no new joins: use a new room name for the next meeting.
+
 Troubleshooting: after opening a new terminal activate the virtual environment again; restart the backend after editing `backend/.env`; the first utterance is slow because models load; no GPU is needed.
 
 ## Status
