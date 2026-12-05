@@ -1,0 +1,67 @@
+"""Speech-to-text: one interface, a mock for tests, and faster-whisper for real use."""
+
+import io
+from dataclasses import dataclass
+from typing import Protocol
+
+from app.config import Settings
+
+
+@dataclass
+class TranscriptResult:
+    text: str
+    language: str
+    duration_s: float
+
+
+class AudioDecodeError(Exception):
+    """The audio bytes could not be decoded."""
+
+
+class Transcriber(Protocol):
+    def transcribe(self, audio: bytes, mime_type: str, language: str) -> TranscriptResult: ...
+
+
+class MockTranscriber:
+    def transcribe(self, audio: bytes, mime_type: str, language: str) -> TranscriptResult:
+        if audio == b"":
+            raise AudioDecodeError("empty audio")
+        text = "" if audio == b"silence" else "mock transcript"
+        return TranscriptResult(text=text, language=language, duration_s=1.0)
+
+
+class FasterWhisperTranscriber:
+    def __init__(self, model_size: str, device: str, compute_type: str) -> None:
+        self.model_size = model_size
+        self.device = device
+        self.compute_type = compute_type
+        self._model = None
+
+    def _load_model(self):
+        if self._model is None:
+            from faster_whisper import WhisperModel  # lazy: CI has no model packages
+
+            self._model = WhisperModel(
+                self.model_size, device=self.device, compute_type=self.compute_type
+            )
+        return self._model
+
+    def transcribe(self, audio: bytes, mime_type: str, language: str) -> TranscriptResult:
+        model = self._load_model()
+        try:
+            # segments is a generator: decoding and transcription run while iterating it
+            segments, info = model.transcribe(
+                io.BytesIO(audio), language=language, vad_filter=True, beam_size=5
+            )
+            text = " ".join(segment.text.strip() for segment in list(segments)).strip()
+        except Exception as exc:
+            raise AudioDecodeError(f"could not decode audio ({mime_type}): {exc}") from exc
+        return TranscriptResult(text=text, language=language, duration_s=float(info.duration))
+
+
+def get_transcriber(settings: Settings) -> Transcriber:
+    if settings.mock_models or settings.whisper_backend == "mock":
+        return MockTranscriber()
+    return FasterWhisperTranscriber(
+        settings.whisper_model, settings.whisper_device, settings.whisper_compute_type
+    )
