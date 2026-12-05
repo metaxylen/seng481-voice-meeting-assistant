@@ -105,7 +105,9 @@ class RoomManager:
 
     def cleanup_expired(self, now: float, ttl_minutes: int) -> int:
         expired = [
-            rid for rid, room in self._rooms.items() if now - room.last_activity > ttl_minutes * 60
+            rid
+            for rid, room in self._rooms.items()
+            if not room.participants and now - room.last_activity > ttl_minutes * 60
         ]
         for rid in expired:
             del self._rooms[rid]
