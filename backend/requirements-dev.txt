@@ -4,4 +4,3 @@ httpx
 ruff
 jiwer
 sacrebleu
-pyyaml
