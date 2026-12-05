@@ -46,6 +46,8 @@ tmp/
 *.mp3
 *.wav
 *.ogg
+# generated 1-second silence used by the slow STT test (T-05), not a voice clip
+!backend/tests/fixtures/silence.wav
 
 # --- OS / editor ---
 .DS_Store
