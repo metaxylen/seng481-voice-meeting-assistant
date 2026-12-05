@@ -24,7 +24,7 @@ Users: people in the same physical room, or on a Zoom/Discord call, who do not s
 
 Demo scenario (3 minutes, one laptop with 2 or 3 browser windows: a normal window, a private window and a second browser, each joined as a different participant, headphones on; plus a recorded backup video. Several devices are the optional task T-33):
 
-1. Serenay opens the app, creates room `demo`, name "Serenay", language Turkish.
+1. Serenay opens the app, creates room `demo` (use a new name such as `demo-2` for every rehearsal: a room whose meeting ended takes no new joins), name "Serenay", language Turkish.
 2. Doruk joins `demo` as "Doruk", language English.
 3. Serenay holds the button and says "Merhaba, toplantıyı başlatalım." Doruk's screen shows `Serenay: Hello, let's start the meeting.` Serenay's screen shows her own Turkish line.
 4. Doruk answers in English. Serenay sees it in Turkish.
@@ -75,7 +75,7 @@ flowchart LR
     TTS -. free tier .-> EL["ElevenLabs API"]
 ```
 
-One backend process, one WebSocket per participant, no queue, no database. Model calls run in worker threads (`asyncio.to_thread`) behind a semaphore of size `MODEL_CONCURRENCY` (default 1), so the event loop stays responsive and the CPU is not overloaded.
+One backend process, one WebSocket per participant, no queue, no database. Model calls run in worker threads (`asyncio.to_thread`) behind a semaphore of size `MODEL_CONCURRENCY` (default 1), so the event loop stays responsive and the CPU is not overloaded. Keep `MODEL_CONCURRENCY` at 1: `NllbTranslator` and `FasterWhisperTranscriber` are not thread-safe (the NLLB tokenizer's `src_lang` is shared, and both load lazily without a lock), and the semaphore is what makes that safe.
 
 Repo layout (created by the tasks in `docs/PLAN.md`):
 
@@ -99,9 +99,9 @@ backend/
   requirements.txt  requirements-dev.txt  requirements-models.txt  requirements-eval.txt
 frontend/
   app/page.tsx                 # join screen
-  app/room/[roomId]/page.tsx   # room screen and end-of-meeting screen
-  components/                  # JoinForm, SubtitleList, PushToTalkButton, ParticipantList, MeetingEndedPanel, ErrorBanner
-  lib/                         # protocol.ts, languages.ts, audio.ts, config.ts, session.ts, useRoomSocket.ts, useRecorder.ts
+  app/room/[roomId]/page.tsx   # thin wrapper around RoomClient
+  components/                  # JoinForm, CaptionSample, RoomClient, RoomScreen (room and end-of-meeting screens), SubtitleList, PushToTalkButton, ParticipantList, MeetingEndedPanel, ErrorBanner
+  lib/                         # protocol.ts, roomState.ts, languages.ts, audio.ts, config.ts, session.ts, useRoomSocket.ts, useRecorder.ts, demo.ts, useDemoRoom.ts
 docs/  .github/  .env.example  AGENTS.md  CLAUDE.md  README.md
 ```
 
@@ -130,7 +130,7 @@ Language codes are lower-case two-letter codes from `languages.py`: `tr`, `en`, 
 
 | `type` | Fields | Notes |
 | --- | --- | --- |
-| `join` | `room_id: str`, `name: str`, `language: str`, `tts: bool` (default `false`) | `room_id` 1-40 chars of `[a-zA-Z0-9_-]`; `name` 1-30 chars; the room is created if absent. |
+| `join` | `room_id: str`, `name: str`, `language: str`, `tts: bool` (default `false`) | `room_id` 1-40 chars of `[a-zA-Z0-9_-]`; `name` 1-30 chars; the room is created if absent. Joining a room whose meeting already ended gives `meeting_ended`: use a new room name for a new meeting. |
 | `utterance` | `utterance_id: str`, `mime_type: str`, `audio_b64: str`, `duration_ms: int` | `utterance_id` is a client-generated UUID. `audio_b64` is a complete recording from one button hold. |
 | `end_meeting` | none | Any participant can end the meeting; the server replies with `summary` to everyone. |
 | `leave` | none | Clean exit; the server also treats a socket close as `leave`. |
@@ -182,9 +182,9 @@ Example `translation` message:
 | `audio_too_large` | Decoded audio larger than `MAX_AUDIO_BYTES` |
 | `audio_empty` | Empty or undecodable audio |
 | `no_speech` | Whisper returned no text |
-| `stt_failed` | Transcriber raised an exception |
+| `stt_failed` | The model raised an exception while transcribing (audio that cannot be decoded is `audio_empty`) |
 | `translation_failed` | Translator raised an exception |
-| `meeting_ended` | An `utterance` arrived after the meeting ended |
+| `meeting_ended` | An `utterance` or a `join` arrived after the meeting ended |
 | `summary_failed` | Gemini and the extractive fallback both raised an exception |
 
 ## 7. HTTP endpoints
@@ -222,7 +222,7 @@ Backend variables are read in `backend/app/config.py` (`Settings`) from the proc
 | `MAX_AUDIO_BYTES` | `2000000` | Largest accepted decoded audio |
 | `MAX_UTTERANCE_SECONDS` | `30` | Longest accepted `duration_ms` |
 | `ROOM_TTL_MINUTES` | `120` | Idle rooms are dropped after this |
-| `MODEL_CONCURRENCY` | `1` | Parallel model calls |
+| `MODEL_CONCURRENCY` | `1` | Parallel model calls. Keep at 1: the model classes are not thread-safe (section 4) |
 | `MOCK_MODELS` | `0` | `1` forces mock STT, translation, summary and TTS (no downloads, no keys) |
 | `WHISPER_BACKEND` | `faster-whisper` | `faster-whisper` or `mock` |
 | `WHISPER_MODEL` | `small` | Whisper size: `tiny`, `base`, `small`, `medium` |
@@ -233,7 +233,7 @@ Backend variables are read in `backend/app/config.py` (`Settings`) from the proc
 | `NLLB_DEVICE` | `cpu` | `cpu`, `cuda` or `mps` |
 | `SUMMARY_BACKEND` | `auto` | `auto` (Gemini if `GEMINI_API_KEY` set, else extractive), `gemini`, `extractive` |
 | `GEMINI_API_KEY` | empty | Google AI Studio key, optional |
-| `GEMINI_MODEL` | `gemini-4-hydrogen` | Model with a free tier at the time of writing |
+| `GEMINI_MODEL` | `gemini-4-hydrogen` | Model with a free tier (listed on the Gemini models and pricing pages, checked 2026-12-05) |
 | `TTS_BACKEND` | `off` | `off`, `elevenlabs`, `mock` |
 | `ELEVENLABS_API_KEY` | empty | ElevenLabs key, optional, local `.env` only |
 | `ELEVENLABS_VOICE_ID` | `JBFqnCBsd6RMkjVDRZzb` | The one pre-made voice ("George" in the ElevenLabs quickstart) |
@@ -256,7 +256,7 @@ Frontend variables (in `frontend/.env.local`, names start with `NEXT_PUBLIC_` be
 | WebSocket cannot connect or drops | Banner "Connection lost. Reconnecting..." with a Reconnect button; on reconnect the client re-sends `join` |
 | `no_speech` | Small toast "Didn't catch that, try again." |
 | `stt_failed`, `translation_failed` | Toast "Something went wrong with that sentence." The room keeps working. |
-| `name_taken`, `room_full`, `unsupported_language`, `invalid_*` | Message under the join form field; the user stays on the join screen |
+| `name_taken`, `room_full`, `unsupported_language`, `invalid_*`, `meeting_ended` (all on join) | Message under the join form field; the user stays on the join screen |
 | Summary falls back to extractive | Summary panel shows a small label "Basic summary (no AI key)" |
 | TTS fails or quota ends | Toast "Read aloud unavailable"; subtitles continue |
 
@@ -357,19 +357,21 @@ Frontend (`frontend/lib/` and `frontend/components/`):
 
 | File | Public names |
 | --- | --- |
-| `lib/config.ts` | `BACKEND_WS_URL`, `BACKEND_HTTP_URL`, `TTS_ENABLED` |
+| `lib/config.ts` | `BACKEND_WS_URL`, `BACKEND_HTTP_URL`, `TTS_ENABLED`, `DEMO_ENABLED` |
 | `lib/protocol.ts` | message types, `ServerMessage`, `parseServerMessage`, `buildJoinMessage`, `buildUtteranceMessage`, `buildEndMeetingMessage`, `buildLeaveMessage` |
-| `lib/languages.ts` | `LANGUAGES` |
-| `lib/session.ts` | `JoinInfo`, `saveJoinInfo`, `loadJoinInfo` |
-| `lib/useRoomSocket.ts` | `SubtitleLine`, `SocketStatus`, `useRoomSocket` (returns `sendUtterance`, `endMeeting`, `leave`, `reconnect`, `clearError`) |
+| `lib/languages.ts` | `LANGUAGES` (`tr`, `en` until T-22), `languageLabel` |
+| `lib/roomState.ts` | `SubtitleLine`, `SocketStatus`, `RoomState`, `initialRoomState`, `roomReducer` |
+| `lib/demo.ts`, `lib/useDemoRoom.ts` | `DEMO_SELF_ID`, `DEMO_SCRIPT`, `DEMO_SUMMARY`, `useDemoRoom` (dev-only fake room at `/room/demo?demo=1`) |
+| `lib/session.ts` | `JoinInfo`, `saveJoinInfo`, `loadJoinInfo`, `readJoinInfoRaw`, `parseJoinInfo` |
+| `lib/useRoomSocket.ts` | `RoomApi`, `useRoomSocket` (returns `sendUtterance`, `endMeeting`, `leave`, `reconnect`, `clearError`) |
 | `lib/audio.ts` | `MIME_CANDIDATES`, `pickMimeType`, `blobToBase64`, `MAX_RECORD_SECONDS` |
 | `lib/useRecorder.ts` | `RecordedAudio`, `RecorderState`, `useRecorder` |
-| `lib/joinValidation.ts` | `validateJoinInput` |
+| `lib/joinValidation.ts` | `JoinErrors`, `validateJoinInput` |
 | `lib/subtitles.ts` | `formatTime` |
 | `lib/transcriptUrl.ts` | `buildTranscriptUrl` |
 | `lib/summaryLabel.ts` | `summaryLabel` |
-| `lib/errorMessages.ts` | `friendlyError`, `recorderMessage` |
+| `lib/errorMessages.ts` | `friendlyError`, `recorderMessage`, `isJoinErrorCode` |
 | `lib/audioQueue.ts` | `AudioQueue`, `toDataUrl` |
-| `components/` | `JoinForm`, `SubtitleList`, `ParticipantList`, `PushToTalkButton`, `ErrorBanner`, `MeetingEndedPanel` |
+| `components/` | `JoinForm`, `CaptionSample`, `RoomClient`, `RoomScreen`, `SubtitleList`, `ParticipantList`, `PushToTalkButton`, `ErrorBanner`, `MeetingEndedPanel` (T-19) |
 
-Evaluation (`backend/eval/`): `metrics.py` (`normalize_text`, `compute_wer`, `compute_bleu`, `summarize_latencies`), `run_wer.py`, `run_bleu.py`, `run_latency.py`, `check_report.py`.
+Evaluation (`backend/eval/`): `metrics.py` (`normalize_text`, `compute_wer`, `compute_bleu`, `summarize_latencies`), `run_wer.py`, `run_bleu.py`, `run_latency.py`.
