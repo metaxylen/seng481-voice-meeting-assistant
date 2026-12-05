@@ -23,7 +23,7 @@ Manual check (browser, real models, screenshots for UI work):
 
 - [ ] The task's verify command passes and the output matches the expected output
 - [ ] Only the files listed in the task were changed (or the plan says otherwise)
-- [ ] `docs/PLAN.md` status updated (row set to `DONE`, last update date, Definition of done boxes ticked)
+- [ ] Definition of done boxes ticked above. `docs/PLAN.md` is not edited in this PR; after the merge, set the row to `DONE` with a direct one-row push to `main`
 - [ ] No `.env` file, API key, model file or recording was committed
 - [ ] Names match `docs/DESIGN.md` and the task's Interfaces block
 - [ ] Backend: `python -m pytest -q` and `ruff check .` pass / Frontend: `npm run lint`, `npm test`, `npm run build` pass

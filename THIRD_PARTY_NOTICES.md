@@ -14,7 +14,7 @@ This repository includes copies of agent skills under `.claude/skills/`. They ar
 
 Notes:
 
+- Upstream folders (checked on GitHub, 2026-12-05): `vercel-react-best-practices` is `skills/react-best-practices` in `vercel-labs/agent-skills`; `web-design-guidelines` is `skills/web-design-guidelines` in the same repository; `frontend-design` is `skills/frontend-design` in `anthropics/skills`. GitHub reports no repository-level license for `vercel-labs/agent-skills` and `anthropics/skills`; the licenses in the table come from the license files and front matter of the copied folders. `obra/superpowers` and `addyosmani/agent-skills` are MIT repositories.
 - The superpowers skills mention `superpowers:<name>`; in this repository the skill name is just `<name>`.
-- The source repository URLs for `vercel-react-best-practices`, `web-design-guidelines` and `security-and-hardening` come from the project owner's brief and were not re-checked against the upstream repositories in this run.
 
 Software used by the project (installed from package registries, not copied into the repo) and its licenses are listed in `docs/TECH-NOTES.md`. Note that the NLLB-200 model weights are licensed CC-BY-NC 4.0 (non-commercial), which is fine for this course project.

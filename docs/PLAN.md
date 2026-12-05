@@ -39,8 +39,8 @@ Inputs the spec implies but that are easy to forget. Each line names the task wh
 3. Claim it: set the row to `IN PROGRESS` with your name, branch and today's date, commit `claim T-xx`, push to `main` (exact commands in `AGENTS.md`, "Claim a task").
 4. Create the branch `task/T-xx-short-name` and tick the steps below the task as you go.
 5. Run the task's verify command. The output must match the expected output.
-6. Open a pull request, fill the template, set the row to `DONE` and tick the Definition of done in the same PR.
-7. After merge, pull `main`. The progress table is the only place that holds status; the task sections hold only the checkbox steps.
+6. Open a pull request, fill the template and tick the Definition of done boxes in the PR description. The PR does not edit this table.
+7. After the PR is merged, set your row to `DONE` with a direct one-row push to `main` (same commands and retry as the claim), then pull `main`. The progress table is the only place that holds status; the task sections hold only the checkbox steps.
 
 Workstreams are a suggestion so each person has a home area. People still claim tasks one by one, and one claimed task per person at a time.
 
@@ -52,46 +52,49 @@ Workstreams are a suggestion so each person has a home area. People still claim 
 | D | Frontend UI | T-03, T-11, T-12, T-14, T-17, T-19, T-20, T-21, T-25 |
 | E | Summary and text-to-speech | T-18, T-23 |
 | F | Evaluation, report, demo | T-26, T-27, T-28, T-29, T-31, T-32 |
-| All | Integration | T-15, T-30 |
+| All | Integration | T-15, T-30, T-33 |
 
 ## Progress table
 
-Statuses: `TODO`, `IN PROGRESS`, `DONE`. Edit only your own row. On a merge conflict in this table, keep both people's lines.
+Statuses: `TODO`, `IN PROGRESS`, `DONE`. Edit only your own row, and only with a direct one-row push to `main` (claim and DONE; exact commands in `AGENTS.md` section 2). Task pull requests never touch this table, so it cannot conflict.
 
-| ID | Title | Phase | Depends on | Status | Owner | Branch | Last update |
-| --- | --- | --- | --- | --- | --- | --- | --- |
-| T-01 | Backend skeleton with health endpoint and pytest | 0 | none | TODO | - | - | - |
-| T-02 | Settings and languages modules | 0 | T-01 | TODO | - | - | - |
-| T-03 | Frontend skeleton, dark theme, lint, test, build | 0 | none | TODO | - | - | - |
-| T-04 | GitHub Actions CI | 0 | T-01, T-03 | TODO | - | - | - |
-| T-05 | Transcriber interface, mock, faster-whisper | 1 | T-02 | TODO | - | - | - |
-| T-06 | Translator interface, mock, NLLB | 1 | T-02 | TODO | - | - | - |
-| T-07 | Protocol message models | 1 | T-02 | TODO | - | - | - |
-| T-08 | In-memory rooms and RoomManager | 1 | T-07 | TODO | - | - | - |
-| T-09 | WebSocket endpoint: join, leave, participants | 1 | T-08 | TODO | - | - | - |
-| T-10 | Utterance pipeline wired to the WebSocket | 1 | T-05, T-06, T-09 | TODO | - | - | - |
-| T-11 | Frontend protocol types and useRoomSocket | 1 | T-03, T-07 | TODO | - | - | - |
-| T-12 | Frontend join screen | 1 | T-11 | TODO | - | - | - |
-| T-13 | Frontend push-to-talk recorder | 1 | T-03 | TODO | - | - | - |
-| T-14 | Frontend room screen with live subtitles | 1 | T-11, T-12, T-13 | TODO | - | - | - |
-| T-15 | MVP integration check | 1 | T-10, T-14 | TODO | - | - | - |
-| T-16 | Transcript store and download endpoint | 2 | T-10 | TODO | - | - | - |
-| T-17 | Frontend transcript download and end-meeting button | 2 | T-14, T-16 | TODO | - | - | - |
-| T-18 | Summary backend and end_meeting handling | 2 | T-16 | TODO | - | - | - |
-| T-19 | Frontend end-of-meeting screen with summary | 2 | T-17, T-18 | TODO | - | - | - |
-| T-20 | Frontend error handling and reconnect | 2 | T-14 | TODO | - | - | - |
-| T-21 | Frontend visual polish | 2 | T-14 | TODO | - | - | - |
-| T-22 | Enable a third language (bonus) | 2 | T-06, T-12 | TODO | - | - | - |
-| T-23 | Synthesizer interface, mock, ElevenLabs | 3 | T-02 | TODO | - | - | - |
-| T-24 | TTS wiring: tts flag and tts_audio message | 3 | T-10, T-23 | TODO | - | - | - |
-| T-25 | Frontend read-aloud toggle and audio playback | 3 | T-14, T-24 | TODO | - | - | - |
-| T-26 | Evaluation: WER script and recorded test set | 4 | T-05 | TODO | - | - | - |
-| T-27 | Evaluation: BLEU script and sentence set | 4 | T-06 | TODO | - | - | - |
-| T-28 | Evaluation: latency measurement | 4 | T-10 | TODO | - | - | - |
-| T-29 | Evaluation report: table and slide | 4 | T-26, T-27, T-28 | TODO | - | - | - |
-| T-30 | Final integration test with real models | 5 | T-15, T-19, T-25 | TODO | - | - | - |
-| T-31 | Demo script, slides outline, rehearsal checklist | 5 | T-30, T-29 | TODO | - | - | - |
-| T-32 | Demo-day checklist and fallback plan | 5 | T-31 | TODO | - | - | - |
+Priority: **Must** = core pipeline, rooms, subtitles, transcript, CI, evaluation, report and demo. **Should** = summary and error handling. **Could** = UI polish, third language, text-to-speech, multi-device demo. When time runs short, drop Could first, then Should; TTS is the last phase on purpose.
+
+| ID | Title | Phase | Priority | Depends on | Status | Owner | Branch | Last update |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| T-01 | Backend skeleton with health endpoint and pytest | 0 | Must | none | TODO | - | - | - |
+| T-02 | Settings and languages modules | 0 | Must | T-01 | TODO | - | - | - |
+| T-03 | Frontend skeleton, dark theme, lint, test, build | 0 | Must | none | TODO | - | - | - |
+| T-04 | GitHub Actions CI | 0 | Must | T-01, T-03 | TODO | - | - | - |
+| T-05 | Transcriber interface, mock, faster-whisper | 1 | Must | T-02 | TODO | - | - | - |
+| T-06 | Translator interface, mock, NLLB | 1 | Must | T-02 | TODO | - | - | - |
+| T-07 | Protocol message models | 1 | Must | T-02 | TODO | - | - | - |
+| T-08 | In-memory rooms and RoomManager | 1 | Must | T-07 | TODO | - | - | - |
+| T-09 | WebSocket endpoint: join, leave, participants | 1 | Must | T-08 | TODO | - | - | - |
+| T-10 | Utterance pipeline wired to the WebSocket | 1 | Must | T-05, T-06, T-09 | TODO | - | - | - |
+| T-11 | Frontend protocol types and useRoomSocket | 1 | Must | T-03, T-07 | TODO | - | - | - |
+| T-12 | Frontend join screen | 1 | Must | T-11 | TODO | - | - | - |
+| T-13 | Frontend push-to-talk recorder | 1 | Must | T-03 | TODO | - | - | - |
+| T-14 | Frontend room screen with live subtitles | 1 | Must | T-11, T-12, T-13 | TODO | - | - | - |
+| T-15 | MVP integration check | 1 | Must | T-10, T-14 | TODO | - | - | - |
+| T-33 | Optional: demo on several devices over HTTPS | 2 | Could | T-15 | TODO | - | - | - |
+| T-16 | Transcript store and download endpoint | 2 | Must | T-10 | TODO | - | - | - |
+| T-17 | Frontend transcript download and end-meeting button | 2 | Must | T-14, T-16 | TODO | - | - | - |
+| T-18 | Summary backend and end_meeting handling | 2 | Should | T-16 | TODO | - | - | - |
+| T-19 | Frontend end-of-meeting screen with summary | 2 | Should | T-17, T-18 | TODO | - | - | - |
+| T-20 | Frontend error handling and reconnect | 2 | Should | T-14 | TODO | - | - | - |
+| T-21 | Frontend visual polish | 2 | Could | T-14 | TODO | - | - | - |
+| T-22 | Enable a third language (bonus) | 2 | Could | T-06, T-12 | TODO | - | - | - |
+| T-23 | Synthesizer interface, mock, ElevenLabs | 3 | Could | T-02 | TODO | - | - | - |
+| T-24 | TTS wiring: tts flag and tts_audio message | 3 | Could | T-10, T-23 | TODO | - | - | - |
+| T-25 | Frontend read-aloud toggle and audio playback | 3 | Could | T-14, T-24 | TODO | - | - | - |
+| T-26 | Evaluation: WER script and recorded test set | 4 | Must | T-05 | TODO | - | - | - |
+| T-27 | Evaluation: BLEU script and sentence set | 4 | Must | T-06 | TODO | - | - | - |
+| T-28 | Evaluation: latency measurement | 4 | Must | T-10, T-26 | TODO | - | - | - |
+| T-29 | Evaluation report: table and slide | 4 | Must | T-26, T-27, T-28 | TODO | - | - | - |
+| T-30 | Final integration test with real models | 5 | Must | T-15, T-19 | TODO | - | - | - |
+| T-31 | Demo script, slides outline, rehearsal checklist | 5 | Must | T-30, T-29 | TODO | - | - | - |
+| T-32 | Demo-day checklist and fallback plan | 5 | Must | T-31 | TODO | - | - | - |
 
 ## Phases and parallel work
 
@@ -99,9 +102,9 @@ Statuses: `TODO`, `IN PROGRESS`, `DONE`. Edit only your own row. On a merge conf
 | --- | --- | --- |
 | 0 Setup | Both skeletons build; CI is green without models | T-01 and T-03 start together; T-02 after T-01; T-04 after both |
 | 1 MVP | Record, transcribe, translate, show subtitles in one room | After T-02: T-05, T-06, T-07 in parallel. After T-07: T-08 then T-09. Frontend T-11 (after T-03, T-07), T-13 (after T-03) in parallel with backend work. T-10 needs T-05, T-06, T-09. T-14 needs T-11, T-12, T-13. Then T-15. |
-| 2 Meeting features | Multi-user polish, transcript, summary, errors | T-16 then T-18 (backend); T-20, T-21, T-22 can run any time after their dependencies, in parallel with T-16/T-18; T-17 and T-19 follow the backend tasks |
+| 2 Meeting features | Multi-user polish, transcript, summary, errors | T-16 then T-18 (backend); T-20, T-21, T-22 can run any time after their dependencies, in parallel with T-16/T-18; T-17 and T-19 follow the backend tasks; T-33 (optional) after T-15 |
 | 3 Text-to-speech | ElevenLabs read-aloud | T-23 can start right after T-02, even during Phase 1; T-24 after T-10; T-25 after T-24 |
-| 4 Evaluation | WER, BLEU, latency, report | T-26, T-27 start as soon as T-05 and T-06 are DONE; T-28 after T-10; T-29 last |
+| 4 Evaluation | WER, BLEU, latency, report | T-26, T-27 start as soon as T-05 and T-06 are DONE; T-28 after T-10 and T-26; T-29 last |
 | 5 Demo | Integration test, script, rehearsal | T-30, then T-31, then T-32 |
 
 Interface summary used by many tasks (details in each task):
@@ -127,9 +130,9 @@ Interface summary used by many tasks (details in each task):
 **Interfaces:**
 - Produces: `app.main.create_app() -> FastAPI` and module-level `app = create_app()`. Route `GET /health` returns `{"status": "ok"}`.
 - Produces: pytest marker `slow` (registered in `pytest.ini`).
-- Files content: `requirements.txt` = `fastapi`, `uvicorn[standard]`, `pydantic-settings`; `requirements-dev.txt` = `-r requirements.txt`, `pytest`, `httpx`, `ruff`; `requirements-models.txt` = `faster-whisper`, `transformers`, `torch`, `sentencepiece`; `requirements-eval.txt` = `-r requirements-models.txt`, `sacrebleu`, `jiwer`. Pin nothing yet; T-04 or a later task may pin after CI is green.
+- Files content: `requirements.txt` = `fastapi`, `uvicorn[standard]`, `pydantic-settings`; `requirements-dev.txt` = `-r requirements.txt`, `pytest`, `httpx`, `ruff`, `jiwer`, `sacrebleu` (the two small evaluation libraries, so the evaluation unit tests run in CI without the model packages); `requirements-models.txt` = `faster-whisper`, `transformers`, `torch`, `sentencepiece`; `requirements-eval.txt` = `-r requirements-models.txt`, `sacrebleu`, `jiwer`. Pin nothing yet; T-04 or a later task may pin after CI is green.
 
-- [ ] **Step 1:** Create a virtual environment and install: `cd backend && python3.11 -m venv .venv && source .venv/bin/activate && pip install -r requirements-dev.txt` (Windows: `.venv\Scripts\activate`).
+- [ ] **Step 1:** Create a virtual environment and install: `cd backend && python3.11 -m venv .venv && source .venv/bin/activate && pip install -r requirements-dev.txt`. On Windows run this in Git Bash with `py -3.11 -m venv .venv` and `source .venv/Scripts/activate`.
 - [ ] **Step 2:** Write the failing test `test_health_returns_ok` in `backend/tests/test_health.py` (see Tests). Run it, see it fail with `ImportError` or `ModuleNotFoundError`.
 - [ ] **Step 3:** Implement `create_app()` in `backend/app/main.py` with the `/health` route.
 - [ ] **Step 4:** Add `pytest.ini` (`[pytest]`, `testpaths = tests`, `markers = slow: needs real models, run with RUN_SLOW=1`) and `ruff.toml` (`line-length = 100`).
@@ -146,7 +149,7 @@ Expected: `1 passed` and `All checks passed!`.
 - [ ] Verify command passes.
 - [ ] `uvicorn app.main:app --port 8000` serves `http://localhost:8000/health` with `{"status":"ok"}`.
 - [ ] `backend/.venv/` is not tracked by git (`git status` shows nothing for it).
-- [ ] Progress table row set to `DONE`.
+- [ ] After the PR is merged, the row is set to `DONE` by a direct one-row push to `main` (`AGENTS.md` section 3, step 11).
 
 **Common mistakes:** running pytest from the repo root (run it from `backend/`); forgetting `backend/__init__`-style empty files so imports fail; using Python 3.14, which some model packages may not support yet (use 3.11).
 
@@ -164,12 +167,12 @@ Expected: `1 passed` and `All checks passed!`.
 - Produces in `app/config.py`: `class Settings(BaseSettings)` with one field per backend variable in DESIGN.md section 10, using the same lowercase names (`backend_host`, `backend_port`, `allowed_origins`, `supported_languages`, `max_participants`, `max_audio_bytes`, `max_utterance_seconds`, `room_ttl_minutes`, `model_concurrency`, `mock_models`, `whisper_backend`, `whisper_model`, `whisper_device`, `whisper_compute_type`, `translator_backend`, `nllb_model`, `nllb_device`, `summary_backend`, `gemini_api_key`, `gemini_model`, `tts_backend`, `elevenlabs_api_key`, `elevenlabs_voice_id`, `elevenlabs_model_id`). `Settings` reads a local `.env`. Properties: `allowed_origins_list -> list[str]`, `supported_language_codes -> list[str]`.
 - Produces: `get_settings() -> Settings` cached with `functools.lru_cache`; tests call `get_settings.cache_clear()`.
 - Produces in `app/languages.py`: `@dataclass(frozen=True) class Language: code: str; name: str; nllb: str; whisper: str`; `LANGUAGES: dict[str, Language]` with `tr` (`tur_Latn`), `en` (`eng_Latn`), `de` (`deu_Latn`), `fr` (`fra_Latn`), `es` (`spa_Latn`); `class UnsupportedLanguage(ValueError)`; `get_language(code: str) -> Language`; `enabled_languages(settings: Settings) -> list[Language]`.
-- Produces in `conftest.py`: an autouse fixture that sets `MOCK_MODELS=1` and clears `get_settings` cache before and after each test.
+- Produces in `conftest.py`: an autouse fixture that sets `MOCK_MODELS=1` and clears `get_settings` cache before and after each test, and a `pytest_collection_modifyitems` hook that skips every test marked `slow` unless the environment variable `RUN_SLOW=1` is set (T-05 and T-06 rely on it; they do not add their own).
 
 - [ ] **Step 1:** Write the failing tests (see Tests). Run, see them fail.
 - [ ] **Step 2:** Implement `Settings` with the defaults from DESIGN.md section 10.
 - [ ] **Step 3:** Implement `languages.py`.
-- [ ] **Step 4:** Add the `conftest.py` fixture.
+- [ ] **Step 4:** Add the `conftest.py` fixture and the `slow` skip hook.
 - [ ] **Step 5:** Run all tests and lint.
 
 **Tests:**
@@ -179,14 +182,15 @@ Expected: `1 passed` and `All checks passed!`.
 - `test_get_language_known`: `get_language("tr").nllb == "tur_Latn"` and `get_language("en").nllb == "eng_Latn"`.
 - `test_get_language_unknown_raises`: `pytest.raises(UnsupportedLanguage)` for `"xx"`.
 - `test_enabled_languages_follows_settings`: with `SUPPORTED_LANGUAGES=tr,en,de`, codes are `["tr","en","de"]`.
+- `test_slow_tests_are_skipped_without_flag` (in `tests/test_config.py`): run `pytest --collect-only -q` on a temporary test file with a `@pytest.mark.slow` test via `pytester` or a subprocess with `RUN_SLOW` unset, and assert the test is reported as skipped.
 
 **Verify:** `cd backend && python -m pytest -q tests/test_config.py tests/test_languages.py`
-Expected: `6 passed`.
+Expected: `7 passed`.
 
 **Definition of done:**
 - [ ] Verify command passes, full `python -m pytest -q` and `ruff check .` pass.
 - [ ] Every variable in DESIGN.md section 10 exists in `Settings` and in `.env.example`.
-- [ ] Progress table row set to `DONE`.
+- [ ] After the PR is merged, the row is set to `DONE` by a direct one-row push to `main` (`AGENTS.md` section 3, step 11).
 
 **Common mistakes:** naming a field differently from the env var (pydantic maps `MAX_PARTICIPANTS` to `max_participants` automatically, so keep the same words); letting a stale cached `Settings` leak between tests (use the fixture).
 
@@ -224,7 +228,7 @@ Expected: lint prints no errors, `2 passed`, build ends with a route table listi
 - [ ] Verify command passes.
 - [ ] `npm run dev` shows a dark page at `http://localhost:3000`, not white.
 - [ ] `frontend/node_modules/` and `frontend/.next/` are not tracked.
-- [ ] Progress table row set to `DONE`.
+- [ ] After the PR is merged, the row is set to `DONE` by a direct one-row push to `main` (`AGENTS.md` section 3, step 11).
 
 **Common mistakes:** committing `node_modules`; leaving the default light-mode starter page; using an older Node than 20.9; reading `process.env.NEXT_PUBLIC_*` with a dynamic key (Next.js only inlines literal `process.env.NEXT_PUBLIC_NAME` accesses).
 
@@ -252,7 +256,7 @@ Expected: the latest run shows `completed` and `success`.
 **Definition of done:**
 - [ ] Both jobs green on a real PR.
 - [ ] CI does not install `requirements-models.txt` and downloads no model.
-- [ ] Progress table row set to `DONE`.
+- [ ] After the PR is merged, the row is set to `DONE` by a direct one-row push to `main` (`AGENTS.md` section 3, step 11).
 
 **Common mistakes:** installing `requirements-models.txt` in CI (multi-GB, slow); forgetting `package-lock.json` is required for `npm ci`; YAML indentation errors.
 
@@ -291,7 +295,7 @@ Expected: the latest run shows `completed` and `success`.
 - `test_get_transcriber_mock_when_mock_models`: with `MOCK_MODELS=1` (the default in tests), `isinstance(get_transcriber(get_settings()), MockTranscriber)`.
 - `test_get_transcriber_real_when_configured`: with `MOCK_MODELS=0` and `WHISPER_BACKEND=faster-whisper`, the result is a `FasterWhisperTranscriber` and no model is loaded yet (construction is cheap).
 
-`tests/test_stt_slow.py` (marked `@pytest.mark.slow`, skipped unless `RUN_SLOW=1`; add the skip rule to `conftest.py` if T-02 did not):
+`tests/test_stt_slow.py` (marked `@pytest.mark.slow`; the skip rule for it lives in `conftest.py` from T-02):
 - `test_real_whisper_silence_returns_empty`: `FasterWhisperTranscriber("tiny","cpu","int8").transcribe(<silence.wav bytes>, "audio/wav", "en").text == ""`.
 
 **Verify:** `cd backend && python -m pytest -q tests/test_stt.py && RUN_SLOW=1 python -m pytest -q tests/test_stt_slow.py`
@@ -300,7 +304,7 @@ Expected: `5 passed`, then `1 passed`.
 **Definition of done:**
 - [ ] Verify command passes; full `python -m pytest -q` and `ruff check .` pass without model packages installed in a clean venv.
 - [ ] PR description names the browser audio format you decoded successfully.
-- [ ] Progress table row set to `DONE`.
+- [ ] After the PR is merged, the row is set to `DONE` by a direct one-row push to `main` (`AGENTS.md` section 3, step 11).
 
 **Common mistakes:** importing `faster_whisper` at the top of the file (breaks CI); forgetting that `segments` is a generator and the transcription only runs when you iterate it (wrap in `list(...)`); loading the model on every call instead of once; running Whisper in the async event loop (T-10 handles threads).
 
@@ -343,7 +347,7 @@ Expected: `4 passed`, then `2 passed`.
 **Definition of done:**
 - [ ] Verify command passes; full test run and `ruff check .` pass in a clean venv without model packages.
 - [ ] PR description lists the ten hand-tried sentences with outputs.
-- [ ] Progress table row set to `DONE`.
+- [ ] After the PR is merged, the row is set to `DONE` by a direct one-row push to `main` (`AGENTS.md` section 3, step 11).
 
 **Common mistakes:** setting `src_lang` after tokenizing (set it before); using the wrong `forced_bos_token_id` (it must be the target language token); importing `torch` at module top; forgetting `model.eval()` is not needed for `generate` but `torch.no_grad()` saves memory; downloading on CI.
 
@@ -388,7 +392,7 @@ Expected: `9 passed`.
 **Definition of done:**
 - [ ] Verify command passes; `ruff check .` passes.
 - [ ] Every message type and field in DESIGN.md section 6 has a model (checked in step 4).
-- [ ] Progress table row set to `DONE`.
+- [ ] After the PR is merged, the row is set to `DONE` by a direct one-row push to `main` (`AGENTS.md` section 3, step 11).
 
 **Common mistakes:** naming the timings field `timings` instead of `timings_ms` in `TranslationMessage`; forgetting `Literal` types so unknown `type` values slip through; validating language support here (that needs `Settings`, so it happens in T-09).
 
@@ -434,7 +438,7 @@ Expected: `11 passed`.
 **Definition of done:**
 - [ ] Verify command passes; `ruff check .` passes.
 - [ ] `rooms.py` imports nothing from FastAPI (it is plain Python).
-- [ ] Progress table row set to `DONE`.
+- [ ] After the PR is merged, the row is set to `DONE` by a direct one-row push to `main` (`AGENTS.md` section 3, step 11).
 
 **Common mistakes:** removing a participant while iterating over the dict (iterate over a copy); reusing participant ids; deleting rooms that still hold a transcript people want to download.
 
@@ -476,7 +480,7 @@ Expected: `9 passed`.
 **Definition of done:**
 - [ ] Verify command passes; full test run and `ruff check .` pass.
 - [ ] Manual check with `python -m websockets` shows `joined` and `participants`.
-- [ ] Progress table row set to `DONE`.
+- [ ] After the PR is merged, the row is set to `DONE` by a direct one-row push to `main` (`AGENTS.md` section 3, step 11).
 
 **Common mistakes:** not catching `WebSocketDisconnect` (the server logs a traceback and never cleans up the participant); sending on a closed socket; forgetting CORS is not needed for WebSockets but is needed for the transcript download (T-16); blocking the event loop.
 
@@ -526,7 +530,7 @@ Expected: `13 passed`.
 **Definition of done:**
 - [ ] Verify command passes; full test run and `ruff check .` pass.
 - [ ] The manual real-model run produced a real transcript and translation (paste both in the PR).
-- [ ] Progress table row set to `DONE`.
+- [ ] After the PR is merged, the row is set to `DONE` by a direct one-row push to `main` (`AGENTS.md` section 3, step 11).
 
 **Common mistakes:** calling the Whisper or NLLB function directly in `async def` (blocks every other participant); translating once per participant instead of once per language; sending the translation to the speaker; raising inside the background task so the user sees nothing (catch and send an `error`).
 
@@ -563,7 +567,7 @@ Expected: lint clean, `5 passed` (plus T-03 tests), build succeeds.
 **Definition of done:**
 - [ ] Verify command passes.
 - [ ] Types match DESIGN.md section 6 field by field (checked against the table).
-- [ ] Progress table row set to `DONE`.
+- [ ] After the PR is merged, the row is set to `DONE` by a direct one-row push to `main` (`AGENTS.md` section 3, step 11).
 
 **Common mistakes:** camelCase field names in the JSON (the wire format is snake_case); sending `join` before the socket is open; opening two sockets because React StrictMode runs effects twice in development (guard with a ref or close in cleanup); putting the hook in a Server Component (it needs `"use client"`).
 
@@ -600,7 +604,7 @@ Expected: all pass (`4` new tests). Manual: join form at `http://localhost:3000`
 **Definition of done:**
 - [ ] Verify command passes.
 - [ ] Screenshot (390 px and desktop) attached to the PR.
-- [ ] Progress table row set to `DONE`.
+- [ ] After the PR is merged, the row is set to `DONE` by a direct one-row push to `main` (`AGENTS.md` section 3, step 11).
 
 **Common mistakes:** white inputs on the dark page (set input background and text colours explicitly); no `htmlFor` on labels; storing the join info in the URL (names with special characters break routes; use `sessionStorage` as in T-11).
 
@@ -636,7 +640,7 @@ Expected: all pass (`4` new tests). Manual: hold the button, speak, release, hea
 - [ ] Verify command passes.
 - [ ] PR names the MIME type produced in each browser tried.
 - [ ] Microphone indicator turns off after release (tracks stopped).
-- [ ] Progress table row set to `DONE`.
+- [ ] After the PR is merged, the row is set to `DONE` by a direct one-row push to `main` (`AGENTS.md` section 3, step 11).
 
 **Common mistakes:** forgetting to stop the stream tracks (the browser keeps the mic on); using `mousedown` only (touch screens never fire it reliably, use pointer events); treating `getUserMedia` as available on plain `http` over a LAN address (it only works on `https` or `localhost`); reading `dataavailable` before the `stop` event has fired.
 
@@ -669,7 +673,7 @@ Expected: all pass. Manual: two windows, mock subtitle `[en] mock transcript` sh
 **Definition of done:**
 - [ ] Verify command passes and the manual two-window check works (screenshot in the PR).
 - [ ] Layout works at 390 px and desktop; subtitles are large and readable; dark theme; no green.
-- [ ] Progress table row set to `DONE`.
+- [ ] After the PR is merged, the row is set to `DONE` by a direct one-row push to `main` (`AGENTS.md` section 3, step 11).
 
 **Common mistakes:** reading `sessionStorage` during server rendering (it exists only in the browser; read it inside `useEffect`); rendering the list without keys; letting the list grow forever without scrolling; blocking the UI while base64-encoding (it is fast for 30 s clips, keep it async).
 
@@ -687,7 +691,7 @@ Expected: all pass. Manual: two windows, mock subtitle `[en] mock transcript` sh
 
 - [ ] **Step 1:** Copy `.env.example` to `backend/.env` (leave keys empty); set `MOCK_MODELS=0`. Check disk space: `df -h` (first run downloads Whisper `small` about 0.5 GB and NLLB about 2.5 GB; see TECH-NOTES).
 - [ ] **Step 2:** `cd backend && pip install -r requirements-models.txt` then `uvicorn app.main:app --port 8000`. Watch the log: the first utterance loads the models and is slow; the second is the realistic one.
-- [ ] **Step 3:** `cd frontend && npm run dev`. Open `http://localhost:3000` in two windows (use one normal and one private window so each gets its own microphone permission). Join room `demo`: one as Turkish, one as English.
+- [ ] **Step 3:** `cd frontend && npm run dev`. Open `http://localhost:3000` in two windows on this one laptop (one normal and one private window, or two browsers, so each gets its own microphone permission; wear headphones). Join room `demo`: one as Turkish, one as English.
 - [ ] **Step 4:** Say five Turkish sentences and five English sentences. Record in `docs/MVP-CHECK.md`: what you said, what Whisper heard (the `transcript`), what the other side saw, and the `timings_ms.total` of each.
 - [ ] **Step 5:** Try one failure on purpose: stay silent for a press; deny the microphone permission once.
 - [ ] **Step 6:** File each bug you find as a new row in the "Open items" section of this plan (or fix it now if it is small).
@@ -695,14 +699,44 @@ Expected: all pass. Manual: two windows, mock subtitle `[en] mock transcript` sh
 **Tests:** manual check; the evidence is `docs/MVP-CHECK.md`.
 
 **Verify:** `grep -c "^| " docs/MVP-CHECK.md`
-Expected: at least `10` table rows (the ten sentences).
+Expected: at least `12` (header and separator rows count, so ten sentence rows give 12).
 
 **Definition of done:**
 - [ ] `docs/MVP-CHECK.md` exists with ten sentences, their outputs and timings.
 - [ ] Silence press shows the "Didn't catch that" message (or an open item exists if T-20 is not done yet).
-- [ ] Progress table row set to `DONE`.
+- [ ] After the PR is merged, the row is set to `DONE` by a direct one-row push to `main` (`AGENTS.md` section 3, step 11).
 
 **Common mistakes:** judging speed on the first utterance (model loading); testing with one window only; the microphone being held by the other window (use headphones and keep one window muted); judging translation quality from very long, run-on sentences.
+
+### T-33: Optional: demo on several devices over HTTPS
+
+**Goal:** let a second laptop or a phone join the same room with a working microphone (Could; the default demo uses one laptop, see T-30).
+
+**Depends on:** T-15. **Workstream:** All.
+
+Why this is needed: browsers expose the microphone (`navigator.mediaDevices`) only on `https` or `localhost` (see TECH-NOTES). Another device cannot reach your `localhost`, so both the page and the WebSocket need a secure public address.
+
+**Files:**
+- Modify: `README.md` (add a short "Several devices" section)
+- Create: `docs/MULTI-DEVICE.md` (the commands that worked, the date, the devices tried)
+
+**Interfaces:** no new names. This task changes only the values of `NEXT_PUBLIC_BACKEND_WS_URL` and `NEXT_PUBLIC_BACKEND_HTTP_URL` (in `frontend/.env.local`) and `ALLOWED_ORIGINS` (in `backend/.env`) for the run.
+
+- [ ] **Step 1:** Install the Cloudflare quick-tunnel tool `cloudflared` (<https://developers.cloudflare.com/cloudflare-one/networks/connectors/cloudflare-tunnel/do-more-with-tunnels/trycloudflare/>) and start two quick tunnels, one per service: `cloudflared tunnel --url http://localhost:3000` and `cloudflared tunnel --url http://localhost:8000`. Each prints a `https://....trycloudflare.com` address; anyone with the address can reach that service, so stop the tunnels after the test.
+- [ ] **Step 2:** Set `NEXT_PUBLIC_BACKEND_WS_URL=wss://<backend-tunnel-host>/ws` and `NEXT_PUBLIC_BACKEND_HTTP_URL=https://<backend-tunnel-host>` in `frontend/.env.local`, and `ALLOWED_ORIGINS=https://<frontend-tunnel-host>` in `backend/.env`. Restart both servers.
+- [ ] **Step 3:** Verify on the first real run that WebSocket traffic passes through the tunnel (the Cloudflare page above does not state it). If it does not, `npm run dev -- --experimental-https` in `frontend/` serves the page on `https://localhost:3000` with a self-signed certificate (documented at <https://nextjs.org/docs/app/api-reference/cli/next>); that alone gives other devices no trusted address, so keep the one-laptop demo if both fail.
+- [ ] **Step 4:** Open the frontend tunnel address on a phone or second laptop, join room `demo`, press the button, and check that the other window shows the subtitle. Record the working commands in `docs/MULTI-DEVICE.md`.
+
+**Tests:** manual; the evidence is `docs/MULTI-DEVICE.md`.
+
+**Verify:** `grep -c "cloudflared" docs/MULTI-DEVICE.md`
+Expected: at least `1`.
+
+**Definition of done:**
+- [ ] `docs/MULTI-DEVICE.md` lists the commands that worked, or states that they failed and why.
+- [ ] After the PR is merged, the row is set to `DONE` by a direct one-row push to `main` (`AGENTS.md` section 3, step 11).
+
+**Common mistakes:** forgetting to restore the `localhost` values afterwards; leaving the tunnels running; an old tunnel address left in `ALLOWED_ORIGINS`.
 
 ## Phase 2: Meeting features
 
@@ -742,7 +776,7 @@ Expected: `7 passed`.
 **Definition of done:**
 - [ ] Verify command passes; full test run and `ruff check .` pass.
 - [ ] Downloading from a browser after a real conversation gives a readable `.txt` file.
-- [ ] Progress table row set to `DONE`.
+- [ ] After the PR is merged, the row is set to `DONE` by a direct one-row push to `main` (`AGENTS.md` section 3, step 11).
 
 **Common mistakes:** putting non-ASCII file names in the header (the file name only uses the room id and language code); forgetting the room still exists after everyone left (T-08 keeps rooms with entries); returning JSON instead of plain text.
 
@@ -773,7 +807,7 @@ Expected: all pass (`2` new tests). Manual: click Download transcript, get a `.t
 
 **Definition of done:**
 - [ ] Verify command passes; manual download works.
-- [ ] Progress table row set to `DONE`.
+- [ ] After the PR is merged, the row is set to `DONE` by a direct one-row push to `main` (`AGENTS.md` section 3, step 11).
 
 **Common mistakes:** hard-coding `localhost:8000` (use `BACKEND_HTTP_URL`); the browser opening the text instead of downloading (the backend header and the `download` attribute handle this).
 
@@ -827,7 +861,7 @@ Expected: `12 passed`.
 - [ ] Verify command passes; full test run and `ruff check .` pass.
 - [ ] With no key, a real end of meeting still sends a summary (extractive); with a key, `backend` is `gemini` (checked by hand once).
 - [ ] No key is committed (`git grep -i "AIza"` prints nothing).
-- [ ] Progress table row set to `DONE`.
+- [ ] After the PR is merged, the row is set to `DONE` by a direct one-row push to `main` (`AGENTS.md` section 3, step 11).
 
 **Common mistakes:** crashing the whole meeting end when Gemini is slow or the key is wrong (always fall back); calling the network inside tests; summarizing in one language only; running the summary in the event loop.
 
@@ -859,7 +893,7 @@ Expected: all pass (`2` new tests). Manual: two windows end the meeting and show
 
 **Definition of done:**
 - [ ] Verify command passes; screenshot of the end screen (mobile and desktop) in the PR.
-- [ ] Progress table row set to `DONE`.
+- [ ] After the PR is merged, the row is set to `DONE` by a direct one-row push to `main` (`AGENTS.md` section 3, step 11).
 
 **Common mistakes:** showing the controls after the meeting ended (the user can still press the button; hide it); forgetting that each participant gets the summary in their own language.
 
@@ -871,12 +905,12 @@ Expected: all pass (`2` new tests). Manual: two windows end the meeting and show
 
 **Files:**
 - Create: `frontend/lib/errorMessages.ts`, `frontend/lib/errorMessages.test.ts`
-- Modify: `frontend/components/ErrorBanner.tsx`, `frontend/lib/useRoomSocket.ts`, `frontend/components/PushToTalkButton.tsx`, `frontend/components/JoinForm.tsx`
+- Modify: `frontend/app/room/[roomId]/page.tsx`, `frontend/components/ErrorBanner.tsx`, `frontend/lib/useRoomSocket.ts`, `frontend/components/PushToTalkButton.tsx`, `frontend/components/JoinForm.tsx`
 
 **Interfaces:**
 - Produces: `friendlyError(code: string): string` mapping every error `code` in DESIGN.md section 6 to one short English sentence (unknown codes give "Something went wrong."); `recorderMessage(state: RecorderState): string | null` returning the microphone-blocked sentence for `denied`, the cannot-record sentence for `unsupported`, else `null`.
 - `useRoomSocket`: when the socket closes unexpectedly set `status: "closed"`; `reconnect()` opens a new socket and sends `join` again (same name, language, room).
-- Join form shows `friendlyError` text for `name_taken`, `room_full`, `unsupported_language`, `invalid_room_id`, `invalid_name` under the form when the room page redirects back with such an error (store it with `sessionStorage` key `meeting-join-error`).
+- Join form shows `friendlyError` text for `name_taken`, `room_full`, `unsupported_language`, `invalid_room_id`, `invalid_name` under the form. Flow: when `error.code` is one of those five join codes and no `joined` message has arrived yet, the room page calls `sessionStorage.setItem('meeting-join-error', code)` then `router.replace('/')`; `JoinForm` reads and removes the key on mount. Pure helper `isJoinErrorCode(code: string): boolean` in `errorMessages.ts`.
 
 - [ ] **Step 1:** Write failing tests (see Tests), then implement both functions.
 - [ ] **Step 2:** Use them in `ErrorBanner`, the button and the join form.
@@ -888,14 +922,15 @@ Expected: all pass (`2` new tests). Manual: two windows end the meeting and show
 - `friendlyError covers every protocol error code`: for each of the 14 codes in the list copied from DESIGN.md the result is a non-empty string different from the generic fallback.
 - `friendlyError falls back for unknown codes`.
 - `recorderMessage explains denied permission`: contains `"Microphone blocked"`.
+- `isJoinErrorCode recognises the five join codes`: true for `name_taken`, `room_full`, `unsupported_language`, `invalid_room_id`, `invalid_name`; false for `no_speech`.
 - `recorderMessage returns null when idle`.
 
 **Verify:** `cd frontend && npm run lint && npm test && npm run build`
-Expected: all pass (`4` new tests).
+Expected: all pass (`5` new tests).
 
 **Definition of done:**
 - [ ] Verify command passes; the four manual cases in step 4 behave as described.
-- [ ] Progress table row set to `DONE`.
+- [ ] After the PR is merged, the row is set to `DONE` by a direct one-row push to `main` (`AGENTS.md` section 3, step 11).
 
 **Common mistakes:** reconnecting without re-sending `join` (the backend ignores everything before a join); an error toast that never disappears; reconnect loops that hammer the server (one attempt per click is enough).
 
@@ -926,7 +961,7 @@ Expected: all pass, unchanged test count.
 - [ ] Verify command passes; screenshots for all three screens at two widths in the PR.
 - [ ] No green accent, no white page, subtitles readable from a metre away on a laptop.
 - [ ] `prefers-reduced-motion` respected for the pulse animation.
-- [ ] Progress table row set to `DONE`.
+- [ ] After the PR is merged, the row is set to `DONE` by a direct one-row push to `main` (`AGENTS.md` section 3, step 11).
 
 **Common mistakes:** changing behavior while styling; text smaller than 16 px; relying on colour alone for the recording state (add a text label "Recording"); forgetting the `focus-visible` ring.
 
@@ -959,7 +994,7 @@ Expected: `2 passed` then frontend lint and tests clean.
 
 **Definition of done:**
 - [ ] Verify command passes; three-window real-model check noted in `docs/MVP-CHECK.md`.
-- [ ] Progress table row set to `DONE`.
+- [ ] After the PR is merged, the row is set to `DONE` by a direct one-row push to `main` (`AGENTS.md` section 3, step 11).
 
 **Common mistakes:** adding the language to the frontend but not to `SUPPORTED_LANGUAGES` (join is rejected); assuming `whisper` code equals `nllb` code (they differ; the table holds both).
 
@@ -1006,7 +1041,7 @@ Expected: `7 passed`.
 - [ ] Verify command passes; full test run and `ruff check .` pass.
 - [ ] A real MP3 was generated once and played (note in the PR; do not attach the key).
 - [ ] `git grep -i "xi-api-key\|ELEVENLABS_API_KEY="` shows only `.env.example` and docs.
-- [ ] Progress table row set to `DONE`.
+- [ ] After the PR is merged, the row is set to `DONE` by a direct one-row push to `main` (`AGENTS.md` section 3, step 11).
 
 **Common mistakes:** committing `.env`; testing against the real API in CI (wastes the 10,000 free characters); picking a Voice Library voice that is blocked on the free plan.
 
@@ -1041,7 +1076,7 @@ Expected: `17 passed`.
 **Definition of done:**
 - [ ] Verify command passes; full test run and `ruff check .` pass.
 - [ ] Real run: the opted-in participant gets `tts_audio` and the audio plays (checked with T-25 or by saving the decoded bytes to an `.mp3`).
-- [ ] Progress table row set to `DONE`.
+- [ ] After the PR is merged, the row is set to `DONE` by a direct one-row push to `main` (`AGENTS.md` section 3, step 11).
 
 **Common mistakes:** synthesizing for every participant (burns the free characters); synthesizing the speaker's own words; blocking subtitles while waiting for ElevenLabs; synthesizing for same-language peers whose text was not translated (skip `translated is False`).
 
@@ -1077,7 +1112,7 @@ Expected: all pass (`4` new tests). Manual: English listener hears the Turkish s
 **Definition of done:**
 - [ ] Verify command passes; manual real-voice check done once (notes in the PR, no key attached).
 - [ ] Mute works; subtitles still work with read-aloud off.
-- [ ] Progress table row set to `DONE`.
+- [ ] After the PR is merged, the row is set to `DONE` by a direct one-row push to `main` (`AGENTS.md` section 3, step 11).
 
 **Common mistakes:** overlapping audio when two sentences arrive close together (that is what the queue is for); autoplay blocked because nothing was clicked; leaving `TTS_ENABLED = false`.
 
@@ -1092,17 +1127,17 @@ The course angle: a small, honest evaluation in one table and one slide. Scripts
 **Depends on:** T-05. **Workstream:** F.
 
 **Files:**
-- Create: `backend/eval/__init__.py`, `backend/eval/metrics.py`, `backend/eval/run_wer.py`, `backend/eval/data/wer/references.csv`, `backend/eval/data/wer/*.wav` (or `.m4a`), `backend/eval/results/.gitkeep`, `backend/tests/test_eval_metrics.py`
+- Create: `backend/eval/__init__.py`, `backend/eval/metrics.py`, `backend/eval/run_wer.py`, `backend/eval/data/wer/references.csv`, `backend/eval/results/.gitkeep`, `backend/tests/test_eval_metrics.py`
 
 **Interfaces:**
 - Produces in `eval/metrics.py`:
   - `normalize_text(text: str) -> str`: maps Turkish capital `İ` to `i` and `I` to `ı` first, then lower-cases, removes punctuation (`[^\w\s]`), collapses whitespace, strips.
   - `compute_wer(references: list[str], hypotheses: list[str]) -> float`: applies `normalize_text` to both lists, then `jiwer.wer(references, hypotheses)`.
 - Produces `eval/run_wer.py`: `python -m eval.run_wer --models base small` loads `data/wer/references.csv` (columns `file,language,reference`), transcribes each file with `FasterWhisperTranscriber(model, "cpu", "int8")` (reads the file bytes), and writes `results/wer.csv` with columns `model,language,n_clips,wer,seconds_per_clip` plus a Markdown table to stdout.
-- Test set: at least 10 clips per language (20 total), each 3 to 8 seconds, recorded by different team members, sentences about meetings (agenda, deadlines, tasks). The reference text is what was actually said. Keep total audio under 5 MB. Teammates agree to share their voice clips inside the repo (ask each person once).
+- Test set: at least 10 clips per language (20 total), each 3 to 8 seconds, recorded by different team members, sentences about meetings (agenda, deadlines, tasks). The reference text is what was actually said. Keep total audio under 5 MB. The voice clips stay out of the public repo: the team shares them in a team drive folder (open item below). Commit only `references.csv`, the scripts and the result tables; `.gitignore` skips every audio file under `backend/eval/data/`. The team keeps the clips in `backend/eval/data/wer/` locally and the drive folder is the shared copy.
 
 - [ ] **Step 1:** Write the failing tests for `normalize_text` and `compute_wer` (see Tests), then implement `metrics.py`.
-- [ ] **Step 2:** Write 10 Turkish and 10 English sentences (varied length, include names and numbers) into `references.csv` planning; record them (phone voice recorder or the app's own recording, saved as WAV or M4A) and place files in `eval/data/wer/`.
+- [ ] **Step 2:** Write 10 Turkish and 10 English sentences (varied length, include names and numbers) into `references.csv` planning; record them (phone voice recorder or the app's own recording, saved as WAV, M4A or WebM; the transcriber accepts the formats the app records) and place the files in `backend/eval/data/wer/` locally, then upload them to the team drive folder.
 - [ ] **Step 3:** Implement `run_wer.py`.
 - [ ] **Step 4:** Run `cd backend && python -m eval.run_wer --models base small` and commit `results/wer.csv` and the stdout table into the PR description.
 
@@ -1111,15 +1146,15 @@ The course angle: a small, honest evaluation in one table and one slide. Scripts
 - `test_normalize_text_strips_punctuation_and_spaces`: `"  Hello,   world! "` gives `"hello world"`.
 - `test_compute_wer_perfect_is_zero`.
 - `test_compute_wer_one_substitution`: reference `"a b c d"`, hypothesis `"a b x d"` gives `0.25`.
-- `test_references_csv_is_well_formed`: every row has a file that exists and language in `{"tr","en"}`; at least 10 rows per language.
+- `test_references_csv_is_well_formed`: every row has a file that exists locally (the test is skipped when `eval/data/wer/` has no audio, so CI stays green) and language in `{"tr","en"}`; at least 10 rows per language.
 
 **Verify:** `cd backend && python -m pytest -q tests/test_eval_metrics.py && python -m eval.run_wer --models base small`
-Expected: `5 passed`, then a Markdown table with four rows (2 models x 2 languages) and `results/wer.csv` written.
+Expected: `5 passed` (`4 passed, 1 skipped` on a machine without the clips), then a Markdown table with four rows (2 models x 2 languages) and `results/wer.csv` written.
 
 **Definition of done:**
 - [ ] Verify command passes; `results/wer.csv` has four data rows.
-- [ ] 20 clips with correct references are committed and total under 5 MB.
-- [ ] Progress table row set to `DONE`.
+- [ ] 20 clips with correct references exist locally and in the team drive folder, total under 5 MB; no audio file is committed.
+- [ ] After the PR is merged, the row is set to `DONE` by a direct one-row push to `main` (`AGENTS.md` section 3, step 11).
 
 **Common mistakes:** computing WER without normalization (punctuation and capitals inflate the error); the Python `lower()` turning `I` into `i` for Turkish; references that are what you meant to say instead of what you said; clips of silence at the start.
 
@@ -1153,7 +1188,7 @@ Expected: `3 passed`, then a table with two rows (`tr->en`, `en->tr`) and `resul
 
 **Definition of done:**
 - [ ] Verify command passes; `results/bleu.csv` has two rows with signatures.
-- [ ] Progress table row set to `DONE`.
+- [ ] After the PR is merged, the row is set to `DONE` by a direct one-row push to `main` (`AGENTS.md` section 3, step 11).
 
 **Common mistakes:** passing the references as a plain list instead of a list of lists (`[references]`); mixing the direction of the columns; scoring tokenized text; reporting BLEU without the signature.
 
@@ -1161,7 +1196,7 @@ Expected: `3 passed`, then a table with two rows (`tr->en`, `en->tr`) and `resul
 
 **Goal:** measure end-to-end latency (utterance received to last translation sent) through the real pipeline, for Whisper `small` and `base`.
 
-**Depends on:** T-10. **Workstream:** F.
+**Depends on:** T-10, T-26. **Workstream:** F.
 
 **Files:**
 - Create: `backend/eval/run_latency.py`, `backend/tests/test_eval_latency.py`
@@ -1186,7 +1221,7 @@ Expected: `3 passed`, then a two-row table and `results/latency.csv` written, fo
 
 **Definition of done:**
 - [ ] Verify command passes; `results/latency.csv` committed with the machine description.
-- [ ] Progress table row set to `DONE`.
+- [ ] After the PR is merged, the row is set to `DONE` by a direct one-row push to `main` (`AGENTS.md` section 3, step 11).
 
 **Common mistakes:** counting model loading in the numbers (warm up first); measuring with other heavy programs open; averaging only the mean (report p50 and p90 too); running with `MOCK_MODELS=1` by accident.
 
@@ -1213,7 +1248,7 @@ Expected: `OK: all numbers in docs/EVALUATION.md match the result files`.
 **Definition of done:**
 - [ ] Verify command passes.
 - [ ] A teammate reviewed the numbers.
-- [ ] Progress table row set to `DONE`.
+- [ ] After the PR is merged, the row is set to `DONE` by a direct one-row push to `main` (`AGENTS.md` section 3, step 11).
 
 **Common mistakes:** rounding differently in the table and the slide; presenting BLEU from 30 sentences as precise; forgetting the machine description.
 
@@ -1223,7 +1258,7 @@ Expected: `OK: all numbers in docs/EVALUATION.md match the result files`.
 
 **Goal:** the full demo scenario from DESIGN.md section 2 works on the demo machines, including summary and optional read-aloud.
 
-**Depends on:** T-15, T-19, T-25. **Workstream:** All.
+**Depends on:** T-15, T-19. **Workstream:** All.
 
 **Files:**
 - Create: `docs/FINAL-CHECK.md`
@@ -1233,7 +1268,7 @@ Expected: `OK: all numbers in docs/EVALUATION.md match the result files`.
 
 - [ ] **Step 1:** On the demo laptop, do a fresh clone into a new folder and follow `README.md` from zero (this proves the instructions work). Note every place you got stuck and fix the README.
 - [ ] **Step 2:** Start backend and frontend with real models and keys (Gemini and ElevenLabs keys in local `.env` files).
-- [ ] **Step 3:** Run the demo scenario three times with three people: join, 6 utterances each way, end meeting, download transcript, read the summary, switch on read-aloud once.
+- [ ] **Step 3:** Run the demo scenario three times on this one laptop with three browser windows (a normal window, a private window, and a second browser), each joined as a different participant, headphones on to avoid echo: join, 6 utterances each way, end meeting, download transcript, read the summary. When T-25 is `DONE`, switch on read-aloud once as well.
 - [ ] **Step 4:** Test the offline fallback: remove `GEMINI_API_KEY`, repeat the end of meeting, confirm the extractive summary and its label.
 - [ ] **Step 5:** Record results and bugs in `docs/FINAL-CHECK.md`; fix every bug that breaks the scenario.
 - [ ] **Step 6:** Run the full CI commands one last time: backend `python -m pytest -q && ruff check .`, frontend `npm run lint && npm test && npm run build`.
@@ -1246,7 +1281,7 @@ Expected: all green. `docs/FINAL-CHECK.md` lists three scenario runs, all passin
 **Definition of done:**
 - [ ] Verify command passes; three full scenario runs recorded.
 - [ ] A fresh-clone setup following only `README.md` succeeded.
-- [ ] Progress table row set to `DONE`.
+- [ ] After the PR is merged, the row is set to `DONE` by a direct one-row push to `main` (`AGENTS.md` section 3, step 11).
 
 **Common mistakes:** testing only on your own machine; leaving mock mode on; a stale `.env` hiding a README gap; speaker echo (use headphones or sit apart).
 
@@ -1273,7 +1308,7 @@ Expected: at least `4`.
 **Definition of done:**
 - [ ] Verify command passes; two timed rehearsals noted in the file.
 - [ ] A screen recording of one good run exists outside git (path noted in the file, not committed).
-- [ ] Progress table row set to `DONE`.
+- [ ] After the PR is merged, the row is set to `DONE` by a direct one-row push to `main` (`AGENTS.md` section 3, step 11).
 
 **Common mistakes:** a demo script that depends on the network; slides full of text; skipping the backup recording.
 
@@ -1288,8 +1323,8 @@ Expected: at least `4`.
 
 **Interfaces:** none.
 
-- [ ] **Step 1:** Write the checklist: laptop charged, adapter, backend started 10 minutes early and warmed up with one utterance, frontend running, browser microphone permission granted, volume and headphones, `.env` keys present, disk space, Wi-Fi state, phone hotspot ready, slides open, backup recording ready.
-- [ ] **Step 2:** Write the fallback table: Gemini or ElevenLabs fails (turn read-aloud off, use the extractive summary), microphone permission blocked (use the second laptop), models too slow (switch `WHISPER_MODEL=base`), network down (everything except summary and TTS works offline), total failure (play the backup recording and show the evaluation slide).
+- [ ] **Step 1:** Write the checklist: laptop charged, adapter, backend started 10 minutes early and warmed up with one utterance, frontend running, browser microphone permission granted, volume and headphones, `.env` keys present, disk space, Wi-Fi state, phone hotspot ready (the summary and read-aloud need internet), slides open, backup recording ready.
+- [ ] **Step 2:** Write the fallback table: Gemini or ElevenLabs fails (turn read-aloud off, use the extractive summary), microphone permission blocked (allow it in the browser address bar, or use the second browser), models too slow (switch `WHISPER_MODEL=base`), network down (everything except summary and TTS works offline), total failure (play the backup recording and show the evaluation slide).
 - [ ] **Step 3:** Run the checklist once the day before.
 
 **Tests:** manual; the checklist was executed once and the date is noted in the file.
@@ -1299,7 +1334,7 @@ Expected: at least `10` checklist items.
 
 **Definition of done:**
 - [ ] Verify command passes; one dry run noted with its date.
-- [ ] Progress table row set to `DONE`.
+- [ ] After the PR is merged, the row is set to `DONE` by a direct one-row push to `main` (`AGENTS.md` section 3, step 11).
 
 **Common mistakes:** first-time model downloads on the presentation Wi-Fi (download everything beforehand); forgetting the models load on the first utterance (warm up); demoing with the keys missing.
 
@@ -1313,5 +1348,6 @@ Fill these in; leave the list in place so everyone sees what is still open.
 | Grading deliverables (code, report, slides, video?) | OPEN | unknown, ask the instructor, fill in here |
 | Third language for the bonus (T-22) | OPEN | candidate: German `de`; decide as a team |
 | Who presents, and who runs the demo laptop | OPEN | decide as a team |
+| Team drive folder for the evaluation voice clips (T-26) | OPEN | create a shared folder, put its link here |
 | Bugs found in T-15 and T-30 that are not fixed yet | none yet | list here |
 
