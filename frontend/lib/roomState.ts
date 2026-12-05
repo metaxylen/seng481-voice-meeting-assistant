@@ -35,7 +35,8 @@ export type RoomState = {
 export type RoomAction =
   | { type: "server"; msg: ServerMessage }
   | { type: "status"; status: SocketStatus }
-  | { type: "clearError" };
+  | { type: "clearError" }
+  | { type: "localError"; code: string; message: string };
 
 export const initialRoomState: RoomState = {
   status: "connecting",
@@ -52,6 +53,17 @@ export const initialRoomState: RoomState = {
 export function roomReducer(state: RoomState, action: RoomAction): RoomState {
   if (action.type === "status") return { ...state, status: action.status };
   if (action.type === "clearError") return { ...state, error: null };
+  if (action.type === "localError") {
+    return {
+      ...state,
+      error: {
+        type: "error",
+        code: action.code,
+        message: action.message,
+        utterance_id: null,
+      },
+    };
+  }
 
   const msg = action.msg;
   switch (msg.type) {

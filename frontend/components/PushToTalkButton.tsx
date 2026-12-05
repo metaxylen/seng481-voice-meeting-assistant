@@ -17,6 +17,14 @@ export function PushToTalkButton({ onRecorded, disabled }: Props) {
   const [seconds, setSeconds] = useState(0);
   const recording = state === "recording";
 
+  // The connection dropped mid-hold: stop the mic and throw the audio away.
+  useEffect(() => {
+    if (disabled && holding.current) {
+      holding.current = false;
+      void stop();
+    }
+  }, [disabled, stop]);
+
   useEffect(() => {
     if (!recording) return;
     const startedAt = Date.now();
@@ -46,7 +54,8 @@ export function PushToTalkButton({ onRecorded, disabled }: Props) {
     <div className="flex flex-col items-center gap-2">
       <button
         type="button"
-        disabled={disabled || state === "unsupported"}
+        // Not set while recording, so the release events still arrive.
+        disabled={(disabled && !recording) || state === "unsupported"}
         aria-pressed={recording}
         onPointerDown={press}
         onPointerUp={release}

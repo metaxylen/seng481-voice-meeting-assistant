@@ -79,18 +79,42 @@ export type ServerMessage =
   | MeetingEndedMessage
   | ErrorMessage;
 
-const SERVER_TYPES: ReadonlySet<string> = new Set([
-  "joined",
-  "participants",
-  "transcript",
-  "translation",
-  "tts_audio",
-  "summary",
-  "meeting_ended",
-  "error",
-]);
+type Rec = Record<string, unknown>;
+const isStr = (v: unknown) => typeof v === "string";
+const isNum = (v: unknown) => typeof v === "number";
+const isBool = (v: unknown) => typeof v === "boolean";
+const isArr = (v: unknown) => Array.isArray(v);
+const isObj = (v: unknown) => typeof v === "object" && v !== null;
+const isStrOrNull = (v: unknown) => v === null || isStr(v);
+const isStrArray = (v: unknown) => isArr(v) && (v as unknown[]).every(isStr);
+const isParticipants = (v: unknown) =>
+  isArr(v) &&
+  (v as unknown[]).every(
+    (p) => isObj(p) && isStr((p as Rec).participant_id) && isStr((p as Rec).name) && isStr((p as Rec).language),
+  );
 
-/** Returns null for invalid JSON, a non-object, or an unknown `type`. */
+// Per type: the fields the UI reads and the check each must pass.
+const FIELD_CHECKS: Record<string, Record<string, (v: unknown) => boolean>> = {
+  joined: { participant_id: isStr, room_id: isStr, participants: isParticipants },
+  participants: { participants: isParticipants },
+  transcript: { utterance_id: isStr, speaker_name: isStr, language: isStr, text: isStr, ts: isNum },
+  translation: {
+    utterance_id: isStr,
+    speaker_name: isStr,
+    source_language: isStr,
+    target_language: isStr,
+    source_text: isStr,
+    text: isStr,
+    translated: isBool,
+    ts: isNum,
+  },
+  tts_audio: { utterance_id: isStr, mime_type: isStr, audio_b64: isStr },
+  summary: { language: isStr, text: isStr, action_items: isStrArray },
+  meeting_ended: {},
+  error: { code: isStr, message: isStr, utterance_id: isStrOrNull },
+};
+
+/** Returns null for invalid JSON, a non-object, an unknown `type`, or a known type with missing or wrong-typed fields. */
 export function parseServerMessage(raw: string): ServerMessage | null {
   let data: unknown;
   try {
@@ -99,8 +123,12 @@ export function parseServerMessage(raw: string): ServerMessage | null {
     return null;
   }
   if (typeof data !== "object" || data === null) return null;
-  const type = (data as { type?: unknown }).type;
-  if (typeof type !== "string" || !SERVER_TYPES.has(type)) return null;
+  const rec = data as Rec;
+  const checks = typeof rec.type === "string" && Object.hasOwn(FIELD_CHECKS, rec.type) ? FIELD_CHECKS[rec.type] : null;
+  if (!checks) return null;
+  for (const [field, ok] of Object.entries(checks)) {
+    if (!ok(rec[field])) return null;
+  }
   return data as ServerMessage;
 }
 

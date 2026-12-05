@@ -33,6 +33,7 @@ export function useRecorder(onAutoStop?: (audio: RecordedAudio | null) => void):
   const startedAtRef = useRef(0);
   const timerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const startingRef = useRef<Promise<void> | null>(null);
+  const unmountedRef = useRef(false);
   const autoStopRef = useRef(onAutoStop);
   useEffect(() => {
     autoStopRef.current = onAutoStop;
@@ -85,7 +86,18 @@ export function useRecorder(onAutoStop?: (audio: RecordedAudio | null) => void):
         setInner("denied");
         return;
       }
-      const recorder = new MediaRecorder(stream, { mimeType });
+      // The component can unmount while the permission prompt is open.
+      if (unmountedRef.current) {
+        stream.getTracks().forEach((t) => t.stop());
+        return;
+      }
+      let recorder: MediaRecorder;
+      try {
+        recorder = new MediaRecorder(stream, { mimeType });
+      } catch {
+        stream.getTracks().forEach((t) => t.stop());
+        return;
+      }
       chunksRef.current = [];
       recorder.ondataavailable = (e) => {
         if (e.data.size > 0) chunksRef.current.push(e.data);
@@ -100,20 +112,24 @@ export function useRecorder(onAutoStop?: (audio: RecordedAudio | null) => void):
       }, MAX_RECORD_SECONDS * 1000);
     })();
     startingRef.current = begin;
-    await begin;
-    startingRef.current = null;
+    try {
+      await begin;
+    } finally {
+      startingRef.current = null;
+    }
   }, [stop]);
 
   // Release the microphone if the component unmounts mid-recording.
-  useEffect(
-    () => () => {
+  useEffect(() => {
+    unmountedRef.current = false; // StrictMode runs cleanup and setup once in development
+    return () => {
+      unmountedRef.current = true;
       if (timerRef.current) clearTimeout(timerRef.current);
       const recorder = recorderRef.current;
       if (recorder && recorder.state !== "inactive") recorder.stop();
       releaseMic();
-    },
-    [releaseMic],
-  );
+    };
+  }, [releaseMic]);
 
   return { state: supported ? inner : "unsupported", start, stop };
 }
