@@ -15,10 +15,22 @@ export function saveJoinInfo(info: JoinInfo): void {
   }
 }
 
-/** Browser only: call inside an effect, never during server rendering. */
-export function loadJoinInfo(): JoinInfo | null {
+/** Browser only. Returns "" when nothing is stored (or storage is blocked). */
+export function readJoinInfoRaw(): string {
   try {
-    const raw = sessionStorage.getItem(KEY);
+    return sessionStorage.getItem(KEY) ?? "";
+  } catch {
+    return "";
+  }
+}
+
+/** Browser only: call inside an effect or a client-only snapshot, never while server rendering. */
+export function loadJoinInfo(): JoinInfo | null {
+  return parseJoinInfo(readJoinInfoRaw());
+}
+
+export function parseJoinInfo(raw: string): JoinInfo | null {
+  try {
     if (!raw) return null;
     const v = JSON.parse(raw) as Partial<JoinInfo>;
     if (
