@@ -79,7 +79,7 @@ Priority: **Must** = core pipeline, rooms, subtitles, transcript, CI, evaluation
 | T-12 | Frontend join screen | 1 | Must | T-11 | DONE | Alparslan | task/T-03-frontend-skeleton | 2026-12-05 |
 | T-13 | Frontend push-to-talk recorder | 1 | Must | T-03 | DONE | Alparslan | task/T-03-frontend-skeleton | 2026-12-05 |
 | T-14 | Frontend room screen with live subtitles | 1 | Must | T-11, T-12, T-13 | DONE | Alparslan | task/T-03-frontend-skeleton | 2026-12-05 |
-| T-15 | MVP integration check | 1 | Must | T-10, T-14 | TODO | - | - | - |
+| T-15 | MVP integration check | 1 | Must | T-10, T-14 | IN PROGRESS | Alparslan | task/T-15-mvp-check | 2026-12-06 |
 | T-33 | Optional: demo on several devices over HTTPS | 2 | Could | T-15 | TODO | - | - | - |
 | T-16 | Transcript store and download endpoint | 2 | Must | T-10 | TODO | - | - | - |
 | T-17 | Frontend transcript download link | 2 | Must | T-14, T-16 | TODO | - | - | - |
