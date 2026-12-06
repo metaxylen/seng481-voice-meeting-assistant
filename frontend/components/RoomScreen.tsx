@@ -1,8 +1,10 @@
 "use client";
 
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { ErrorBanner } from "@/components/ErrorBanner";
+import { MeetingEndedPanel } from "@/components/MeetingEndedPanel";
 import { ParticipantList } from "@/components/ParticipantList";
 import { PushToTalkButton } from "@/components/PushToTalkButton";
 import { SubtitleList } from "@/components/SubtitleList";
@@ -37,6 +39,7 @@ export function RoomScreen({
   demo?: boolean;
   language: string;
 }) {
+  const router = useRouter();
   const [confirmEnd, setConfirmEnd] = useState(false);
   const confirmTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
@@ -64,30 +67,15 @@ export function RoomScreen({
   }
 
   if (room.ended) {
-    // Placeholder: T-19 builds the full end-of-meeting screen with the transcript download.
     return (
-      <main className="mx-auto flex w-full max-w-2xl flex-1 flex-col gap-5 px-5 py-10">
-        <h1 className="text-4xl font-semibold tracking-tight">Meeting ended</h1>
-        {room.summary ? (
-          <>
-            <p className="text-xl">{room.summary.text}</p>
-            <ul className="list-disc pl-6 text-lg text-fog-dim">
-              {room.summary.action_items.map((item, i) => (
-                <li key={i}>{item}</li>
-              ))}
-            </ul>
-          </>
-        ) : (
-          <p className="text-fog-dim">The summary will appear here.</p>
-        )}
-        <Link
-          href="/"
-          onClick={room.leave}
-          className="flex min-h-11 w-fit items-center rounded-xl bg-[#7c3aed] px-6 font-semibold text-white hover:bg-violet"
-        >
-          Leave
-        </Link>
-      </main>
+      <MeetingEndedPanel
+        summary={room.summary}
+        transcriptUrl={buildTranscriptUrl(BACKEND_HTTP_URL, roomId, language)}
+        onLeave={() => {
+          room.leave();
+          router.push("/");
+        }}
+      />
     );
   }
 
