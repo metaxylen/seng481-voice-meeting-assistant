@@ -1,12 +1,179 @@
-from fastapi import FastAPI
+import time
+
+from fastapi import FastAPI, WebSocket, WebSocketDisconnect
+from fastapi.middleware.cors import CORSMiddleware
+
+from app.config import Settings, get_settings
+from app.protocol import (
+    ErrorCode,
+    ErrorMessage,
+    JoinedMessage,
+    JoinMessage,
+    LeaveMessage,
+    ParticipantsMessage,
+    ProtocolError,
+    parse_client_message,
+    to_json,
+    validate_join,
+)
+from app.rooms import Room, RoomError
+from app.services import Services, build_services
+
+MAX_BAD_ATTEMPTS = 5
 
 
-def create_app() -> FastAPI:
+async def send_json(websocket: WebSocket, message: dict) -> None:
+    await websocket.send_json(message)
+
+
+def _error(code: ErrorCode | str, message: str) -> dict:
+    return to_json(ErrorMessage(code=str(code), message=message))
+
+
+async def _announce_participants(room: Room) -> None:
+    await room.broadcast(to_json(ParticipantsMessage(participants=room.participant_infos())))
+
+
+async def _handle_join(websocket: WebSocket, services: Services, msg: JoinMessage):
+    """Try to join. Returns (room, participant) on success, or None after sending an error."""
+    settings = services.settings
+    rooms = services.rooms
+    try:
+        validate_join(msg)
+    except ProtocolError as exc:
+        await send_json(websocket, _error(exc.code, exc.message))
+        return None
+    if msg.language not in settings.supported_language_codes:
+        await send_json(
+            websocket,
+            _error(ErrorCode.UNSUPPORTED_LANGUAGE, f"Language '{msg.language}' is not supported."),
+        )
+        return None
+
+    rooms.cleanup_expired(time.time(), settings.room_ttl_minutes)
+    room = rooms.get_or_create(msg.room_id)
+    try:
+        if room.ended:
+            await send_json(
+                websocket,
+                _error(ErrorCode.MEETING_ENDED, "This meeting has ended. Use a new room name."),
+            )
+            return None
+
+        async def send(message: dict) -> None:
+            await send_json(websocket, message)
+
+        try:
+            participant = room.add_participant(
+                msg.name, msg.language, msg.tts, send, settings.max_participants
+            )
+        except RoomError as exc:
+            await send_json(websocket, _error(exc.code, exc.message))
+            return None
+    finally:
+        # A failed join must not leave an empty room behind (no-op after a success).
+        rooms.delete_if_empty(msg.room_id)
+
+    # The participant is already in the room. If anything below fails (for example the client
+    # vanished right after sending join), the caller never learns about it, so undo the join here.
+    try:
+        room.touch()
+        await send_json(
+            websocket,
+            to_json(
+                JoinedMessage(
+                    participant_id=participant.participant_id,
+                    room_id=room.room_id,
+                    participants=room.participant_infos(),
+                )
+            ),
+        )
+        await _announce_participants(room)
+    except BaseException:
+        room.remove_participant(participant.participant_id)
+        rooms.delete_if_empty(room.room_id)
+        raise
+    return room, participant
+
+
+async def websocket_loop(websocket: WebSocket, services: Services) -> None:
+    await websocket.accept()
+    room: Room | None = None
+    participant_id: str | None = None
+    bad_attempts = 0
+    try:
+        while True:
+            frame = await websocket.receive()
+            if frame["type"] == "websocket.disconnect":
+                raise WebSocketDisconnect(frame.get("code", 1000), frame.get("reason"))
+            raw = frame.get("text")
+            try:
+                if raw is None:
+                    # Binary frame: the protocol is JSON text only.
+                    raise ProtocolError(ErrorCode.BAD_MESSAGE, "Binary frames are not supported.")
+                msg = parse_client_message(raw)
+            except ProtocolError as exc:
+                error = _error(exc.code, exc.message)
+                msg = None
+            else:
+                error = None
+
+            if room is None:
+                # Not joined yet: only a valid join gets through.
+                if error is None and isinstance(msg, JoinMessage):
+                    result = await _handle_join(websocket, services, msg)
+                    if result is not None:
+                        room, participant = result
+                        participant_id = participant.participant_id
+                    continue
+                if error is None:
+                    error = _error(ErrorCode.NOT_JOINED, "Send a join message first.")
+                await send_json(websocket, error)
+                bad_attempts += 1
+                if bad_attempts >= MAX_BAD_ATTEMPTS:
+                    await websocket.close(code=1008)
+                    return
+                continue
+
+            if error is not None:
+                await send_json(websocket, error)
+            elif isinstance(msg, JoinMessage):
+                await send_json(
+                    websocket, _error(ErrorCode.BAD_MESSAGE, "Already joined this room.")
+                )
+            elif isinstance(msg, LeaveMessage):
+                return
+            # utterance and end_meeting: ignored until T-10 and T-18 add handlers.
+    except WebSocketDisconnect:
+        pass
+    finally:
+        if room is not None and participant_id is not None:
+            room.remove_participant(participant_id)
+            room.touch()
+            await _announce_participants(room)
+            services.rooms.delete_if_empty(room.room_id)
+
+
+def create_app(settings: Settings | None = None, services: Services | None = None) -> FastAPI:
+    settings = settings or get_settings()
+    services = services or build_services(settings)
+
     app = FastAPI(title="Meeting Translate")
+    app.state.services = services
+    app.add_middleware(
+        CORSMiddleware,
+        allow_origins=settings.allowed_origins_list,
+        allow_methods=["GET", "POST", "OPTIONS"],
+        allow_headers=["*"],
+    )
 
     @app.get("/health")
     def health() -> dict[str, str]:
         return {"status": "ok"}
+
+    @app.websocket("/ws")
+    async def ws_endpoint(websocket: WebSocket) -> None:
+        await websocket_loop(websocket, services)
 
     return app
 
