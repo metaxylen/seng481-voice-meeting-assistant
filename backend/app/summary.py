@@ -1,0 +1,138 @@
+"""Meeting summary: Gemini when available, a plain extractive method otherwise."""
+
+import logging
+import re
+from collections import Counter
+from dataclasses import dataclass
+
+from app.config import Settings
+from app.languages import LANGUAGES
+from app.rooms import TranscriptEntry
+
+logger = logging.getLogger(__name__)
+
+NO_SPEECH_TEXT = "No one spoke in this meeting."
+MAX_ACTION_ITEMS = 5
+GEMINI_TIMEOUT_MS = 20_000
+
+_SENTENCE_SPLIT = re.compile(r"(?<=[.!?])\s+|\n+")
+_WORD = re.compile(r"\w+")
+
+# English keywords match whole words (so "will" does not match "willing"). Turkish keywords are
+# stems, so they match from a word start and may continue ("yapal" matches "yapalım").
+_EN_KEYWORDS = ["will", "need to", "should", "let's", "todo", "by tomorrow", "send", "prepare"]
+_TR_KEYWORDS = ["yapal", "gönder", "hazırla", "lazım", "gerek", "unutma", "yarına kadar"]
+_EN_PATTERN = re.compile(r"(?<!\w)(?:" + "|".join(map(re.escape, _EN_KEYWORDS)) + r")(?!\w)")
+_TR_PATTERN = re.compile(r"(?<!\w)(?:" + "|".join(map(re.escape, _TR_KEYWORDS)) + r")")
+
+
+@dataclass
+class SummaryResult:
+    text: str
+    action_items: list[str]
+    backend: str  # "gemini" or "extractive"
+
+
+def _sentences(lines: list[str]) -> list[str]:
+    result = []
+    for line in lines:
+        for part in _SENTENCE_SPLIT.split(line):
+            part = part.strip()
+            if part:
+                result.append(part)
+    return result
+
+
+def _words(sentence: str) -> list[str]:
+    return [w for w in _WORD.findall(sentence.lower()) if len(w) > 3]
+
+
+def extractive_summary(lines: list[str], max_sentences: int = 3) -> str:
+    """Top sentences by summed word frequency (words of 3 letters or fewer ignored), in order."""
+    sentences = _sentences(lines)
+    if not sentences or max_sentences <= 0:
+        return ""
+    frequency = Counter(w for s in sentences for w in _words(s))
+    scores = [sum(frequency[w] for w in _words(s)) for s in sentences]
+    # Highest score first; the earlier sentence wins a tie.
+    best = sorted(range(len(sentences)), key=lambda i: (-scores[i], i))[:max_sentences]
+    return " ".join(sentences[i] for i in sorted(best))
+
+
+def extract_action_items(lines: list[str], language: str) -> list[str]:
+    pattern = _TR_PATTERN if language == "tr" else _EN_PATTERN
+    items = [s for s in _sentences(lines) if pattern.search(s.lower())]
+    return items[:MAX_ACTION_ITEMS]
+
+
+def build_prompt(lines: list[str], language_name: str) -> str:
+    transcript = "\n".join(lines)
+    return (
+        f"Summarize this meeting transcript in {language_name} in a few short sentences, "
+        f"then list the action items as bullet points, also in {language_name}. "
+        "Answer in exactly this format and nothing else:\n"
+        "SUMMARY:\n<text>\nACTION ITEMS:\n- <item>\n\n"
+        f"Transcript:\n{transcript}"
+    )
+
+
+def parse_summary_text(text: str) -> tuple[str, list[str]]:
+    match = re.search(r"SUMMARY:\s*(.*?)\s*ACTION ITEMS:\s*(.*)", text, re.DOTALL)
+    if match is None:
+        return text.strip(), []
+    items = []
+    for line in match.group(2).splitlines():
+        line = line.strip()
+        if line.startswith(("-", "*", "•")):
+            line = line[1:].strip()
+        if line:
+            items.append(line)
+    return match.group(1).strip(), items
+
+
+def _call_gemini(prompt: str, settings: Settings) -> str:
+    """The only function that touches the network."""
+    from google import genai  # imported here so the module loads without the package
+    from google.genai import types
+
+    # A hung request must not hold the summary forever; a timeout falls back to extractive.
+    client = genai.Client(
+        api_key=settings.gemini_api_key,
+        http_options=types.HttpOptions(timeout=GEMINI_TIMEOUT_MS),
+    )
+    interaction = client.interactions.create(model=settings.gemini_model, input=prompt)
+    return interaction.output_text
+
+
+def _use_gemini(settings: Settings) -> bool:
+    if settings.summary_backend == "gemini":
+        return True
+    return (
+        settings.summary_backend == "auto"
+        and bool(settings.gemini_api_key)
+        and not settings.mock_models
+    )
+
+
+def summarize_meeting(
+    entries: list[TranscriptEntry], language: str, settings: Settings
+) -> SummaryResult:
+    if not entries:
+        return SummaryResult(NO_SPEECH_TEXT, [], "extractive")
+    lines = [
+        f"{e.speaker_name}: {e.translations.get(language, e.source_text)}" for e in entries
+    ]
+    if _use_gemini(settings):
+        try:
+            language_name = LANGUAGES[language].name if language in LANGUAGES else language
+            text, items = parse_summary_text(
+                _call_gemini(build_prompt(lines, language_name), settings)
+            )
+            if not text:
+                raise ValueError("Gemini returned an empty summary")
+            return SummaryResult(text, items, "gemini")
+        except Exception:
+            logger.warning("Gemini summary failed, using the extractive summary", exc_info=True)
+    return SummaryResult(
+        extractive_summary(lines), extract_action_items(lines, language), "extractive"
+    )
