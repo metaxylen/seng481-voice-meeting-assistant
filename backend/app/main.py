@@ -1,9 +1,12 @@
+import asyncio
+import logging
 import time
 
 from fastapi import FastAPI, WebSocket, WebSocketDisconnect
 from fastapi.middleware.cors import CORSMiddleware
 
 from app.config import Settings, get_settings
+from app.pipeline import process_utterance
 from app.protocol import (
     ErrorCode,
     ErrorMessage,
@@ -12,6 +15,7 @@ from app.protocol import (
     LeaveMessage,
     ParticipantsMessage,
     ProtocolError,
+    UtteranceMessage,
     parse_client_message,
     to_json,
     validate_join,
@@ -20,6 +24,19 @@ from app.rooms import Room, RoomError
 from app.services import Services, build_services
 
 MAX_BAD_ATTEMPTS = 5
+
+logger = logging.getLogger(__name__)
+
+
+def _task_done(tasks: set[asyncio.Task]):
+    """Done-callback that drops the task reference and logs an exception instead of losing it."""
+
+    def callback(task: asyncio.Task) -> None:
+        tasks.discard(task)
+        if not task.cancelled() and task.exception() is not None:
+            logger.error("utterance task failed", exc_info=task.exception())
+
+    return callback
 
 
 async def send_json(websocket: WebSocket, message: dict) -> None:
@@ -101,6 +118,7 @@ async def websocket_loop(websocket: WebSocket, services: Services) -> None:
     room: Room | None = None
     participant_id: str | None = None
     bad_attempts = 0
+    tasks: set[asyncio.Task] = set()  # keeps utterance tasks referenced until they finish
     try:
         while True:
             frame = await websocket.receive()
@@ -143,7 +161,15 @@ async def websocket_loop(websocket: WebSocket, services: Services) -> None:
                 )
             elif isinstance(msg, LeaveMessage):
                 return
-            # utterance and end_meeting: ignored until T-10 and T-18 add handlers.
+            elif isinstance(msg, UtteranceMessage):
+                speaker = room.participants.get(participant_id)
+                if speaker is None:  # removed after a failed send to this socket
+                    return
+                # Run in the background so this loop keeps reading frames while models work.
+                task = asyncio.create_task(process_utterance(room, speaker, msg, services))
+                tasks.add(task)
+                task.add_done_callback(_task_done(tasks))
+            # end_meeting: ignored until T-18 adds its handler.
     except WebSocketDisconnect:
         pass
     finally:

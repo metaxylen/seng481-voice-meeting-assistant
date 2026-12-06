@@ -49,13 +49,15 @@ class FasterWhisperTranscriber:
     def transcribe(self, audio: bytes, mime_type: str, language: str) -> TranscriptResult:
         model = self._load_model()
         try:
-            # segments is a generator: decoding and transcription run while iterating it
+            # model.transcribe decodes the audio when it starts, so only this call can mean
+            # "bad audio". Errors raised while iterating segments are model crashes: they
+            # propagate unchanged and the pipeline reports them as stt_failed.
             segments, info = model.transcribe(
                 io.BytesIO(audio), language=language, vad_filter=True, beam_size=5
             )
-            text = " ".join(segment.text.strip() for segment in list(segments)).strip()
         except Exception as exc:
             raise AudioDecodeError(f"could not decode audio ({mime_type}): {exc}") from exc
+        text = " ".join(segment.text.strip() for segment in list(segments)).strip()
         return TranscriptResult(text=text, language=language, duration_s=float(info.duration))
 
 
