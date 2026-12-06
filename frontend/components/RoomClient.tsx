@@ -23,12 +23,12 @@ function Loading() {
 
 function LiveRoom({ roomId, info }: { roomId: string; info: JoinInfo }) {
   const room = useRoomSocket(info);
-  return <RoomScreen roomId={roomId} room={room} selfId={room.selfId} />;
+  return <RoomScreen roomId={roomId} room={room} selfId={room.selfId} language={info.language} />;
 }
 
 function DemoRoom({ roomId }: { roomId: string }) {
   const room = useDemoRoom();
-  return <RoomScreen roomId={roomId} room={room} selfId={room.selfId ?? DEMO_SELF_ID} demo />;
+  return <RoomScreen roomId={roomId} room={room} selfId={room.selfId ?? DEMO_SELF_ID} demo language="en" />;
 }
 
 export function RoomClient() {
