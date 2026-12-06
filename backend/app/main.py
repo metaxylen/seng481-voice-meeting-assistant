@@ -8,20 +8,24 @@ from fastapi.middleware.cors import CORSMiddleware
 from app.config import Settings, get_settings
 from app.pipeline import process_utterance
 from app.protocol import (
+    EndMeetingMessage,
     ErrorCode,
     ErrorMessage,
     JoinedMessage,
     JoinMessage,
     LeaveMessage,
+    MeetingEndedMessage,
     ParticipantsMessage,
     ProtocolError,
+    SummaryMessage,
     UtteranceMessage,
     parse_client_message,
     to_json,
     validate_join,
 )
-from app.rooms import Room, RoomError
+from app.rooms import Participant, Room, RoomError
 from app.services import Services, build_services
+from app.summary import summarize_meeting
 from app.transcript_export import render_transcript_txt
 
 MAX_BAD_ATTEMPTS = 5
@@ -35,7 +39,7 @@ def _task_done(tasks: set[asyncio.Task]):
     def callback(task: asyncio.Task) -> None:
         tasks.discard(task)
         if not task.cancelled() and task.exception() is not None:
-            logger.error("utterance task failed", exc_info=task.exception())
+            logger.error("background task failed", exc_info=task.exception())
 
     return callback
 
@@ -50,6 +54,50 @@ def _error(code: ErrorCode | str, message: str) -> dict:
 
 async def _announce_participants(room: Room) -> None:
     await room.broadcast(to_json(ParticipantsMessage(participants=room.participant_infos())))
+
+
+async def _end_meeting(room: Room, requester: Participant, services: Services) -> None:
+    """Mark the room ended, tell everyone, then send each participant a summary in their language."""
+    if room.ended:
+        return
+    room.ended = True
+    room.touch()
+    await room.broadcast(to_json(MeetingEndedMessage()))
+
+    entries = list(room.entries)
+    participants = list(room.participants.values())
+    summaries = {}
+    for language in sorted({p.language for p in participants}):
+        try:
+            # Gemini or the extractive method can be slow: keep them off the event loop.
+            summaries[language] = await asyncio.to_thread(
+                summarize_meeting, entries, language, services.settings
+            )
+        except Exception:
+            logger.exception("summary failed for language %s", language)
+    if not summaries:
+        try:
+            await requester.send(_error(ErrorCode.SUMMARY_FAILED, "The summary could not be made."))
+        except Exception:  # noqa: BLE001 - the requester may be gone
+            logger.debug("summary_failed could not be sent")
+        return
+    for participant in participants:
+        result = summaries.get(participant.language)
+        if result is None:
+            continue
+        try:
+            await participant.send(
+                to_json(
+                    SummaryMessage(
+                        language=participant.language,
+                        text=result.text,
+                        action_items=result.action_items,
+                        backend=result.backend,
+                    )
+                )
+            )
+        except Exception:  # noqa: BLE001 - one closed socket must not stop the others
+            logger.debug("summary send to %s failed", participant.participant_id)
 
 
 async def _handle_join(websocket: WebSocket, services: Services, msg: JoinMessage):
@@ -170,7 +218,13 @@ async def websocket_loop(websocket: WebSocket, services: Services) -> None:
                 task = asyncio.create_task(process_utterance(room, speaker, msg, services))
                 tasks.add(task)
                 task.add_done_callback(_task_done(tasks))
-            # end_meeting: ignored until T-18 adds its handler.
+            elif isinstance(msg, EndMeetingMessage):
+                speaker = room.participants.get(participant_id)
+                if speaker is None:
+                    return
+                task = asyncio.create_task(_end_meeting(room, speaker, services))
+                tasks.add(task)
+                task.add_done_callback(_task_done(tasks))
     except WebSocketDisconnect:
         pass
     finally:
