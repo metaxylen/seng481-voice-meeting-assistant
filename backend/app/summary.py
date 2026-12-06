@@ -13,6 +13,7 @@ logger = logging.getLogger(__name__)
 
 NO_SPEECH_TEXT = "No one spoke in this meeting."
 MAX_ACTION_ITEMS = 5
+GEMINI_TIMEOUT_MS = 20_000
 
 _SENTENCE_SPLIT = re.compile(r"(?<=[.!?])\s+|\n+")
 _WORD = re.compile(r"\w+")
@@ -92,8 +93,13 @@ def parse_summary_text(text: str) -> tuple[str, list[str]]:
 def _call_gemini(prompt: str, settings: Settings) -> str:
     """The only function that touches the network."""
     from google import genai  # imported here so the module loads without the package
+    from google.genai import types
 
-    client = genai.Client(api_key=settings.gemini_api_key)
+    # A hung request must not hold the summary forever; a timeout falls back to extractive.
+    client = genai.Client(
+        api_key=settings.gemini_api_key,
+        http_options=types.HttpOptions(timeout=GEMINI_TIMEOUT_MS),
+    )
     interaction = client.interactions.create(model=settings.gemini_model, input=prompt)
     return interaction.output_text
 
