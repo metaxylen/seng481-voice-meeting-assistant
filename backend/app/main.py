@@ -74,18 +74,25 @@ async def _handle_join(websocket: WebSocket, services: Services, msg: JoinMessag
         # A failed join must not leave an empty room behind (no-op after a success).
         rooms.delete_if_empty(msg.room_id)
 
-    room.touch()
-    await send_json(
-        websocket,
-        to_json(
-            JoinedMessage(
-                participant_id=participant.participant_id,
-                room_id=room.room_id,
-                participants=room.participant_infos(),
-            )
-        ),
-    )
-    await _announce_participants(room)
+    # The participant is already in the room. If anything below fails (for example the client
+    # vanished right after sending join), the caller never learns about it, so undo the join here.
+    try:
+        room.touch()
+        await send_json(
+            websocket,
+            to_json(
+                JoinedMessage(
+                    participant_id=participant.participant_id,
+                    room_id=room.room_id,
+                    participants=room.participant_infos(),
+                )
+            ),
+        )
+        await _announce_participants(room)
+    except BaseException:
+        room.remove_participant(participant.participant_id)
+        rooms.delete_if_empty(room.room_id)
+        raise
     return room, participant
 
 
@@ -96,8 +103,14 @@ async def websocket_loop(websocket: WebSocket, services: Services) -> None:
     bad_attempts = 0
     try:
         while True:
-            raw = await websocket.receive_text()
+            frame = await websocket.receive()
+            if frame["type"] == "websocket.disconnect":
+                raise WebSocketDisconnect(frame.get("code", 1000), frame.get("reason"))
+            raw = frame.get("text")
             try:
+                if raw is None:
+                    # Binary frame: the protocol is JSON text only.
+                    raise ProtocolError(ErrorCode.BAD_MESSAGE, "Binary frames are not supported.")
                 msg = parse_client_message(raw)
             except ProtocolError as exc:
                 error = _error(exc.code, exc.message)
