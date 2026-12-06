@@ -36,3 +36,38 @@ def test_get_transcriber_real_when_configured(monkeypatch):
     transcriber = get_transcriber(get_settings())
     assert isinstance(transcriber, FasterWhisperTranscriber)
     assert transcriber._model is None
+
+
+class _FakeSegment:
+    def __init__(self, text):
+        self.text = text
+
+
+class _FakeInfo:
+    duration = 1.0
+
+
+def test_faster_whisper_decode_error_becomes_audio_decode_error():
+    class FakeModel:
+        def transcribe(self, *args, **kwargs):
+            raise ValueError("cannot decode")
+
+    transcriber = FasterWhisperTranscriber("tiny", "cpu", "int8")
+    transcriber._model = FakeModel()
+    with pytest.raises(AudioDecodeError):
+        transcriber.transcribe(b"x", "audio/webm", "en")
+
+
+def test_faster_whisper_model_crash_is_not_a_decode_error():
+    def crashing_segments():
+        yield _FakeSegment("partial")
+        raise RuntimeError("model crashed")
+
+    class FakeModel:
+        def transcribe(self, *args, **kwargs):
+            return crashing_segments(), _FakeInfo()
+
+    transcriber = FasterWhisperTranscriber("tiny", "cpu", "int8")
+    transcriber._model = FakeModel()
+    with pytest.raises(RuntimeError):
+        transcriber.transcribe(b"x", "audio/webm", "en")
