@@ -84,7 +84,7 @@ Priority: **Must** = core pipeline, rooms, subtitles, transcript, CI, evaluation
 | T-16 | Transcript store and download endpoint | 2 | Must | T-10 | DONE | Alparslan | task/T-16-transcript-download | 2026-12-06 |
 | T-17 | Frontend transcript download link | 2 | Must | T-14, T-16 | DONE | Alparslan | task/T-17-transcript-link | 2026-12-06 |
 | T-18 | Summary backend and end_meeting handling | 2 | Should | T-16 | DONE | Alparslan | task/T-18-summary-end-meeting | 2026-12-06 |
-| T-19 | Frontend end-of-meeting screen with summary | 2 | Should | T-17, T-18 | TODO | - | - | - |
+| T-19 | Frontend end-of-meeting screen with summary | 2 | Should | T-17, T-18 | IN PROGRESS | Alparslan | task/T-19-meeting-ended-panel | 2026-12-06 |
 | T-20 | Frontend error handling and reconnect | 2 | Should | T-14 | TODO | - | - | - |
 | T-21 | Frontend visual polish | 2 | Could | T-14 | TODO | - | - | - |
 | T-22 | Enable a third language (bonus) | 2 | Could | T-10, T-12 | TODO | - | - | - |
