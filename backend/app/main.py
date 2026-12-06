@@ -162,10 +162,11 @@ async def websocket_loop(websocket: WebSocket, services: Services) -> None:
             elif isinstance(msg, LeaveMessage):
                 return
             elif isinstance(msg, UtteranceMessage):
+                speaker = room.participants.get(participant_id)
+                if speaker is None:  # removed after a failed send to this socket
+                    return
                 # Run in the background so this loop keeps reading frames while models work.
-                task = asyncio.create_task(
-                    process_utterance(room, room.participants[participant_id], msg, services)
-                )
+                task = asyncio.create_task(process_utterance(room, speaker, msg, services))
                 tasks.add(task)
                 task.add_done_callback(_task_done(tasks))
             # end_meeting: ignored until T-18 adds its handler.
