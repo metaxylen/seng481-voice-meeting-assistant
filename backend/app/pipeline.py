@@ -1,0 +1,199 @@
+"""One utterance: audio in, transcript for the speaker, translations for everyone else."""
+
+import asyncio
+import base64
+import binascii
+import logging
+import time
+import weakref
+
+from app.protocol import (
+    ErrorCode,
+    ErrorMessage,
+    Timings,
+    TranscriptMessage,
+    TranslationMessage,
+    UtteranceMessage,
+    to_json,
+)
+from app.rooms import Participant, Room, TranscriptEntry
+from app.services import Services
+from app.stt import AudioDecodeError
+
+logger = logging.getLogger(__name__)
+
+# One semaphore per (event loop, size): an asyncio.Semaphore binds to the loop that first
+# uses it, and every test (and uvicorn reload) can run its own loop.
+_semaphores: "weakref.WeakKeyDictionary[asyncio.AbstractEventLoop, dict[int, asyncio.Semaphore]]" = (
+    weakref.WeakKeyDictionary()
+)
+
+
+def get_model_semaphore(size: int) -> asyncio.Semaphore:
+    # WARNING: the model classes are NOT thread-safe. NllbTranslator shares one tokenizer
+    # (src_lang is set per call) and both FasterWhisperTranscriber and NllbTranslator load
+    # their model lazily without a lock. They are safe only because this semaphore keeps
+    # MODEL_CONCURRENCY at 1. Never raise that setting above 1.
+    loop = asyncio.get_running_loop()
+    per_loop = _semaphores.setdefault(loop, {})
+    if size not in per_loop:
+        per_loop[size] = asyncio.Semaphore(size)
+    return per_loop[size]
+
+
+def _error_message(code: ErrorCode, message: str, utterance_id: str) -> dict:
+    return to_json(ErrorMessage(code=str(code), message=message, utterance_id=utterance_id))
+
+
+async def _send_quietly(participant: Participant, message: dict) -> None:
+    """Send to one participant; the socket may be gone, which must not break the pipeline."""
+    try:
+        await participant.send(message)
+    except Exception:  # noqa: BLE001 - a closed socket is normal here
+        logger.debug("send to %s failed", participant.participant_id)
+
+
+async def _send_error(
+    speaker: Participant, code: ErrorCode, message: str, utterance_id: str
+) -> None:
+    await _send_quietly(speaker, _error_message(code, message, utterance_id))
+
+
+def _decode_audio(audio_b64: str) -> bytes | None:
+    try:
+        return base64.b64decode(audio_b64, validate=True)
+    except (binascii.Error, ValueError):
+        return None
+
+
+def _ms_since(start: float) -> int:
+    return int((time.perf_counter() - start) * 1000)
+
+
+async def process_utterance(
+    room: Room, speaker: Participant, msg: UtteranceMessage, services: Services
+) -> None:
+    settings = services.settings
+    utterance_id = msg.utterance_id
+    total_start = time.perf_counter()
+
+    if room.ended:
+        await _send_error(
+            speaker, ErrorCode.MEETING_ENDED, "The meeting has ended.", utterance_id
+        )
+        return
+
+    # Cheap size checks first: refuse before decoding or queueing anything.
+    # Base64 uses 4 characters per 3 bytes, so a string far above the limit is rejected
+    # without allocating the decoded bytes.
+    if len(msg.audio_b64) > (settings.max_audio_bytes // 3 + 1) * 4 + 4:
+        await _send_error(speaker, ErrorCode.AUDIO_TOO_LARGE, "Audio is too large.", utterance_id)
+        return
+    audio = _decode_audio(msg.audio_b64)
+    if not audio:
+        await _send_error(speaker, ErrorCode.AUDIO_EMPTY, "Audio is empty.", utterance_id)
+        return
+    if len(audio) > settings.max_audio_bytes:
+        await _send_error(speaker, ErrorCode.AUDIO_TOO_LARGE, "Audio is too large.", utterance_id)
+        return
+    if msg.duration_ms > settings.max_utterance_seconds * 1000:
+        await _send_error(
+            speaker, ErrorCode.AUDIO_TOO_LARGE, "Utterance is too long.", utterance_id
+        )
+        return
+
+    semaphore = get_model_semaphore(settings.model_concurrency)
+
+    stt_start = time.perf_counter()
+    try:
+        async with semaphore:
+            result = await asyncio.to_thread(
+                services.transcriber.transcribe, audio, msg.mime_type, speaker.language
+            )
+    except AudioDecodeError:
+        await _send_error(speaker, ErrorCode.AUDIO_EMPTY, "Audio could not be decoded.", utterance_id)
+        return
+    except Exception:
+        logger.exception("transcription failed for utterance %s", utterance_id)
+        await _send_error(speaker, ErrorCode.STT_FAILED, "Transcription failed.", utterance_id)
+        return
+    stt_ms = _ms_since(stt_start)
+
+    text = result.text.strip()
+    if not text:
+        await _send_error(speaker, ErrorCode.NO_SPEECH, "No speech detected.", utterance_id)
+        return
+
+    ts = time.time()
+    await _send_quietly(
+        speaker,
+        to_json(
+            TranscriptMessage(
+                utterance_id=utterance_id,
+                speaker_id=speaker.participant_id,
+                speaker_name=speaker.name,
+                language=speaker.language,
+                text=text,
+                ts=ts,
+            )
+        ),
+    )
+
+    # Translate once per distinct target language, however many people speak it.
+    translations: dict[str, str] = {speaker.language: text}
+    translate_start = time.perf_counter()
+    targets = room.target_languages(speaker.participant_id) - {speaker.language}
+    try:
+        for target in sorted(targets):
+            async with semaphore:
+                translations[target] = await asyncio.to_thread(
+                    services.translator.translate, text, speaker.language, target
+                )
+    except Exception:
+        logger.exception("translation failed for utterance %s", utterance_id)
+        await _send_error(
+            speaker, ErrorCode.TRANSLATION_FAILED, "Translation failed.", utterance_id
+        )
+        return
+    translate_ms = _ms_since(translate_start)
+
+    timings = Timings(stt=stt_ms, translate=translate_ms, total=_ms_since(total_start))
+    # One failing send never stops the others (and a left participant is simply skipped).
+    for participant in list(room.participants.values()):
+        if participant.participant_id == speaker.participant_id:
+            continue
+        await _send_quietly(
+            participant,
+            to_json(
+                TranslationMessage(
+                    utterance_id=utterance_id,
+                    speaker_id=speaker.participant_id,
+                    speaker_name=speaker.name,
+                    source_language=speaker.language,
+                    target_language=participant.language,
+                    source_text=text,
+                    text=translations.get(participant.language, text),
+                    # A peer who joined while the models ran has no translation: send the
+                    # source text, honestly marked as not translated.
+                    translated=(
+                        participant.language != speaker.language
+                        and participant.language in translations
+                    ),
+                    ts=ts,
+                    timings_ms=timings,
+                )
+            ),
+        )
+
+    room.entries.append(
+        TranscriptEntry(
+            utterance_id=utterance_id,
+            speaker_id=speaker.participant_id,
+            speaker_name=speaker.name,
+            source_language=speaker.language,
+            source_text=text,
+            translations=translations,
+            ts=ts,
+        )
+    )
+    room.touch()
