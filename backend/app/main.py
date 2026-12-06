@@ -2,7 +2,7 @@ import asyncio
 import logging
 import time
 
-from fastapi import FastAPI, WebSocket, WebSocketDisconnect
+from fastapi import FastAPI, HTTPException, Response, WebSocket, WebSocketDisconnect
 from fastapi.middleware.cors import CORSMiddleware
 
 from app.config import Settings, get_settings
@@ -22,6 +22,7 @@ from app.protocol import (
 )
 from app.rooms import Room, RoomError
 from app.services import Services, build_services
+from app.transcript_export import render_transcript_txt
 
 MAX_BAD_ATTEMPTS = 5
 
@@ -196,6 +197,21 @@ def create_app(settings: Settings | None = None, services: Services | None = Non
     @app.get("/health")
     def health() -> dict[str, str]:
         return {"status": "ok"}
+
+    @app.get("/rooms/{room_id}/transcript")
+    def transcript(room_id: str, lang: str | None = None) -> Response:
+        if lang is None or lang not in settings.supported_language_codes:
+            raise HTTPException(status_code=400, detail="lang is missing or not supported")
+        room = services.rooms.get(room_id)
+        if room is None:
+            raise HTTPException(status_code=404, detail="room not found")
+        # Room ids are validated on join (A-Z a-z 0-9 _ -), so the file name is plain ASCII.
+        filename = f"transcript-{room_id}-{lang}.txt"
+        return Response(
+            content=render_transcript_txt(room.entries, lang),
+            media_type="text/plain; charset=utf-8",
+            headers={"Content-Disposition": f'attachment; filename="{filename}"'},
+        )
 
     @app.websocket("/ws")
     async def ws_endpoint(websocket: WebSocket) -> None:
