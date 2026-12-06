@@ -7,6 +7,8 @@ import { ParticipantList } from "@/components/ParticipantList";
 import { PushToTalkButton } from "@/components/PushToTalkButton";
 import { SubtitleList } from "@/components/SubtitleList";
 import { blobToBase64 } from "@/lib/audio";
+import { BACKEND_HTTP_URL } from "@/lib/config";
+import { buildTranscriptUrl } from "@/lib/transcriptUrl";
 import type { RecordedAudio } from "@/lib/useRecorder";
 import type { RoomApi } from "@/lib/useRoomSocket";
 
@@ -27,11 +29,13 @@ export function RoomScreen({
   room,
   selfId,
   demo,
+  language,
 }: {
   roomId: string;
   room: RoomApi;
   selfId?: string | null;
   demo?: boolean;
+  language: string;
 }) {
   const [confirmEnd, setConfirmEnd] = useState(false);
   const confirmTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -108,7 +112,16 @@ export function RoomScreen({
               ) : null}
             </span>
           </div>
-          <ParticipantList participants={room.participants} selfId={selfId} />
+          <div className="flex flex-wrap items-center gap-3">
+            <ParticipantList participants={room.participants} selfId={selfId} />
+            <a
+              href={buildTranscriptUrl(BACKEND_HTTP_URL, roomId, language)}
+              download
+              className="flex min-h-11 items-center rounded-xl border border-line px-4 text-sm font-semibold text-fog-dim transition-colors hover:border-fog/40 hover:text-fog"
+            >
+              Download transcript
+            </a>
+          </div>
         </div>
       </header>
 
