@@ -10,8 +10,12 @@ def join_msg(name, language):
 
 
 def test_end_to_end_two_clients():
-    client = TestClient(create_app())
-    with client.websocket_connect("/ws") as a, client.websocket_connect("/ws") as b:
+    # The context manager keeps both sockets on one event loop, as under uvicorn.
+    with (
+        TestClient(create_app()) as client,
+        client.websocket_connect("/ws") as a,
+        client.websocket_connect("/ws") as b,
+    ):
         a.send_json(join_msg("Ayse", "tr"))
         a.receive_json()  # joined
         a.receive_json()  # participants

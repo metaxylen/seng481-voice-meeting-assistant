@@ -15,7 +15,10 @@ def app():
 
 @pytest.fixture
 def client(app):
-    return TestClient(app)
+    # One shared event loop for every socket, as under uvicorn. Without the context manager
+    # each websocket_connect gets its own loop, and cross-socket sends can hang.
+    with TestClient(app) as test_client:
+        yield test_client
 
 
 def test_join_receives_joined_and_participants(client):
