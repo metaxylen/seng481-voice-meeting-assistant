@@ -5,6 +5,7 @@ import { useEffect, useMemo, useSyncExternalStore } from "react";
 import { RoomScreen } from "@/components/RoomScreen";
 import { DEMO_ENABLED } from "@/lib/config";
 import { DEMO_SELF_ID } from "@/lib/demo";
+import { isJoinErrorCode, JOIN_ERROR_KEY } from "@/lib/errorMessages";
 import { parseJoinInfo, readJoinInfoRaw, type JoinInfo } from "@/lib/session";
 import { useDemoRoom } from "@/lib/useDemoRoom";
 import { useRoomSocket } from "@/lib/useRoomSocket";
@@ -23,6 +24,25 @@ function Loading() {
 
 function LiveRoom({ roomId, info }: { roomId: string; info: JoinInfo }) {
   const room = useRoomSocket(info);
+  const router = useRouter();
+  // A join that the server refused (name taken, room full, ...) belongs under the join form.
+  // Once `joined` arrived (selfId set) the same codes mean something else and stay here.
+  const joinError =
+    room.selfId === null && room.error && isJoinErrorCode(room.error.code)
+      ? room.error.code
+      : null;
+
+  useEffect(() => {
+    if (!joinError) return;
+    try {
+      sessionStorage.setItem(JOIN_ERROR_KEY, joinError);
+    } catch {
+      // Storage blocked: the join form opens without the message, still better than a dead room.
+    }
+    router.replace("/");
+  }, [joinError, router]);
+
+  if (joinError) return <Loading />;
   return <RoomScreen roomId={roomId} room={room} selfId={room.selfId} language={info.language} />;
 }
 
