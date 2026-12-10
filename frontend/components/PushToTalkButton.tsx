@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import { recorderMessage } from "@/lib/errorMessages";
 import { useRecorder, type RecordedAudio } from "@/lib/useRecorder";
 
 type Props = {
@@ -49,6 +50,7 @@ export function PushToTalkButton({ onRecorded, disabled }: Props) {
   }
 
   const label = recording ? "Release to send" : "Hold to talk";
+  const problem = recorderMessage(state);
 
   return (
     <div className="flex flex-col items-center gap-2">
@@ -93,14 +95,9 @@ export function PushToTalkButton({ onRecorded, disabled }: Props) {
           </span>
         ) : null}
       </button>
-      {state === "denied" ? (
+      {problem ? (
         <p role="alert" className="max-w-xs text-center text-sm text-rose">
-          Microphone blocked. Allow it in the browser address bar and press the button again.
-        </p>
-      ) : null}
-      {state === "unsupported" ? (
-        <p role="alert" className="max-w-xs text-center text-sm text-rose">
-          This browser cannot record audio. Use Chrome, Edge, Firefox or Safari.
+          {problem}
         </p>
       ) : null}
     </div>

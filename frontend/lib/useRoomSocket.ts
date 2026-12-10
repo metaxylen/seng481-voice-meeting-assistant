@@ -117,7 +117,10 @@ export function useRoomSocket(info: JoinInfo | null): RoomApi {
     wsRef.current?.close();
   }, [send]);
 
+  // One new socket per click (no automatic retry loop); the effect above sends `join` again
+  // with the same room, name and language once it is open.
   const reconnect = useCallback(() => {
+    dispatch({ type: "clearError" });
     dispatch({ type: "status", status: "connecting" });
     setAttempt((n) => n + 1);
   }, []);
