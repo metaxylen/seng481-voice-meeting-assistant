@@ -1338,7 +1338,7 @@ Fill these in; leave the list in place so everyone sees what is still open.
 | --- | --- | --- |
 | Project due date | OPEN | unknown, ask the instructor, fill in here |
 | Grading deliverables (code, report, slides, video?) | OPEN | unknown, ask the instructor, fill in here |
-| Third language for the bonus (T-22) | OPEN | candidate: German `de`; decide as a team |
+| Third language for the bonus (T-22) | DECIDED | German `de` (enabled in T-22) |
 | Who presents, and who runs the demo laptop | OPEN | decide as a team |
 | Team drive folder for the evaluation voice clips (T-26) | OPEN | create a shared folder, put its link here |
 | Bugs found in T-15 and T-30 that are not fixed yet | none yet | list here |
