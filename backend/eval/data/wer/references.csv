@@ -1,0 +1,21 @@
+﻿file,language,reference
+tr_01.wav,tr,Bugünkü toplantıda proje takvimini ve teslim tarihlerini gözden geçireceğiz.
+tr_02.wav,tr,Serenay ve Alparslan cuma saat beşe kadar arka uç testlerini tamamlayacak.
+tr_03.wav,tr,İkinci gündem maddesi canlı altyazı gecikmesini iki saniyenin altına indirmek.
+tr_04.wav,tr,Geçen hafta belirlediğimiz on iki görevden dokuzu başarıyla kapatıldı.
+tr_05.wav,tr,Müşteri sunumu için hazırlanan taslak raporu yarın sabah paylaşacağım.
+tr_06.wav,tr,Yeni sürümde Türkçe ve İngilizce çeviri kalitesini birlikte ölçeceğiz.
+tr_07.wav,tr,Toplantı notlarını ve karar özetini otomatik olarak sisteme kaydediyoruz.
+tr_08.wav,tr,Pazartesi günü saat onda ekip olarak kısa bir durum değerlendirmesi yapalım.
+tr_09.wav,tr,Sunucu yapılandırması tamamlandıktan sonra entegrasyon testlerine geçebiliriz.
+tr_10.wav,tr,Bütçe planlaması ve kaynak dağılımı konusunu gelecek haftaya erteledik.
+en_01.wav,en,Today we will review the project schedule and upcoming sprint deadlines.
+en_02.wav,en,Please submit the final architecture report before Friday at five PM.
+en_03.wav,en,Our second agenda item is reducing live subtitle latency below two seconds.
+en_04.wav,en,Nine out of twelve tasks from last week have been merged into main.
+en_05.wav,en,Sarah and David will lead the customer demo preparation tomorrow morning.
+en_06.wav,en,We need to verify both Turkish and English translation accuracy today.
+en_07.wav,en,The meeting summary and action items are saved automatically at the end.
+en_08.wav,en,Let us schedule a brief standup meeting on Monday at ten AM.
+en_09.wav,en,Once the backend deployment is ready we can start integration testing.
+en_10.wav,en,We decided to postpone the budget review until next Wednesday afternoon.
