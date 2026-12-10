@@ -1,0 +1,88 @@
+#!/bin/sh
+# commit-msg hook: enforces the commit message rule of AGENTS.md section 3 step 4.
+# Turn it on once per clone: git config core.hooksPath .githooks
+# Portable POSIX sh; needs only grep, sed, tr (works on macOS, Linux, Git Bash on Windows).
+
+msg_file="$1"
+example_task='T-07: add ErrorCode enum to the protocol models'
+example_body='The WebSocket handler needs one fixed list of error codes so the
+frontend can show a matching message. Adds ErrorCode with the six
+codes from DESIGN.md section 4 and tests that each one serialises.'
+
+fail() {
+    {
+        echo "commit-msg: $1"
+        shift
+        for line in "$@"; do echo "  $line"; done
+        echo
+        echo "A correct message looks like this:"
+        echo
+        echo "  $example_task"
+        echo
+        printf '%s\n' "$example_body" | sed 's/^/  /'
+        echo
+        echo "Write it with: git commit -m \"<subject>\" -m \"<body>\""
+        echo "Rules: AGENTS.md section 3, step 4."
+    } >&2
+    exit 1
+}
+
+# Read the message without git's comment lines and without Windows line endings.
+# $(...) also drops trailing blank lines.
+msg=$(grep -v '^#' "$msg_file" | tr -d '\r')
+subject=$(printf '%s\n' "$msg" | sed -n '1p')
+
+if [ -z "$(printf '%s' "$msg" | tr -d '[:space:]')" ]; then
+    fail "the commit message is empty."
+fi
+
+# Always accepted, one line is enough: merges, reverts, claim and done commits.
+case "$subject" in
+    "Merge "*|"Revert "*) exit 0 ;;
+esac
+if printf '%s\n' "$subject" | grep -Eq '^(claim|done) T-[0-9]+( T-[0-9]+)*: .+'; then
+    exit 0
+fi
+
+# Subject shape: "T-<n>: summary" or "docs|fix|chore|ci|test: summary",
+# with an optional " (#<PR number>)" at the end (added by a squash merge).
+subject_core=$(printf '%s\n' "$subject" | sed -E 's/ \(#[0-9]+\)$//')
+if ! printf '%s\n' "$subject_core" | grep -Eq '^(T-[0-9]+|docs|fix|chore|ci|test): .*[^[:space:]]'; then
+    fail "the subject needs a task ID or a type at the start." \
+        "Your subject: $subject" \
+        'Start with the task ID, like "T-07: ...", or with one of' \
+        '"docs: ", "fix: ", "chore: ", "ci: ", "test: " for work without a task.'
+fi
+
+len=${#subject_core}
+if [ "$len" -gt 72 ]; then
+    fail "the subject is $len characters; the limit is 72." \
+        "Your subject: $subject" \
+        'Shorten it and put the detail in the body.'
+fi
+
+# The summary is everything after the first ": ", minus trailing punctuation.
+summary=$(printf '%s\n' "$subject_core" | sed -E -e 's/^[^:]*: //' -e 's/[[:punct:][:space:]]+$//' | tr 'A-Z' 'a-z')
+case "$summary" in
+    wip|update|updates|fix|fixes|changes|change|final|stuff|misc|test)
+        fail "the summary \"$summary\" says nothing about the change." \
+            "Your subject: $subject" \
+            'Name the concrete change, for example "add ErrorCode enum to the protocol models".'
+        ;;
+esac
+
+# Line 2 must be blank, and a body must follow.
+line2=$(printf '%s\n' "$msg" | sed -n '2p')
+body_lines=$(printf '%s\n' "$msg" | sed -n '3,$p' | grep -c '[^[:space:]]')
+if [ -n "$(printf '%s' "$line2" | tr -d '[:space:]')" ]; then
+    fail "line 2 must be blank." \
+        'Put an empty line between the subject and the body.' \
+        'With -m, use two of them: git commit -m "<subject>" -m "<body>".'
+fi
+if [ "$body_lines" -lt 1 ]; then
+    fail "the message has no body." \
+        'Add 1 to 5 lines after the subject saying what changed and why.' \
+        'With -m, add a second one: git commit -m "<subject>" -m "<body>".'
+fi
+
+exit 0
