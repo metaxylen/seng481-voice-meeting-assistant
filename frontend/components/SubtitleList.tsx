@@ -62,21 +62,25 @@ export function SubtitleList({ lines }: { lines: SubtitleLine[] }) {
           return (
             <article
               key={line.id}
-              className={`line-in flex gap-4 transition-opacity duration-500 ${emphasis(lines.length - 1 - i)}`}
+              className={
+                `line-in flex gap-4 transition-opacity duration-500 ${emphasis(lines.length - 1 - i)} ` +
+                // Your own lines sit on a faint amber surface, so they read as "mine" at a glance.
+                (line.own ? "-mx-3 rounded-2xl bg-amber/[0.07] px-3 py-3" : "")
+              }
             >
               <span
                 aria-hidden="true"
                 className={`mt-2 w-1 shrink-0 self-stretch rounded-full ${color.bg}`}
               />
               <div className="min-w-0">
-                <header className="flex flex-wrap items-baseline gap-x-3 text-sm">
-                  <span className={`font-semibold ${color.text}`}>
+                <header className="flex flex-wrap items-baseline gap-x-3 text-base">
+                  <span className={`font-bold ${color.text}`}>
                     {line.speakerName}
                     {line.own ? " (you)" : ""}
                   </span>
                   <time className="tabular-nums text-fog-dim">{formatTime(line.ts)}</time>
                 </header>
-                <p className="mt-1 text-2xl font-semibold leading-snug [overflow-wrap:anywhere] sm:text-4xl sm:leading-tight">
+                <p className="mt-1 text-2xl font-bold leading-snug [overflow-wrap:anywhere] sm:text-4xl sm:leading-tight">
                   {line.text}
                 </p>
                 {line.sourceText ? (

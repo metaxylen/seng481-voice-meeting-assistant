@@ -211,7 +211,7 @@ export function JoinForm() {
 
       <button
         type="submit"
-        className="mt-1 h-12 min-h-11 rounded-xl bg-[#7c3aed] px-6 text-base font-semibold text-white transition-[background-color,transform] hover:bg-violet active:scale-[0.98]"
+        className="mt-1 h-12 min-h-11 rounded-xl bg-violet-deep px-6 text-base font-bold text-white transition-[background-color,transform] hover:bg-violet active:scale-[0.98]"
       >
         Join room
       </button>
