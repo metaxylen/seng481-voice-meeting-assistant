@@ -1,12 +1,23 @@
 @import "tailwindcss";
 
 /*
-  Palette (no green anywhere):
-  ink    #0b0d14  page background (T-03)
-  fog    #e8eaf2  text
-  violet #8b5cf6  accent (T-03): actions, focus, other people's speech
-  amber  #f5b544  "you": your own spoken lines and the talk button while held
-  rose   #fb7185  errors
+  Design tokens (T-21). One accent family, no green anywhere, no white page.
+
+  Role         Variable        Value     Use
+  background   --ink           #0b0d14   page background
+  surface      --ink-2         #121523   cards, inputs, header and footer bars
+  surface 2    --ink-3         #1a1e31   chips and badges on a surface
+  border       --line          #2a2f47   hairlines and outlines
+  text         --fog           #e8eaf2   body text and subtitles (16:1 on background)
+  muted text   --fog-dim       #a3a9c4   labels, timestamps, hints (8:1 on background)
+  accent       --violet        #8b5cf6   actions, other people's speech
+  accent text  --violet-soft   #b9a2fb   accent used as text (8:1 on background)
+  button fill  --violet-deep   #7c3aed   filled buttons; white text on it is 5.7:1
+  "you"        --amber         #f5b544   your own lines, the talk button while recording
+  danger       --rose          #fb7185   errors and ending the meeting
+
+  Type: --font-display (Bricolage Grotesque) for headings and the room name,
+        --font-sans (Atkinson Hyperlegible) for everything read, above all the subtitles.
 */
 :root {
   --ink: #0b0d14;
@@ -17,6 +28,7 @@
   --fog-dim: #a3a9c4;
   --violet: #8b5cf6;
   --violet-soft: #b9a2fb;
+  --violet-deep: #7c3aed;
   --amber: #f5b544;
   --rose: #fb7185;
   --sky: #5cc2f2;
@@ -33,9 +45,11 @@
   --color-fog-dim: var(--fog-dim);
   --color-violet: var(--violet);
   --color-violet-soft: var(--violet-soft);
+  --color-violet-deep: var(--violet-deep);
   --color-amber: var(--amber);
   --color-rose: var(--rose);
-  --font-sans: var(--font-bricolage), ui-sans-serif, system-ui, sans-serif;
+  --font-sans: var(--font-atkinson), ui-sans-serif, system-ui, sans-serif;
+  --font-display: var(--font-bricolage), ui-sans-serif, system-ui, sans-serif;
 }
 
 html {
@@ -86,10 +100,10 @@ textarea {
 
 @keyframes pulse-ring {
   0% {
-    box-shadow: 0 0 0 0 rgb(245 181 68 / 0.5);
+    box-shadow: 0 0 0 0 rgb(245 181 68 / 0.55);
   }
   100% {
-    box-shadow: 0 0 0 22px rgb(245 181 68 / 0);
+    box-shadow: 0 0 0 26px rgb(245 181 68 / 0);
   }
 }
 
@@ -99,6 +113,21 @@ textarea {
 
 .talk-live {
   animation: pulse-ring 1.2s ease-out infinite;
+}
+
+/* Headings use the display face. */
+h1,
+h2,
+h3 {
+  font-family: var(--font-display);
+}
+
+/* Reduced motion: no pulse; a steady ring still shows the recording state. */
+@media (prefers-reduced-motion: reduce) {
+  .talk-live {
+    animation: none;
+    box-shadow: 0 0 0 6px rgb(245 181 68 / 0.35);
+  }
 }
 
 @media (prefers-reduced-motion: reduce) {

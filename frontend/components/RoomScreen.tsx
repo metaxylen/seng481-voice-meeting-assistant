@@ -96,7 +96,7 @@ export function RoomScreen({
       <header className="border-b border-line bg-ink/70 px-5 py-3 backdrop-blur sm:px-8">
         <div className="mx-auto flex w-full max-w-3xl flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
           <div className="flex items-center gap-3">
-            <Link href="/" onClick={room.leave} className="text-xl font-semibold tracking-tight">
+            <Link href="/" onClick={room.leave} className="font-display text-xl font-semibold tracking-tight">
               {roomId}
             </Link>
             <span className="flex items-center gap-2 text-sm text-fog-dim">
@@ -135,14 +135,16 @@ export function RoomScreen({
             onDismiss={room.clearError}
             onReconnect={room.reconnect}
           />
-          <div className="flex items-center justify-between gap-3">
+          {/* Talk button in the centre (thumb reach on phones), End meeting out of the way. */}
+          <div className="grid grid-cols-[1fr_auto_1fr] items-center gap-2">
+            <span aria-hidden="true" />
             <PushToTalkButton onRecorded={onRecorded} disabled={room.status !== "open"} />
             <button
               type="button"
               onClick={onEndClick}
               disabled={room.status !== "open"}
               className={
-                "min-h-11 rounded-xl border px-4 text-sm font-semibold transition-colors disabled:opacity-40 " +
+                "min-h-11 justify-self-end rounded-xl border px-3 text-sm font-semibold transition-colors disabled:opacity-40 " +
                 (confirmEnd
                   ? "border-rose bg-rose/15 text-rose"
                   : "border-line text-fog-dim hover:border-fog/40 hover:text-fog")
