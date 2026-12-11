@@ -91,7 +91,7 @@ Priority: **Must** = core pipeline, rooms, subtitles, transcript, CI, evaluation
 | T-23 | Synthesizer interface, mock, ElevenLabs | 3 | Could | T-02 | DONE | Doruk Bayram Kılıç | task/T-23-tts-synthesizer | 2026-12-11 |
 | T-24 | TTS wiring: tts flag and tts_audio message | 3 | Could | T-10, T-23 | DONE | Doruk Bayram Kılıç | task/T-24-tts-wiring | 2026-12-11 |
 | T-25 | Frontend read-aloud toggle and audio playback | 3 | Could | T-14, T-24 | DONE | Doruk Bayram Kılıç | task/T-25-read-aloud | 2026-12-11 |
-| T-26 | Evaluation: WER script and recorded test set | 4 | Must | T-05 | TODO | - | - | - |
+| T-26 | Evaluation: WER script and recorded test set | 4 | Must | T-05 | IN PROGRESS | Alparslan | task/T-26-wer-eval | 2026-12-12 |
 | T-27 | Evaluation: BLEU script and sentence set | 4 | Must | T-06 | DONE | Serenay Kumandaveren | task/T-27-bleu-eval | 2026-12-11 |
 | T-28 | Evaluation: latency measurement | 4 | Must | T-10, T-26 | TODO | - | - | - |
 | T-29 | Evaluation report: table and slide | 4 | Must | T-26, T-27, T-28 | TODO | - | - | - |
