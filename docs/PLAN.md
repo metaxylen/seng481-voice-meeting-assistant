@@ -1341,5 +1341,5 @@ Fill these in; leave the list in place so everyone sees what is still open.
 | Third language for the bonus (T-22) | DECIDED | German `de` (enabled in T-22) |
 | Who presents, and who runs the demo laptop | OPEN | decide as a team |
 | Team drive folder for the evaluation voice clips (T-26) | OPEN | create a shared folder, put its link here |
-| Bugs found in T-15 and T-30 that are not fixed yet | none yet | list here |
+| Bugs found in T-15 and T-30 that are not fixed yet | OPEN | Whisper `small` hears "Bütçe" as "Büyükçe" (keep that sentence out of the demo, T-31); the summary label says "no AI key" also when a key exists but fails; the home page copy names only Turkish and English. Details in `docs/FINAL-CHECK.md` |
 
