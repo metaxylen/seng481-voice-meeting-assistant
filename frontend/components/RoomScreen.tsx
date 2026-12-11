@@ -146,6 +146,10 @@ export function RoomScreen({
   if (room.ended) {
     return (
       <MeetingEndedPanel
+        roomId={roomId}
+        lines={room.lines}
+        participants={room.participants}
+        language={language}
         summary={room.summary}
         transcriptUrl={buildTranscriptUrl(BACKEND_HTTP_URL, roomId, language)}
         onLeave={() => {

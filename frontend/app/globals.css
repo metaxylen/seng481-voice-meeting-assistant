@@ -115,6 +115,163 @@ textarea {
   animation: pulse-ring 1.2s ease-out infinite;
 }
 
+/*
+  End-of-meeting recap (T-19). One orchestrated sequence, set by --i (the step number):
+  title, language bridge, counters, summary, action items, buttons. CSS only.
+*/
+@property --cnt {
+  syntax: "<integer>";
+  initial-value: 0;
+  inherits: false;
+}
+
+@keyframes recap-in {
+  from {
+    opacity: 0;
+    transform: translateY(0.9rem);
+    filter: blur(4px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+    filter: none;
+  }
+}
+
+@keyframes count-up {
+  from {
+    --cnt: 0;
+  }
+}
+
+@keyframes bridge-draw {
+  from {
+    transform: scaleX(0);
+  }
+  to {
+    transform: scaleX(1);
+  }
+}
+
+@keyframes bridge-pulse {
+  0% {
+    left: 0;
+    opacity: 0;
+  }
+  15%,
+  85% {
+    opacity: 1;
+  }
+  100% {
+    left: calc(100% - 0.5rem);
+    opacity: 0;
+  }
+}
+
+@keyframes shimmer {
+  from {
+    background-position: 160% 0;
+  }
+  to {
+    background-position: -60% 0;
+  }
+}
+
+@keyframes tick-draw {
+  from {
+    stroke-dashoffset: 18;
+  }
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+
+@keyframes dot-blink {
+  0%,
+  80%,
+  100% {
+    opacity: 0.25;
+  }
+  40% {
+    opacity: 1;
+  }
+}
+
+.recap-in {
+  animation: recap-in 620ms cubic-bezier(0.2, 0.7, 0.2, 1) both;
+  animation-delay: calc(var(--i, 0) * 110ms);
+}
+
+/* A number that counts up from 0; the real value is in a screen-reader-only twin. */
+.count {
+  --cnt: var(--to, 0);
+  counter-reset: c var(--cnt);
+  animation: count-up 1500ms cubic-bezier(0.2, 0.7, 0.2, 1) both;
+  animation-delay: calc(var(--i, 0) * 110ms + 300ms);
+}
+
+.count::before {
+  content: counter(c);
+}
+
+.count-pad::before {
+  content: counter(c, decimal-leading-zero);
+}
+
+.bridge-line {
+  transform-origin: left;
+  animation: bridge-draw 900ms cubic-bezier(0.2, 0.7, 0.2, 1) both;
+  animation-delay: calc(var(--i, 0) * 110ms + 200ms);
+}
+
+.bridge-spark {
+  animation: bridge-pulse 2600ms ease-in-out infinite;
+  animation-delay: calc(var(--i, 0) * 110ms + 1100ms);
+}
+
+.skeleton {
+  background: linear-gradient(
+    100deg,
+    var(--ink-3) 30%,
+    rgb(185 162 251 / 0.28) 50%,
+    var(--ink-3) 70%
+  );
+  background-size: 250% 100%;
+  animation: shimmer 1.6s linear infinite;
+}
+
+.tick {
+  stroke-dasharray: 18;
+  animation: tick-draw 420ms ease-out both;
+  animation-delay: calc(var(--i, 0) * 110ms + 200ms);
+}
+
+.dot-blink {
+  animation: dot-blink 1.2s ease-in-out infinite;
+}
+
+.dot-blink:nth-child(2) {
+  animation-delay: 0.2s;
+}
+
+.dot-blink:nth-child(3) {
+  animation-delay: 0.4s;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .recap-in,
+  .count,
+  .bridge-line,
+  .tick,
+  .skeleton,
+  .dot-blink {
+    animation: none;
+  }
+  .bridge-spark {
+    display: none;
+  }
+}
+
 /* Headings use the display face. */
 h1,
 h2,
@@ -139,4 +296,9 @@ h3 {
     transition-duration: 0.001ms !important;
     scroll-behavior: auto !important;
   }
+}
+
+/* The recap title takes focus when the meeting ends; it is not a control, so no ring. */
+h1[tabindex="-1"]:focus-visible {
+  outline: none;
 }
