@@ -13,6 +13,7 @@ from app.protocol import (
     Timings,
     TranscriptMessage,
     TranslationMessage,
+    TtsAudioMessage,
     UtteranceMessage,
     to_json,
 )
@@ -68,6 +69,40 @@ def _decode_audio(audio_b64: str) -> bytes | None:
 
 def _ms_since(start: float) -> int:
     return int((time.perf_counter() - start) * 1000)
+
+
+async def _send_tts(
+    services: Services, utterance_id: str, recipients: list[tuple[Participant, str, str]]
+) -> None:
+    """Read translations aloud for the participants who asked for it (T-24).
+
+    Runs after every translation went out, so subtitles never wait for ElevenLabs. Audio is
+    made once per language and shared, which saves the free characters. A failure only
+    means no audio: it is logged and no error message is sent (the client shows a toast).
+    """
+    synthesizer = services.synthesizer
+    if synthesizer is None or not recipients:
+        return
+    audio_by_language: dict[str, str | None] = {}
+    for participant, language, text in recipients:
+        if language not in audio_by_language:
+            try:
+                # a network call, not a model: it does not need the model semaphore
+                audio = await asyncio.to_thread(synthesizer.synthesize, text, language)
+                audio_by_language[language] = base64.b64encode(audio).decode() if audio else None
+            except Exception:  # TtsError or anything else: no audio
+                logger.exception("text-to-speech failed for utterance %s", utterance_id)
+                audio_by_language[language] = None
+        audio_b64 = audio_by_language[language]
+        if audio_b64 is not None:
+            await _send_quietly(
+                participant,
+                to_json(
+                    TtsAudioMessage(
+                        utterance_id=utterance_id, mime_type="audio/mpeg", audio_b64=audio_b64
+                    )
+                ),
+            )
 
 
 async def process_utterance(
@@ -158,10 +193,19 @@ async def process_utterance(
     translate_ms = _ms_since(translate_start)
 
     timings = Timings(stt=stt_ms, translate=translate_ms, total=_ms_since(total_start))
+    tts_recipients: list[tuple[Participant, str, str]] = []
     # One failing send never stops the others (and a left participant is simply skipped).
     for participant in list(room.participants.values()):
         if participant.participant_id == speaker.participant_id:
             continue
+        # A peer who joined while the models ran has no translation: send the
+        # source text, honestly marked as not translated.
+        translated = (
+            participant.language != speaker.language and participant.language in translations
+        )
+        target_text = translations.get(participant.language, text)
+        if participant.tts and translated:
+            tts_recipients.append((participant, participant.language, target_text))
         await _send_quietly(
             participant,
             to_json(
@@ -172,13 +216,8 @@ async def process_utterance(
                     source_language=speaker.language,
                     target_language=participant.language,
                     source_text=text,
-                    text=translations.get(participant.language, text),
-                    # A peer who joined while the models ran has no translation: send the
-                    # source text, honestly marked as not translated.
-                    translated=(
-                        participant.language != speaker.language
-                        and participant.language in translations
-                    ),
+                    text=target_text,
+                    translated=translated,
                     ts=ts,
                     timings_ms=timings,
                 )
@@ -197,3 +236,4 @@ async def process_utterance(
         )
     )
     room.touch()
+    await _send_tts(services, utterance_id, tts_recipients)
