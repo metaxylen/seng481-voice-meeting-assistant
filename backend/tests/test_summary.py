@@ -44,7 +44,22 @@ def test_extract_action_items_english():
     lines = ["Doruk will send the slides.", "The weather is nice."]
     assert extract_action_items(lines, "en") == ["Doruk will send the slides."]
     # Languages without their own keyword list use the English one.
-    assert extract_action_items(["We should call them."], "de") == ["We should call them."]
+    assert extract_action_items(["We should call them."], "fr") == ["We should call them."]
+
+
+def test_extract_action_items_german():
+    lines = [
+        "Wir müssen den Bericht fertig machen.",
+        "Ich schicke die Zahlen morgen früh.",
+        "Bitte aktualisieren Sie die Haushaltsplanung vor Freitag.",
+        "Guten Morgen, ich habe den Bericht gelesen.",
+    ]
+    assert extract_action_items(lines, "de") == lines[:3]
+
+
+def test_german_ich_will_is_not_an_action_item():
+    # "will" is an English keyword but plain German for "want": it must not match for German.
+    assert extract_action_items(["Ich will die Meinung von allen hören."], "de") == []
 
 
 def test_extract_action_items_turkish():

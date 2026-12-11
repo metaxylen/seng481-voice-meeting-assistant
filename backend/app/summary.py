@@ -18,12 +18,19 @@ GEMINI_TIMEOUT_MS = 20_000
 _SENTENCE_SPLIT = re.compile(r"(?<=[.!?])\s+|\n+")
 _WORD = re.compile(r"\w+")
 
-# English keywords match whole words (so "will" does not match "willing"). Turkish keywords are
-# stems, so they match from a word start and may continue ("yapal" matches "yapalım").
+# English keywords match whole words (so "will" does not match "willing"). Turkish and German
+# keywords are stems, so they match from a word start and may continue ("yapal" matches
+# "yapalım", "schick" matches "schicke"). German must not use the English list: "will" is
+# German for "want", so every "Ich will ..." would become an action item.
 _EN_KEYWORDS = ["will", "need to", "should", "let's", "todo", "by tomorrow", "send", "prepare"]
 _TR_KEYWORDS = ["yapal", "gönder", "hazırla", "lazım", "gerek", "unutma", "yarına kadar"]
+_DE_KEYWORDS = ["müssen", "muss", "sollte", "sollen", "lasst uns", "lass uns", "schick", "send",
+                "vorbereit", "bereite", "bitte", "bis morgen"]
 _EN_PATTERN = re.compile(r"(?<!\w)(?:" + "|".join(map(re.escape, _EN_KEYWORDS)) + r")(?!\w)")
 _TR_PATTERN = re.compile(r"(?<!\w)(?:" + "|".join(map(re.escape, _TR_KEYWORDS)) + r")")
+_DE_PATTERN = re.compile(r"(?<!\w)(?:" + "|".join(map(re.escape, _DE_KEYWORDS)) + r")")
+# Languages without their own list (fr, es) use the English one.
+_ACTION_PATTERNS = {"tr": _TR_PATTERN, "de": _DE_PATTERN}
 
 
 @dataclass
@@ -60,7 +67,7 @@ def extractive_summary(lines: list[str], max_sentences: int = 3) -> str:
 
 
 def extract_action_items(lines: list[str], language: str) -> list[str]:
-    pattern = _TR_PATTERN if language == "tr" else _EN_PATTERN
+    pattern = _ACTION_PATTERNS.get(language, _EN_PATTERN)
     items = [s for s in _sentences(lines) if pattern.search(s.lower())]
     return items[:MAX_ACTION_ITEMS]
 
