@@ -1,3 +1,4 @@
+import math
 import re
 
 import jiwer
@@ -30,3 +31,22 @@ def compute_bleu_with_signature(references: list[str], hypotheses: list[str]) ->
     metric = BLEU()
     result = metric.corpus_score(hypotheses, [references])
     return float(result.score), str(metric.get_signature())
+
+
+def _nearest_rank(sorted_values: list[int], percent: int) -> float:
+    rank = max(1, math.ceil(percent / 100 * len(sorted_values)))
+    return float(sorted_values[rank - 1])
+
+
+def summarize_latencies(values_ms: list[int]) -> dict[str, float]:
+    """Count, mean, p50, p90 and max of latencies in ms (percentiles by nearest rank)."""
+    if not values_ms:
+        return {"n": 0.0, "mean": 0.0, "p50": 0.0, "p90": 0.0, "max": 0.0}
+    ordered = sorted(values_ms)
+    return {
+        "n": float(len(ordered)),
+        "mean": sum(ordered) / len(ordered),
+        "p50": _nearest_rank(ordered, 50),
+        "p90": _nearest_rank(ordered, 90),
+        "max": float(ordered[-1]),
+    }

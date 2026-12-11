@@ -1,0 +1,3 @@
+model,n,mean_ms,p50_ms,p90_ms,max_ms,stt_mean_ms,translate_mean_ms
+base,60,738,732,812,1055,429,308
+small,60,1540,1449,1648,4265,1157,383
