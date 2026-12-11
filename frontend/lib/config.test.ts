@@ -10,7 +10,7 @@ describe("config", () => {
     expect(BACKEND_HTTP_URL).toBe("http://localhost:8000");
   });
 
-  it("keeps read-aloud off until T-25", () => {
-    expect(TTS_ENABLED).toBe(false);
+  it("turns read-aloud on (T-25)", () => {
+    expect(TTS_ENABLED).toBe(true);
   });
 });

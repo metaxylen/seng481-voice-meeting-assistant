@@ -43,7 +43,15 @@ function LiveRoom({ roomId, info }: { roomId: string; info: JoinInfo }) {
   }, [joinError, router]);
 
   if (joinError) return <Loading />;
-  return <RoomScreen roomId={roomId} room={room} selfId={room.selfId} language={info.language} />;
+  return (
+    <RoomScreen
+      roomId={roomId}
+      room={room}
+      selfId={room.selfId}
+      language={info.language}
+      tts={info.tts}
+    />
+  );
 }
 
 function DemoRoom({ roomId }: { roomId: string }) {
