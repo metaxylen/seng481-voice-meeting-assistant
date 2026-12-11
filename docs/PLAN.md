@@ -88,7 +88,7 @@ Priority: **Must** = core pipeline, rooms, subtitles, transcript, CI, evaluation
 | T-20 | Frontend error handling and reconnect | 2 | Should | T-14 | DONE | Yiğit Burak Çetin | task/T-20-error-handling | 2026-12-10 |
 | T-21 | Frontend visual polish | 2 | Could | T-14 | DONE | Semiha Çıtırkı | task/T-21-visual-polish  | 2026-12-11|
 | T-22 | Enable a third language (bonus) | 2 | Could | T-10, T-12 | DONE | Semiha Çıtırkı | task/T-22-third-language | 2026-12-11 |
-| T-23 | Synthesizer interface, mock, ElevenLabs | 3 | Could | T-02 | TODO | - | - | - |
+| T-23 | Synthesizer interface, mock, ElevenLabs | 3 | Could | T-02 | IN PROGRESS | Doruk Bayram Kılıç | task/T-23-tts-synthesizer | 2026-12-11 |
 | T-24 | TTS wiring: tts flag and tts_audio message | 3 | Could | T-10, T-23 | TODO | - | - | - |
 | T-25 | Frontend read-aloud toggle and audio playback | 3 | Could | T-14, T-24 | TODO | - | - | - |
 | T-26 | Evaluation: WER script and recorded test set | 4 | Must | T-05 | TODO | - | - | - |
