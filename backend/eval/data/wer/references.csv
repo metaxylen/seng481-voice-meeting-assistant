@@ -1,0 +1,21 @@
+file,language,reference
+tr_01.wav,tr,"Günaydın arkadaşlar, bugünkü toplantının gündemini birlikte okuyalım."
+tr_02.wav,tr,"Proje teslim tarihi on beş aralık, yani gelecek hafta salı."
+tr_03.wav,tr,Serenay çeviri testlerini cuma gününe kadar bitirecek.
+tr_04.wav,tr,Yiğit hata mesajlarını arayüzde göstermek için yeni bir ekran hazırladı.
+tr_05.wav,tr,Sunum için iki yüz elli kelimelik kısa bir özet yazmamız gerekiyor.
+tr_06.wav,tr,Doruk sesli okuma düğmesini bu akşam yedide test edecek.
+tr_07.wav,tr,Ankara'daki laboratuvar rezervasyonunu üç kişilik olarak yaptırdım.
+tr_08.wav,tr,Bir sonraki toplantı perşembe öğleden sonra saat ikide başlayacak.
+tr_09.wav,tr,Sunucudaki gecikmeyi ölçmek için her cümleyi beş kez deneyeceğiz.
+tr_10.wav,tr,Herkes görevlerini tablodan kontrol etsin ve eksik olan varsa bana yazsın.
+en_01.wav,en,"Good morning everyone, let us go through today's agenda together."
+en_02.wav,en,"The project deadline is the fifteenth of December, next Tuesday."
+en_03.wav,en,Semiha will finish the translation tests by Friday afternoon.
+en_04.wav,en,Doruk prepared a new screen to show error messages in the interface.
+en_05.wav,en,We need to write a short summary of about two hundred words for the slides.
+en_06.wav,en,Alparslan will review the pull request tonight at seven o'clock.
+en_07.wav,en,I booked the laboratory in Ankara for a group of three people.
+en_08.wav,en,The next meeting starts on Thursday at two in the afternoon.
+en_09.wav,en,To measure the delay we will try every sentence five times.
+en_10.wav,en,Please check your tasks in the table and message me if anything is missing.
