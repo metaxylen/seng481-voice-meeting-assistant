@@ -5,7 +5,7 @@ import subprocess
 import sys
 import textwrap
 
-from app.config import Settings
+from app.config import Settings, get_settings
 
 ENV_NAMES = [
     "BACKEND_HOST", "BACKEND_PORT", "ALLOWED_ORIGINS", "SUPPORTED_LANGUAGES", "MAX_PARTICIPANTS",
@@ -67,3 +67,11 @@ def test_slow_tests_are_skipped_without_flag(tmp_path):
         text=True,
     )
     assert "1 skipped" in result.stdout, result.stdout + result.stderr
+
+
+def test_tests_ignore_the_local_env_file(tmp_path, monkeypatch):
+    # backend/.env is what the README tells everyone to create; it must not change test results.
+    (tmp_path / ".env").write_text("ALLOWED_ORIGINS=http://from-dotenv.test\n")
+    monkeypatch.chdir(tmp_path)
+    monkeypatch.delenv("ALLOWED_ORIGINS", raising=False)
+    assert get_settings().allowed_origins == "http://localhost:3000"
