@@ -1,0 +1,5 @@
+model,language,n_clips,wer,seconds_per_clip
+base,tr,10,0.2333,0.39
+base,en,10,0.1053,0.33
+small,tr,10,0.1556,1.12
+small,en,10,0.114,1.01
