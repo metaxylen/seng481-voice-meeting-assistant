@@ -1,14 +1,35 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useRef, useState, useSyncExternalStore } from "react";
+import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { TTS_ENABLED } from "@/lib/config";
+import { friendlyError, JOIN_ERROR_KEY } from "@/lib/errorMessages";
 import { validateJoinInput, type JoinErrors } from "@/lib/joinValidation";
 import { LANGUAGES } from "@/lib/languages";
-import { saveJoinInfo } from "@/lib/session";
+import { loadJoinInfo, saveJoinInfo } from "@/lib/session";
 
 const noopSubscribe = () => () => {};
 const cannotRecord = () => typeof MediaRecorder === "undefined";
+
+type Field = "room" | "name" | "language";
+
+/** Which field a refused join is about, so its message sits under that field. */
+function fieldFor(code: string): Field {
+  if (code === "name_taken" || code === "invalid_name") return "name";
+  if (code === "unsupported_language") return "language";
+  return "room"; // invalid_room_id, room_full, meeting_ended
+}
+
+/** Reads and removes the join error the room page left behind (browser only). */
+function takeJoinError(): string | null {
+  try {
+    const code = sessionStorage.getItem(JOIN_ERROR_KEY);
+    sessionStorage.removeItem(JOIN_ERROR_KEY);
+    return code;
+  } catch {
+    return null;
+  }
+}
 
 const fieldClass =
   "h-12 w-full rounded-xl border border-line bg-ink-2 px-4 text-base text-fog " +
@@ -20,11 +41,32 @@ export function JoinForm() {
   const [errors, setErrors] = useState<JoinErrors>({});
   const roomRef = useRef<HTMLInputElement>(null);
   const nameRef = useRef<HTMLInputElement>(null);
+  const languageRef = useRef<HTMLSelectElement>(null);
+  // The server refused the last join: its message sits under that field until the next submit.
+  const [serverError, setServerError] = useState<{ field: Field; text: string } | null>(null);
   // false on the server, real value in the browser, without a hydration mismatch.
   const noRecorder = useSyncExternalStore(noopSubscribe, cannotRecord, () => false);
 
+  useEffect(() => {
+    const code = takeJoinError();
+    if (!code) return;
+    // Put back what the user typed, so only the refused field needs a change.
+    const last = loadJoinInfo();
+    if (last) {
+      if (roomRef.current) roomRef.current.value = last.roomId;
+      if (nameRef.current) nameRef.current.value = last.name;
+      if (languageRef.current) languageRef.current.value = last.language;
+    }
+    const field = fieldFor(code);
+    // sessionStorage exists only in the browser, so this cannot happen during render.
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    setServerError({ field, text: friendlyError(code) });
+    ({ room: roomRef, name: nameRef, language: languageRef })[field].current?.focus();
+  }, []);
+
   function onSubmit(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
+    setServerError(null);
     const form = new FormData(event.currentTarget);
     const roomId = String(form.get("room") ?? "").trim();
     const name = String(form.get("name") ?? "").trim();
@@ -68,13 +110,23 @@ export function JoinForm() {
           autoCapitalize="none"
           spellCheck={false}
           maxLength={40}
-          aria-invalid={errors.roomId ? true : undefined}
-          aria-describedby={errors.roomId ? "room-error" : "room-hint"}
+          aria-invalid={errors.roomId || serverError?.field === "room" ? true : undefined}
+          aria-describedby={
+            errors.roomId
+              ? "room-error"
+              : serverError?.field === "room"
+                ? "room-server-error"
+                : "room-hint"
+          }
           className={fieldClass}
         />
         {errors.roomId ? (
           <p id="room-error" role="alert" className="text-sm text-rose">
             {errors.roomId}
+          </p>
+        ) : serverError?.field === "room" ? (
+          <p id="room-server-error" role="alert" className="text-sm text-rose">
+            {serverError.text}
           </p>
         ) : (
           <p id="room-hint" className="text-sm text-fog-dim">
@@ -94,13 +146,23 @@ export function JoinForm() {
           placeholder="Serenay"
           autoComplete="given-name"
           maxLength={60}
-          aria-invalid={errors.name ? true : undefined}
-          aria-describedby={errors.name ? "name-error" : undefined}
+          aria-invalid={errors.name || serverError?.field === "name" ? true : undefined}
+          aria-describedby={
+            errors.name
+              ? "name-error"
+              : serverError?.field === "name"
+                ? "name-server-error"
+                : undefined
+          }
           className={fieldClass}
         />
         {errors.name ? (
           <p id="name-error" role="alert" className="text-sm text-rose">
             {errors.name}
+          </p>
+        ) : serverError?.field === "name" ? (
+          <p id="name-server-error" role="alert" className="text-sm text-rose">
+            {serverError.text}
           </p>
         ) : null}
       </div>
@@ -110,8 +172,11 @@ export function JoinForm() {
           Your language
         </label>
         <select
+          ref={languageRef}
           id="language"
           name="language"
+          aria-invalid={serverError?.field === "language" ? true : undefined}
+          aria-describedby={serverError?.field === "language" ? "language-server-error" : undefined}
           defaultValue={LANGUAGES[0].code}
           className={fieldClass + " appearance-none bg-no-repeat pr-10"}
           style={{
@@ -126,6 +191,11 @@ export function JoinForm() {
             </option>
           ))}
         </select>
+        {serverError?.field === "language" ? (
+          <p id="language-server-error" role="alert" className="text-sm text-rose">
+            {serverError.text}
+          </p>
+        ) : null}
       </div>
 
       {TTS_ENABLED ? (
@@ -141,7 +211,7 @@ export function JoinForm() {
 
       <button
         type="submit"
-        className="mt-1 h-12 min-h-11 rounded-xl bg-[#7c3aed] px-6 text-base font-semibold text-white transition-[background-color,transform] hover:bg-violet active:scale-[0.98]"
+        className="mt-1 h-12 min-h-11 rounded-xl bg-violet-deep px-6 text-base font-bold text-white transition-[background-color,transform] hover:bg-violet active:scale-[0.98]"
       >
         Join room
       </button>

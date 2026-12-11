@@ -85,3 +85,28 @@ To be filled by a teammate with a real microphone (two tabs or two browsers, hea
 4. **Test limits:** the microphone path was replaced as described above, so Chrome's real device selection, real permission prompt and real room noise were not exercised. Also not exercised: a Safari MP4 recording, a third language, `end_meeting`, summary and transcript download (not part of T-15).
 
 No code bug was found, so no source file was changed.
+
+## Third language: German (T-22)
+
+| Item | Value |
+| --- | --- |
+| Date | 2026-12-11 |
+| Machine | Intel Core i7-11800H, 16 GB RAM, Windows 11 Pro, CPU only |
+| Models | faster-whisper 1.2.1 `small` (`cpu`, `int8`); `facebook/nllb-200-distilled-600M` on `cpu` (transformers 5.27.0, torch 2.15.0) |
+| Config | `MOCK_MODELS=0`, `SUPPORTED_LANGUAGES=tr,en,de`, backend on port 8100 |
+| Room | `t22-check`; Ayse (`tr`), Bob (`en`), Dieter (`de`) |
+
+How it was run: no browser and no microphone. A small Python WebSocket client opened three connections (one per language) and sent each sentence as one `utterance` with `mime_type` `audio/wav`. The audio is Windows text-to-speech (SAPI, voice "Tolga" for Turkish, "Zira" for English), 16 kHz mono WAV. Everything after the WebSocket is the real backend: `process_utterance`, faster-whisper, NLLB, fan-out to both listeners. A warm-up sentence (row 1 again) went first; it took 560 s in total because it also downloaded both models, and is not in the table.
+
+| # | Lang | Said | Whisper heard | Other listener saw | German listener saw | Total ms | stt / translate ms |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| 1 | tr | Merhaba, toplantıyı başlatalım. | Merhaba, toplantıyı başlatalım. | (en) Hey, let's get this meeting started. | Hallo, wir starten das Treffen. | 4261 | 2409 / 1850 |
+| 2 | tr | Bu hafta raporu bitirmemiz gerekiyor. | Bu hafta raporu bitirmemiz gerekiyor. | (en) We need to finish the report this week. | Wir müssen diesen Bericht in der Woche fertig machen. | 3952 | 2114 / 1838 |
+| 3 | tr | Bir sonraki toplantıyı cuma günü yapalım. | Bir sonraki toplantıyı cuma günü yapalım. | (en) Let's have the next meeting on Friday. | Lasst uns das nächste Treffen am Freitag haben. | 4474 | 2148 / 2325 |
+| 4 | en | Sure, I can take the first topic. | Sure, I can take the first topic. | (tr) Tabii ki, ilk konuyu ben alabilirim. | Natürlich kann ich das erste Thema nehmen. | 4057 | 2047 / 2008 |
+| 5 | en | I will send the slides after the meeting. | I will send the slides after the meeting. | (tr) Toplantıdan sonra slaytları göndereceğim. | Ich schicke die Diagramme nach dem Treffen. | 4397 | 2060 / 2336 |
+| 6 | en | Can we move the deadline to next Monday? | Can we move the deadline to next Monday? | (tr) Son tarihini gelecek Pazartesiye taşıyabilir miyiz? | Können wir die Frist auf den nächsten Montag verschieben? | 4489 | 1917 / 2571 |
+
+Result: every utterance reached both listeners, each in their own language, and the German listener got a German translation every time. Translation time covers both target languages (one NLLB call per distinct language, Review focus item 4). Median total 4.3 s; this machine was idle, so it is closer to the 3 s target than the T-15 run. One translation slip: "slides" became "Diagramme" (charts) in row 5; the meaning is still clear.
+
+Not tested: German as the **spoken** language (no German voice on this machine and no German speaker on hand), and the browser path (join form, `MediaRecorder`). Both are still open for T-30.

@@ -85,14 +85,14 @@ Priority: **Must** = core pipeline, rooms, subtitles, transcript, CI, evaluation
 | T-17 | Frontend transcript download link | 2 | Must | T-14, T-16 | DONE | Alparslan | task/T-17-transcript-link | 2026-12-06 |
 | T-18 | Summary backend and end_meeting handling | 2 | Should | T-16 | DONE | Alparslan | task/T-18-summary-end-meeting | 2026-12-06 |
 | T-19 | Frontend end-of-meeting screen with summary | 2 | Should | T-17, T-18 | IN PROGRESS | Alparslan | task/T-19-meeting-ended-panel | 2026-12-06 |
-| T-20 | Frontend error handling and reconnect | 2 | Should | T-14 | TODO | - | - | - |
-| T-21 | Frontend visual polish | 2 | Could | T-14 | TODO | - | - | - |
-| T-22 | Enable a third language (bonus) | 2 | Could | T-10, T-12 | TODO | - | - | - |
-| T-23 | Synthesizer interface, mock, ElevenLabs | 3 | Could | T-02 | TODO | - | - | - |
-| T-24 | TTS wiring: tts flag and tts_audio message | 3 | Could | T-10, T-23 | TODO | - | - | - |
-| T-25 | Frontend read-aloud toggle and audio playback | 3 | Could | T-14, T-24 | TODO | - | - | - |
+| T-20 | Frontend error handling and reconnect | 2 | Should | T-14 | DONE | Yiğit Burak Çetin | task/T-20-error-handling | 2026-12-10 |
+| T-21 | Frontend visual polish | 2 | Could | T-14 | DONE | Semiha Çıtırkı | task/T-21-visual-polish  | 2026-12-11|
+| T-22 | Enable a third language (bonus) | 2 | Could | T-10, T-12 | DONE | Semiha Çıtırkı | task/T-22-third-language | 2026-12-11 |
+| T-23 | Synthesizer interface, mock, ElevenLabs | 3 | Could | T-02 | DONE | Doruk Bayram Kılıç | task/T-23-tts-synthesizer | 2026-12-11 |
+| T-24 | TTS wiring: tts flag and tts_audio message | 3 | Could | T-10, T-23 | DONE | Doruk Bayram Kılıç | task/T-24-tts-wiring | 2026-12-11 |
+| T-25 | Frontend read-aloud toggle and audio playback | 3 | Could | T-14, T-24 | DONE | Doruk Bayram Kılıç | task/T-25-read-aloud | 2026-12-11 |
 | T-26 | Evaluation: WER script and recorded test set | 4 | Must | T-05 | TODO | - | - | - |
-| T-27 | Evaluation: BLEU script and sentence set | 4 | Must | T-06 | TODO | - | - | - |
+| T-27 | Evaluation: BLEU script and sentence set | 4 | Must | T-06 | DONE | Serenay Kumandaveren | task/T-27-bleu-eval | 2026-12-11 |
 | T-28 | Evaluation: latency measurement | 4 | Must | T-10, T-26 | TODO | - | - | - |
 | T-29 | Evaluation report: table and slide | 4 | Must | T-26, T-27, T-28 | TODO | - | - | - |
 | T-30 | Final integration test with real models | 5 | Must | T-15, T-19 | TODO | - | - | - |
@@ -1338,7 +1338,7 @@ Fill these in; leave the list in place so everyone sees what is still open.
 | --- | --- | --- |
 | Project due date | OPEN | unknown, ask the instructor, fill in here |
 | Grading deliverables (code, report, slides, video?) | OPEN | unknown, ask the instructor, fill in here |
-| Third language for the bonus (T-22) | OPEN | candidate: German `de`; decide as a team |
+| Third language for the bonus (T-22) | DECIDED | German `de` (enabled in T-22) |
 | Who presents, and who runs the demo laptop | OPEN | decide as a team |
 | Team drive folder for the evaluation voice clips (T-26) | OPEN | create a shared folder, put its link here |
 | Bugs found in T-15 and T-30 that are not fixed yet | none yet | list here |

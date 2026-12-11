@@ -39,3 +39,28 @@ jobs:
           npm run lint
           npm test
           npm run build
+
+  commits:
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          # Check the PR's own commits, not the temporary merge commit GitHub builds.
+          ref: ${{ github.event.pull_request.head.sha }}
+      - name: Check commit messages (AGENTS.md section 3, step 4)
+        env:
+          BASE_REF: ${{ github.event.pull_request.base.ref }}
+        run: |
+          status=0
+          for sha in $(git rev-list "origin/$BASE_REF..HEAD"); do
+            subject=$(git log -1 --format=%s "$sha")
+            git log -1 --format=%B "$sha" > "$RUNNER_TEMP/msg"
+            if ! sh .githooks/commit-msg "$RUNNER_TEMP/msg"; then
+              echo "::error::$sha ($subject) breaks the commit message rule in AGENTS.md section 3, step 4"
+              status=1
+            fi
+          done
+          exit $status

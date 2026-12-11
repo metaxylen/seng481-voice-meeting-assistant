@@ -7,13 +7,15 @@ Work from the plan: tasks are in `docs/PLAN.md`, one task at a time, one claimed
 ## 1. Session start (run every time, before any work)
 
 1. Run `git status`. Read the output.
-2. If it lists changes you did not make this session, tell the human what they are in plain words, then save them safely: on a task branch run `git add -A && git commit -m "T-xx: wip"`; on `main` run `git stash push -u -m "wip before pull"` and run `git stash pop` after step 5. Keep every change.
-3. Run `git fetch`.
+2. If it lists changes you did not make this session, tell the human what they are in plain words, then save them safely: on a task branch run `git add -A && git commit -m "T-xx: save unfinished work from the last session" -m "Work in progress; the next commits on this branch continue it."`; on `main` run `git stash push -u -m "wip before pull"` and run `git stash pop` after step 5. Keep every change.
+3. Run `git fetch --prune`.
 4. Run `git switch main`.
-5. Run `git pull --rebase`.
-6. Read the progress table at the top of `docs/PLAN.md`.
-7. Tell the human, in the language they write in: which tasks are `IN PROGRESS` and by whom, which tasks are free (`TODO` with every dependency `DONE`), and which task you recommend.
-8. If the human already has a claimed task, run `git switch task/T-xx-short-name`, then `git fetch && git merge origin/main`, then continue it (section 3). Otherwise offer the free tasks and wait for their pick.
+5. Run `git pull --rebase`. Main is in sync when `git status -sb` prints `## main...origin/main` with no `ahead` or `behind`; tell the human the short hash (`git log -1 --oneline`).
+6. Check who the commits will be credited to: `git config user.name` must print the human's real full name and `git config user.email` an email that is on their GitHub account (GitHub → Settings → Emails). If either is wrong or empty, set it with `git config user.name "<Full Name>"` and `git config user.email "<email>"`. The grade reads each person's contribution from the history, so a commit under the wrong name counts for nobody.
+7. Turn on the commit message check once per clone: `git config core.hooksPath .githooks`. `git config core.hooksPath` must print `.githooks`.
+8. Read the progress table at the top of `docs/PLAN.md`.
+9. Tell the human, in the language they write in: which tasks are `IN PROGRESS` and by whom, which tasks are free (`TODO` with every dependency `DONE`), and which task you recommend.
+10. If the human already has a claimed task, run `git switch task/T-xx-short-name`, then `git fetch && git merge origin/main`, then continue it (section 3). Otherwise offer the free tasks and wait for their pick.
 
 You are done with session start when the human has heard the state of the project and a task is chosen.
 
@@ -44,15 +46,31 @@ A claim stops two people from doing the same task. Claim before writing any code
 1. Create the branch from fresh `main`: `git switch main && git pull --rebase && git switch -c task/T-xx-short-name` (short-name: lower-case words joined by hyphens, for example `task/T-07-protocol-models`).
 2. Read the task in `docs/PLAN.md` fully, and the parts of `docs/DESIGN.md` it names.
 3. Work through the task's checkbox steps in order. Tests first for backend code (see the `test-driven-development` skill). Change only the files the task lists; if the plan says otherwise, follow the plan.
-4. Commit small and often, one idea per commit, message style `T-xx: <imperative summary>` (for example `T-07: add ErrorCode enum`). Write messages in English.
-5. Push the branch often: `git push -u origin task/T-xx-short-name` the first time, `git push` afterwards.
+4. Commit small and often, one idea per commit. This is a group project: a teammate reading `git log` must learn what changed and why without opening the diff. Every commit message has a subject and a body, in English:
+
+   ```text
+   T-07: add ErrorCode enum to the protocol models
+
+   The WebSocket handler needs one fixed list of error codes so the
+   frontend can show a matching message. Adds ErrorCode with the six
+   codes from DESIGN.md section 4 and tests that each serialises to its
+   string value.
+   ```
+
+   - Subject: `T-xx: <imperative summary>`, at most 72 characters, naming the concrete change. Work that belongs to no task starts with `docs:`, `fix:`, `chore:`, `ci:` or `test:` instead of the task ID.
+   - Body, after one blank line: 1 to 5 lines saying what changed, why, and anything a teammate must know (a new dependency, a behaviour change, a known gap). Write it with `git commit` (opens the editor) or `git commit -m "<subject>" -m "<body>"`.
+   - Only the claim and DONE commits of sections 2 and 3, and the merge commits git writes itself, keep their one-line form.
+   - Rejected: `update`, `fix`, `wip`, `changes`, `final`, `T-07: stuff`, a subject without a task ID, a body that only lists file names.
+
+   After committing, `git log -1 --format='%an <%ae>%n%n%B'` must show the right person and both parts; if not, fix it with `git commit --amend` before pushing. The `.githooks/commit-msg` hook (turned on in section 1) rejects a message without a task ID or without a body, and CI checks every commit of a pull request the same way.
+5. Push the branch often: `git push -u origin task/T-xx-short-name` the first time, `git push` afterwards. Right before each push run `git fetch` and, if `git log HEAD..origin/main --oneline` prints anything, `git merge origin/main` first, so the branch always builds on what teammates already merged.
 6. Before marking done, run the task's verify command and read its output against the expected output (see the `verification-before-completion` skill). Fix until it matches.
 7. Tick the task's Definition of done boxes in the PR description. Leave `docs/PLAN.md` alone: the progress table changes only by direct pushes to `main` (step 11).
 8. If `main` moved since you branched, run `git fetch && git merge origin/main` (merge, never rebase a branch that is pushed), resolve conflicts as below, `git push`. Then open the pull request:
    - With gh: `gh pr create --base main --title "T-xx: <task title>" --template .github/pull_request_template.md --web`, which opens the browser with the template for you to fill (`--template` is documented at https://cli.github.com/manual/gh_pr_create).
    - Without gh: `git push`, open the repo on github.com, click "Compare & pull request" on the yellow banner, and fill the template.
 9. Wait for CI to go green (skip when `.github/workflows/ci.yml` does not exist yet; it comes with T-04). A red CI means fix and push again.
-10. Merge with squash: `gh pr merge --squash --delete-branch` (or the "Squash and merge" button, then "Delete branch").
+10. Merge with squash. The squash commit is the only commit of the task that lands on `main`, so its message carries the work: subject `T-xx: <task title> (#<PR number>)`, body = the PR's "What changed" bullets, then one line on how it was tested. With gh: write that body to a file and run `gh pr merge --squash --delete-branch --subject "T-xx: <task title> (#n)" --body-file <file>`. On github.com: click "Squash and merge", replace the pre-filled commit list in the description box with that body, then "Confirm squash and merge" and "Delete branch".
 11. Mark the task done: `git switch main && git pull --rebase`, set your row to status `DONE` and last update to today, then commit `done T-xx: <Owner name>` and push with the claim commands and retry loop of section 2 (`git add docs/PLAN.md`, `git commit`, `git push origin main`).
 
 ### Merge conflicts, step by step
@@ -67,7 +85,7 @@ A conflict means two people changed the same lines. Git stops and marks the file
 
 ## 4. Session end
 
-1. `git status`; commit everything that belongs to the task: `git add <files>` and `git commit -m "T-xx: <summary>"`.
+1. `git status`; commit everything that belongs to the task: `git add <files>` and a commit with subject and body as in section 3 step 4.
 2. `git push` the branch.
 3. Write where you stopped and what is next into the PR description (open a draft PR with `gh pr create --draft`, or add a comment). A teammate who takes over reads it there.
 4. Tell the human, in their language, what is done, what is next, and the branch name.
