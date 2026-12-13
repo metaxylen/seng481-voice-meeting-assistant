@@ -13,7 +13,7 @@ export default function Home() {
             Everyone reads the meeting in their own language.
           </p>
           <p className="max-w-md text-base text-fog-dim">
-            Hold to talk in Turkish or English. The others see your words as live subtitles in
+            Hold to talk in Turkish, English or German. The others see your words as live subtitles in
             theirs, with your name above them.
           </p>
         </div>
