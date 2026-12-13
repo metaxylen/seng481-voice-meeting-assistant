@@ -87,6 +87,10 @@ To look at the room screen without a backend, open `http://localhost:3000/room/d
 
 Troubleshooting: if port 8000 or 3000 is busy, start the backend with another `--port`, copy `frontend/.env.local.example` to `frontend/.env.local` and put that port in both URLs, and set `ALLOWED_ORIGINS` in `backend/.env` to the frontend address (for example `http://localhost:3100`); restart both. After opening a new terminal activate the virtual environment again; restart the backend after editing `backend/.env`; the first utterance is slow because models load; no GPU is needed.
 
+## Several devices
+
+The default demo uses one laptop. To let a phone or a second laptop join, run two Cloudflare quick tunnels and add `allowedDevOrigins` for the tunnel host. The exact steps, and what was tested, are in [docs/MULTI-DEVICE.md](docs/MULTI-DEVICE.md).
+
 ## Status
 
 Progress lives in the table at the top of [docs/PLAN.md](docs/PLAN.md). Open questions (due date, grading deliverables, third language, who presents) are listed at the bottom of the same file.
