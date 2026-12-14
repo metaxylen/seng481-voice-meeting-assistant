@@ -1,11 +1,22 @@
 "use client";
 
-import { useEffect, useRef } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { SpeakerChip, speakerTint, TINT_BG, TINT_TEXT } from "@/components/SpeakerChip";
 import { KIND_LABEL, KindIcon } from "@/components/Highlights";
 import { captionAnchorId, type HighlightKind } from "@/lib/highlights";
-import { formatTime } from "@/lib/subtitles";
+import {
+  filterSubtitleLines,
+  formatSubtitleLineForCopy,
+  formatTime,
+  type SubtitleViewMode,
+} from "@/lib/subtitles";
 import type { SubtitleLine } from "@/lib/roomState";
+
+const VIEW_MODES: ReadonlyArray<{ id: SubtitleViewMode; label: string }> = [
+  { id: "both", label: "All" },
+  { id: "translated", label: "Translation" },
+  { id: "original", label: "Original" },
+];
 
 export function SubtitleList({
   lines,
@@ -18,6 +29,12 @@ export function SubtitleList({
   const scroller = useRef<HTMLDivElement>(null);
   const stickToBottom = useRef(true);
   const lastTop = useRef(0);
+  const [query, setQuery] = useState("");
+  const [viewMode, setViewMode] = useState<SubtitleViewMode>("both");
+  const [copiedId, setCopiedId] = useState<string | null>(null);
+
+  const visibleLines = useMemo(() => filterSubtitleLines(lines, query), [lines, query]);
+  const isFiltering = query.trim().length > 0;
 
   function onScroll() {
     const el = scroller.current;
@@ -31,9 +48,21 @@ export function SubtitleList({
 
   useEffect(() => {
     const el = scroller.current;
-    // Only follow new lines while the reader is at the bottom; never yank them back.
-    if (el && stickToBottom.current) el.scrollTop = el.scrollHeight;
-  }, [lines.length]);
+    // Only follow new lines while the reader is at the bottom and not actively filtering.
+    if (el && stickToBottom.current && !isFiltering) el.scrollTop = el.scrollHeight;
+  }, [lines.length, isFiltering]);
+
+  async function copyLine(line: SubtitleLine) {
+    try {
+      await navigator.clipboard.writeText(formatSubtitleLineForCopy(line));
+      setCopiedId(line.id);
+      window.setTimeout(() => {
+        setCopiedId((prev) => (prev === line.id ? null : prev));
+      }, 1800);
+    } catch {
+      // Clipboard access can be denied in insecure contexts; fail quietly.
+    }
+  }
 
   return (
     <div
@@ -46,6 +75,64 @@ export function SubtitleList({
       className="caption-roll min-h-0 flex-1 scroll-smooth overflow-y-auto overscroll-contain"
     >
       <div className="mx-auto flex min-h-full w-full max-w-4xl flex-col justify-end gap-6 px-4 pb-6 pt-16 sm:gap-8 sm:px-10 sm:pb-10">
+        {lines.length > 0 ? (
+          <div
+            role="region"
+            aria-label="Subtitle controls"
+            className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-line bg-surface/80 px-3 py-2 backdrop-blur-sm"
+          >
+            <div className="flex min-w-[12rem] flex-1 items-center gap-2">
+              <input
+                type="search"
+                value={query}
+                onChange={(e) => setQuery(e.target.value)}
+                placeholder="Search subtitles or speaker…"
+                aria-label="Search subtitles"
+                className="w-full bg-transparent text-sm text-fg placeholder:text-muted focus:outline-none"
+              />
+              {isFiltering ? (
+                <button
+                  type="button"
+                  onClick={() => setQuery("")}
+                  className="shrink-0 rounded-md border border-line px-2 py-0.5 text-xs font-medium text-soft transition-colors hover:border-amber/60 hover:text-fg"
+                >
+                  Clear
+                </button>
+              ) : null}
+            </div>
+            <div className="flex items-center gap-2">
+              {isFiltering ? (
+                <span className="text-xs tabular-nums text-muted">
+                  {visibleLines.length}/{lines.length}
+                </span>
+              ) : null}
+              <div
+                role="group"
+                aria-label="Subtitle language view"
+                className="flex items-center rounded-lg border border-line bg-raised/70 p-0.5"
+              >
+                {VIEW_MODES.map((mode) => {
+                  const active = viewMode === mode.id;
+                  return (
+                    <button
+                      key={mode.id}
+                      type="button"
+                      aria-pressed={active}
+                      onClick={() => setViewMode(mode.id)}
+                      className={
+                        "rounded-md px-2.5 py-1 text-xs font-semibold transition-colors " +
+                        (active ? "bg-amber text-ink" : "text-soft hover:text-fg")
+                      }
+                    >
+                      {mode.label}
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+          </div>
+        ) : null}
+
         {lines.length === 0 ? (
           <div className="my-auto flex flex-col items-start gap-6 py-10">
             {/* Three empty caption bars: where the words will appear. */}
@@ -65,13 +152,35 @@ export function SubtitleList({
             </div>
           </div>
         ) : null}
-        {lines.map((line, i) => {
+
+        {lines.length > 0 && visibleLines.length === 0 ? (
+          <div className="my-auto flex flex-col items-start gap-3 rounded-xl border border-line bg-surface/60 p-6">
+            <p className="text-base font-semibold text-soft">
+              No subtitle lines match &ldquo;{query.trim()}&rdquo;.
+            </p>
+            <button
+              type="button"
+              onClick={() => setQuery("")}
+              className="rounded-lg border border-line px-3 py-1.5 text-xs font-semibold text-fg transition-colors hover:border-amber/60"
+            >
+              Reset search
+            </button>
+          </div>
+        ) : null}
+
+        {visibleLines.map((line, i) => {
           // The newest line is the live one: biggest, full-strength text, solid speaker rule.
           // The two before it step down to the soft tier; anything older goes quiet.
-          const age = lines.length - 1 - i;
-          const newest = age === 0;
+          const age = visibleLines.length - 1 - i;
+          const newest = age === 0 && !isFiltering;
           const tint = speakerTint(line.speakerName, line.own);
           const tone = newest ? "text-fg" : age <= 2 ? "text-soft" : "text-muted";
+          const hasSource = Boolean(line.sourceText);
+          const primaryText =
+            viewMode === "original" && hasSource ? line.sourceText! : line.text;
+          const showSecondary = viewMode === "both" && hasSource;
+          const isCopied = copiedId === line.id;
+
           return (
             <article
               key={line.id}
@@ -79,7 +188,7 @@ export function SubtitleList({
               // Focusable from script only: a highlight moves focus here after scrolling to it.
               tabIndex={-1}
               className={
-                "line-in relative grid grid-cols-[3px_1fr] gap-x-4 sm:gap-x-6 " +
+                "line-in group relative grid grid-cols-[3px_1fr] gap-x-4 sm:gap-x-6 " +
                 (line.own ? "rounded-r-xl bg-surface/70 py-3 pr-4 sm:py-4 sm:pr-6" : "")
               }
             >
@@ -98,7 +207,7 @@ export function SubtitleList({
                     aria-hidden="true"
                     className="font-display text-sm font-semibold tracking-wide text-muted"
                   >
-                    {line.sourceLanguage.toUpperCase()} → {line.language.toUpperCase()}
+                    {line.sourceLanguage.toUpperCase()} {"\u2192"} {line.language.toUpperCase()}
                   </span>
                 ) : null}
                 {marks?.has(line.id) ? (
@@ -123,6 +232,14 @@ export function SubtitleList({
                       Now
                     </span>
                   ) : null}
+                  <button
+                    type="button"
+                    onClick={() => void copyLine(line)}
+                    aria-label={`Copy line from ${line.speakerName}`}
+                    className="rounded-md border border-transparent px-2 py-0.5 text-xs font-medium text-muted opacity-80 transition-all hover:border-line hover:text-fg focus:opacity-100 group-hover:opacity-100"
+                  >
+                    {isCopied ? "Copied" : "Copy"}
+                  </button>
                   <time className="text-sm tabular-nums text-muted">{formatTime(line.ts)}</time>
                 </span>
               </header>
@@ -136,9 +253,9 @@ export function SubtitleList({
                     : "text-xl leading-snug sm:text-[1.75rem] sm:leading-[1.25]")
                 }
               >
-                {line.text}
+                {primaryText}
               </p>
-              {line.sourceText ? (
+              {showSecondary ? (
                 <p className="col-start-2 mt-2 flex items-baseline gap-2 text-base text-muted [overflow-wrap:anywhere]">
                   <span className="shrink-0 rounded border border-line px-1.5 font-display text-sm font-semibold tracking-wide">
                     {(line.sourceLanguage ?? "").toUpperCase()}
