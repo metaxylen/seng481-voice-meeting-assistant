@@ -6,6 +6,8 @@ import {
   durationParts,
   formatDuration,
   formatLanguages,
+  formatRecapMarkdown,
+  recapExportFilename,
   splitSentences,
 } from "@/lib/recap";
 
@@ -93,7 +95,7 @@ describe("duration helpers", () => {
 
 describe("formatLanguages", () => {
   it("joins upper-case codes with the bridge arrow", () => {
-    expect(formatLanguages(["tr", "en"])).toBe("TR ⇄ EN");
+    expect(formatLanguages(["tr", "en"])).toBe("TR \u21c4 EN");
     expect(formatLanguages(["en"])).toBe("EN");
   });
 });
@@ -110,5 +112,46 @@ describe("splitSentences", () => {
   it("returns one item for text without an end mark and none for blank text", () => {
     expect(splitSentences("no end mark")).toEqual(["no end mark"]);
     expect(splitSentences("  ")).toEqual([]);
+  });
+});
+
+describe("recapExportFilename", () => {
+  it("slugifies the room id for a clean markdown filename", () => {
+    expect(recapExportFilename(" Sprint 42 / Sync ")).toBe("meeting-recap-sprint-42-sync.md");
+    expect(recapExportFilename("")).toBe("meeting-recap.md");
+    expect(recapExportFilename(undefined)).toBe("meeting-recap.md");
+  });
+});
+
+describe("formatRecapMarkdown", () => {
+  it("formats room header, stats, summary, action items, and bilingual transcript", () => {
+    const stats = computeMeetingStats([own, heard], [], "tr");
+    const md = formatRecapMarkdown({
+      roomId: "design-sync",
+      summary: {
+        type: "summary",
+        text: "The team aligned on sprint goals.",
+        action_items: ["Serenay: share the release checklist"],
+        language: "en",
+        backend: "gemini",
+      },
+      lines: [own, heard],
+      stats,
+    });
+
+    expect(md).toContain("# Meeting Recap — design-sync");
+    expect(md).toContain("Duration: 1 min 0 s | Participants: 2 | Utterances: 2 | Languages: TR \u21c4 EN");
+    expect(md).toContain("## Summary\n\nThe team aligned on sprint goals.");
+    expect(md).toContain("## Action Items\n\n- [ ] Serenay: share the release checklist");
+    expect(md).toContain("Doruk:** Sure, I can take the first topic.");
+    expect(md).toContain("Serenay:** Hello, let's start. _(Merhaba, başlayalım.)_");
+  });
+
+  it("handles missing summary and empty transcript gracefully", () => {
+    const md = formatRecapMarkdown({ summary: null });
+    expect(md).toContain("# Meeting Recap");
+    expect(md).toContain("_Summary pending._");
+    expect(md).toContain("_No action items._");
+    expect(md).not.toContain("## Transcript");
   });
 });

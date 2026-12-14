@@ -1,6 +1,6 @@
 "use client";
 
-import { Fragment, useEffect, useMemo, useRef, type CSSProperties } from "react";
+import { Fragment, useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
 import { Wordmark } from "@/components/BrandMark";
 import { HighlightGroups } from "@/components/Highlights";
 import { SpeakerChip, speakerTint, TINT_BG, TINT_TEXT } from "@/components/SpeakerChip";
@@ -13,6 +13,8 @@ import {
   durationParts,
   formatDuration,
   formatLanguages,
+  formatRecapMarkdown,
+  recapExportFilename,
   splitSentences,
 } from "@/lib/recap";
 import type { SubtitleLine } from "@/lib/roomState";
@@ -233,6 +235,7 @@ export function MeetingEndedPanel({
   language,
 }: Props) {
   const headingRef = useRef<HTMLHeadingElement>(null);
+  const [copiedRecap, setCopiedRecap] = useState(false);
   const stats = useMemo(
     () => (lines ? computeMeetingStats(lines, participants, language) : null),
     [lines, participants, language],
@@ -266,6 +269,33 @@ export function MeetingEndedPanel({
       .map(([name, e]) => ({ name, own: e.own, words: e.words, share: e.words / total }))
       .sort((a, b) => b.words - a.words);
   }, [lines]);
+
+  const recapMarkdown = useMemo(
+    () => formatRecapMarkdown({ roomId, summary, lines, stats }),
+    [roomId, summary, lines, stats],
+  );
+
+  async function copyRecap() {
+    try {
+      await navigator.clipboard.writeText(recapMarkdown);
+      setCopiedRecap(true);
+      window.setTimeout(() => setCopiedRecap(false), 1800);
+    } catch {
+      // Clipboard access can be denied in insecure contexts; fail quietly.
+    }
+  }
+
+  function exportMarkdown() {
+    const blob = new Blob([recapMarkdown], { type: "text/markdown;charset=utf-8" });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement("a");
+    link.href = url;
+    link.download = recapExportFilename(roomId);
+    document.body.appendChild(link);
+    link.click();
+    link.remove();
+    URL.revokeObjectURL(url);
+  }
 
   return (
     <div className="flex flex-1 flex-col">
@@ -403,7 +433,7 @@ export function MeetingEndedPanel({
         </div>
 
         <div
-          className="recap-in flex gap-3 max-lg:order-2 lg:col-start-2 lg:row-start-1 lg:flex-col"
+          className="recap-in flex flex-wrap gap-3 max-lg:order-2 lg:col-start-2 lg:row-start-1 lg:flex-col"
           style={step(9)}
         >
           <a
@@ -416,6 +446,22 @@ export function MeetingEndedPanel({
             </svg>
             Download transcript
           </a>
+          <div className="flex flex-1 gap-3 lg:flex-none">
+            <button
+              type="button"
+              onClick={() => void copyRecap()}
+              className="min-h-12 flex-1 rounded-xl border border-line bg-surface/70 px-4 text-sm font-bold text-fg transition-colors hover:border-amber/60 hover:bg-surface"
+            >
+              {copiedRecap ? "Copied recap" : "Copy recap"}
+            </button>
+            <button
+              type="button"
+              onClick={exportMarkdown}
+              className="min-h-12 flex-1 rounded-xl border border-line bg-surface/70 px-4 text-sm font-bold text-fg transition-colors hover:border-amber/60 hover:bg-surface"
+            >
+              Export Markdown
+            </button>
+          </div>
           <button
             type="button"
             onClick={onLeave}

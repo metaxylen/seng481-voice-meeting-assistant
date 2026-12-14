@@ -1,5 +1,6 @@
-import type { ParticipantInfo } from "@/lib/protocol";
+import type { ParticipantInfo, SummaryMessage } from "@/lib/protocol";
 import type { SubtitleLine } from "@/lib/roomState";
+import { formatTime } from "@/lib/subtitles";
 
 export type MeetingStats = {
   /** Seconds from the first to the last subtitle line (a lower bound of the real length). */
@@ -78,13 +79,82 @@ export function formatDuration(totalSec: number): string {
 
 /** `["tr", "en"]` -> `TR ⇄ EN`. */
 export function formatLanguages(codes: string[]): string {
-  return codes.map((c) => c.toUpperCase()).join(" ⇄ ");
+  return codes.map((c) => c.toUpperCase()).join(" \u21c4 ");
 }
 
 /** Splits a summary into sentences so they can appear one after another. */
 export function splitSentences(text: string): string[] {
   return text
-    .split(/(?<=[.!?…])\s+/)
+    .split(/(?<=[.!?\u2026])\s+/)
     .map((s) => s.trim())
     .filter((s) => s !== "");
+}
+
+/** Sanitizes a room ID into a safe `.md` download filename. */
+export function recapExportFilename(roomId?: string): string {
+  const slug = (roomId ?? "")
+    .trim()
+    .toLowerCase()
+    .replace(/[^a-z0-9_-]+/g, "-")
+    .replace(/^-+|-+$/g, "");
+  return slug ? `meeting-recap-${slug}.md` : "meeting-recap.md";
+}
+
+/** Formats the meeting summary, action items, stats, and transcript into clean Markdown. */
+export function formatRecapMarkdown({
+  roomId,
+  summary,
+  lines = [],
+  stats,
+}: {
+  roomId?: string;
+  summary: SummaryMessage | null;
+  lines?: SubtitleLine[];
+  stats?: MeetingStats | null;
+}): string {
+  const out: string[] = [];
+  const title = roomId && roomId.trim() ? `Meeting Recap — ${roomId.trim()}` : "Meeting Recap";
+  out.push(`# ${title}`);
+
+  if (stats) {
+    const meta: string[] = [];
+    meta.push(`Duration: ${stats.durationSec > 0 ? formatDuration(stats.durationSec) : "under a second"}`);
+    meta.push(`Participants: ${stats.people}`);
+    meta.push(`Utterances: ${stats.utterances}`);
+    if (stats.languages.length > 0) {
+      meta.push(`Languages: ${formatLanguages(stats.languages)}`);
+    }
+    out.push("", meta.join(" | "));
+  }
+
+  out.push("", "## Summary");
+  if (summary && summary.text.trim()) {
+    out.push("", summary.text.trim());
+  } else {
+    out.push("", "_Summary pending._");
+  }
+
+  out.push("", "## Action Items");
+  if (summary && summary.action_items.length > 0) {
+    out.push("");
+    for (const item of summary.action_items) {
+      out.push(`- [ ] ${item}`);
+    }
+  } else {
+    out.push("", "_No action items._");
+  }
+
+  if (lines.length > 0) {
+    out.push("", "## Transcript", "");
+    for (const line of lines) {
+      const stamp = formatTime(line.ts);
+      const original =
+        line.sourceText && line.sourceText.trim() && line.sourceText.trim() !== line.text.trim()
+          ? ` _(${line.sourceText.trim()})_`
+          : "";
+      out.push(`- **[${stamp}] ${line.speakerName}:** ${line.text}${original}`);
+    }
+  }
+
+  return `${out.join("\n")}\n`;
 }
