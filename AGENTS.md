@@ -132,7 +132,7 @@ Each command works after the task that creates it is `DONE`. Open a new terminal
 | Frontend build | `cd frontend && npm run build` | T-03 |
 | Evaluation scripts | `cd backend && pip install -r requirements-eval.txt && python -m eval.run_wer --models base small` (also `eval.run_bleu`, `eval.run_latency`) | T-26, T-27, T-28 |
 
-Backend tests read `MOCK_MODELS=1` from `backend/tests/conftest.py` (after T-02). For a real-model run set `MOCK_MODELS=0` in `backend/.env`.
+Backend tests read `MOCK_MODELS=1` from `backend/tests/conftest.py` (after T-02). For a real-model run set `MOCK_MODELS=0` in `backend/.env`. With real models the backend starts a few seconds later because it loads both models once (`WARM_UP_MODELS=1`). The first start also converts NLLB once into `~/.cache/meeting-translate/` (about 10 s, 600 MB, never in git); this works the same on Windows, Linux and macOS CPUs. If CTranslate2 cannot load or convert, the log says so and translation falls back to the slower transformers NLLB, so nothing breaks (`NLLB_ENGINE=transformers` forces that). Whisper uses `int8` on Windows and Linux and `float32` on Apple Silicon; set `WHISPER_COMPUTE_TYPE` to override.
 
 ## 8. Language
 

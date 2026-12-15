@@ -45,6 +45,15 @@ export type HandsFreeMic = {
   sending: boolean;
   /** No AudioContext: one tap starts a recording and the next tap sends it. */
   manual: boolean;
+  /** Name of the error the browser gave when the microphone could not be opened (phase "denied"). */
+  failure: string | null;
+  /**
+   * True while the browser keeps the audio engine paused because the page has had no tap or key
+   * press yet (a reload of the ready screen, which starts listening by itself). The level reads
+   * zero until `resume()` runs from a user gesture.
+   */
+  suspended: boolean;
+  resume(): void;
   toggle(): void;
   /** Calls `fn` with the current level (0 to 1) every tick; returns the unsubscribe function. */
   subscribeLevel(fn: (level: number) => void): () => void;
@@ -53,11 +62,20 @@ export type HandsFreeMic = {
 export function useHandsFreeMic(
   onSegment: (audio: RecordedAudio) => Promise<void> | void,
   disabled: boolean,
+  /** `deviceId`: a specific microphone (the ready screen's picker); default: the system one. */
+  options: { deviceId?: string } = {},
 ): HandsFreeMic {
   const analysable = useSyncExternalStore(noopSubscribe, canAnalyse, () => true);
   const [phase, setPhase] = useState<MicPhase>("off");
   const [speaking, setSpeaking] = useState(false);
   const [pending, setPending] = useState(0);
+  const [failure, setFailure] = useState<string | null>(null);
+  const [suspended, setSuspended] = useState(false);
+  const ctxRef = useRef<AudioContext | null>(null);
+  const deviceIdRef = useRef(options.deviceId);
+  useEffect(() => {
+    deviceIdRef.current = options.deviceId;
+  });
 
   const onSegmentRef = useRef(onSegment);
   useEffect(() => {
@@ -95,20 +113,29 @@ export function useHandsFreeMic(
     setPhase("starting");
     let stream: MediaStream;
     try {
-      stream = await navigator.mediaDevices.getUserMedia({ audio: true });
-    } catch {
+      const deviceId = deviceIdRef.current;
+      stream = await navigator.mediaDevices.getUserMedia({
+        audio: deviceId ? { deviceId: { exact: deviceId } } : true,
+      });
+    } catch (err) {
       startingRef.current = false;
+      setFailure(err instanceof DOMException ? err.name : "NotAllowedError");
       setPhase("denied");
       return;
     }
     startingRef.current = false;
+    setFailure(null);
     if (unmountedRef.current) {
       stream.getTracks().forEach((t) => t.stop());
       return;
     }
 
     const ctx = new Ctx();
-    void ctx.resume();
+    ctxRef.current = ctx;
+    const syncSuspended = () => setSuspended(ctx.state === "suspended");
+    ctx.onstatechange = syncSuspended;
+    void ctx.resume().then(syncSuspended, syncSuspended);
+    syncSuspended(); // resume() stays pending while the page has had no gesture
     const analyser = ctx.createAnalyser();
     analyser.fftSize = 1024;
     ctx.createMediaStreamSource(stream).connect(analyser); // not connected to the speakers
@@ -198,12 +225,19 @@ export function useHandsFreeMic(
       }
       takes.forEach(drop);
       stream.getTracks().forEach((t) => t.stop());
+      ctx.onstatechange = null;
+      if (ctxRef.current === ctx) ctxRef.current = null;
+      setSuspended(false);
       void ctx.close();
       listenersRef.current.forEach((fn) => fn(0));
       setSpeaking(false);
       setPhase("off");
     };
   }, [deliver]);
+
+  const resume = useCallback(() => {
+    void ctxRef.current?.resume();
+  }, []);
 
   const toggle = useCallback(() => {
     if (!analysable) {
@@ -259,6 +293,9 @@ export function useHandsFreeMic(
     speaking,
     sending: pending > 0,
     manual: !analysable,
+    failure,
+    suspended,
+    resume,
     toggle,
     subscribeLevel,
   };

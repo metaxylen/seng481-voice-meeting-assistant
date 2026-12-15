@@ -10,10 +10,13 @@ export function ParticipantList({
   participants,
   selfId,
   variant = "rail",
+  speakingIds,
 }: {
   participants: ParticipantInfo[];
   selfId?: string | null;
   variant?: "stack" | "rail";
+  /** People who are talking right now (T-42): their chip gets a live amber ring. */
+  speakingIds?: ReadonlySet<string>;
 }) {
   if (participants.length === 0) return null;
 
@@ -25,12 +28,21 @@ export function ParticipantList({
         <ul aria-label="Participants" className="flex items-center -space-x-1">
           {shown.map((p) => {
             const self = p.participant_id === selfId;
+            const talking = speakingIds?.has(p.participant_id) ?? false;
             return (
-              <li key={p.participant_id} className="rounded-full ring-2 ring-surface">
+              <li
+                key={p.participant_id}
+                className={
+                  "rounded-full ring-2 ring-surface " +
+                  // An outline, not a ring: the pulsing talk-live animation owns box-shadow.
+                  (talking ? "talk-live outline-2 outline-offset-1 outline-amber" : "")
+                }
+              >
                 <SpeakerChip name={p.name} own={self} />
                 <span className="sr-only">
                   {p.name}
                   {self ? " (you)" : ""}, {languageLabel(p.language)}
+                  {talking ? ", speaking" : ""}
                 </span>
               </li>
             );
@@ -53,16 +65,25 @@ export function ParticipantList({
     <ul aria-label="Participants" className="flex flex-col">
       {participants.map((p) => {
         const self = p.participant_id === selfId;
+        const talking = speakingIds?.has(p.participant_id) ?? false;
         return (
           <li
             key={p.participant_id}
             className="flex items-center gap-3 border-b border-line/70 py-3 last:border-b-0"
           >
-            <SpeakerChip name={p.name} own={self} size="lg" />
+            <span
+              className={
+                "inline-flex rounded-full " +
+                (talking ? "talk-live outline-2 outline-offset-2 outline-amber" : "")
+              }
+            >
+              <SpeakerChip name={p.name} own={self} size="lg" />
+            </span>
             <span className="flex min-w-0 flex-1 flex-col leading-tight">
               <span className="truncate text-base font-bold text-fg">
                 {p.name}
                 {self ? " (you)" : ""}
+                {talking ? <span className="sr-only">, speaking</span> : null}
               </span>
               <span className="text-sm text-muted">{languageLabel(p.language)}</span>
             </span>

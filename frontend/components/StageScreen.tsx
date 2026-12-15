@@ -19,6 +19,7 @@ import {
   type Pair,
 } from "@/lib/stage";
 import { useOrigin, usePrefersReducedMotion } from "@/lib/useOrigin";
+import { speakingLabel, visibleSpeakers } from "@/lib/speaking";
 import { useViewerSocket } from "@/lib/useViewerSocket";
 
 const HISTORY = 2; // lines of history above the live caption
@@ -65,6 +66,8 @@ export function StageScreen({ roomId }: { roomId: string }) {
   const shown = visibleCaptions(room.captions, HISTORY + 1);
   const live = shown[shown.length - 1];
   const listening = !room.ended && isListening(room.captions, now, LISTENING_AFTER_MS);
+  const talking = room.ended ? [] : visibleSpeakers(room.speakers, null, now);
+  const talkingLabel = speakingLabel(talking.map((s) => s.name));
   const parts = audienceParts(room.audience.byLanguage, languageLabel);
 
   return (
@@ -145,7 +148,14 @@ export function StageScreen({ roomId }: { roomId: string }) {
           </div>
         )}
 
-        {live && listening ? (
+        {talking.length > 0 ? (
+          <div className="st-listening st-talking" role="status">
+            <span className="st-bars" aria-hidden="true">
+              <i /><i /><i /><i /><i />
+            </span>
+            {talkingLabel}
+          </div>
+        ) : live && listening ? (
           <div className="st-listening" role="status">
             <span className="st-bars" aria-hidden="true">
               <i /><i /><i /><i /><i />

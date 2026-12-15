@@ -6,6 +6,7 @@ import {
   buildEndMeetingMessage,
   buildJoinMessage,
   buildLeaveMessage,
+  buildSpeakingMessage,
   buildUtteranceMessage,
   parseServerMessage,
   type ErrorMessage,
@@ -17,11 +18,12 @@ import {
   initialRoomState,
   roomReducer,
   type SocketStatus,
+  type SpeakerActivity,
   type SubtitleLine,
 } from "@/lib/roomState";
 import type { JoinInfo } from "@/lib/session";
 
-export type { SocketStatus, SubtitleLine };
+export type { SocketStatus, SpeakerActivity, SubtitleLine };
 
 export type RoomApi = {
   status: SocketStatus;
@@ -33,6 +35,10 @@ export type RoomApi = {
   ended: boolean;
   error: ErrorMessage | null;
   ttsQueue: TtsAudioMessage[];
+  /** Other people who are talking right now, or whose caption is on its way (T-42). */
+  speakers: SpeakerActivity[];
+  /** Tell the room that your microphone hears speech (true) or stopped hearing it (false). */
+  setSpeaking(active: boolean): void;
   /** Returns the utterance id, or null when the socket is not open (a local error is shown). */
   sendUtterance(audioB64: string, mimeType: string, durationMs: number): string | null;
   endMeeting(): void;
@@ -107,6 +113,14 @@ export function useRoomSocket(info: JoinInfo | null): RoomApi {
     [send],
   );
 
+  // Best effort: a lost "speaking" signal only means the indicator is skipped this once.
+  const setSpeaking = useCallback(
+    (active: boolean) => {
+      send(buildSpeakingMessage(active));
+    },
+    [send],
+  );
+
   const endMeeting = useCallback(() => {
     send(buildEndMeetingMessage());
   }, [send]);
@@ -136,6 +150,8 @@ export function useRoomSocket(info: JoinInfo | null): RoomApi {
     ended: state.ended,
     error: state.error,
     ttsQueue: state.ttsQueue,
+    speakers: state.speakers,
+    setSpeaking,
     sendUtterance,
     endMeeting,
     leave,

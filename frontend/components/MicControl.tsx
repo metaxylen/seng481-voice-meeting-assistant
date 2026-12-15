@@ -9,6 +9,8 @@ type Props = {
   /** Called once per finished segment; the returned promise keeps "Sending" on screen. */
   onRecorded: (audio: RecordedAudio) => Promise<void> | void;
   disabled?: boolean;
+  /** Told when your speech starts and stops, so others can see you talking (T-42). */
+  onSpeakingChange?: (active: boolean) => void;
 };
 
 /** Typing in a field or pressing a real button must keep their own Space. */
@@ -22,9 +24,21 @@ function spaceIsFree(target: EventTarget | null): boolean {
  * markup only, so it can be restyled freely. Keep: a real button with `aria-pressed`, the
  * live status text (`aria-live`), and the level meter reading from `subscribeLevel`.
  */
-export function MicControl({ onRecorded, disabled = false }: Props) {
+export function MicControl({ onRecorded, disabled = false, onSpeakingChange }: Props) {
   const mic = useHandsFreeMic(onRecorded, disabled);
   const { phase, speaking, sending, manual, toggle, subscribeLevel } = mic;
+
+  // Only real changes are reported; a new callback identity must not resend the same state.
+  const speakingChangeRef = useRef(onSpeakingChange);
+  useEffect(() => {
+    speakingChangeRef.current = onSpeakingChange;
+  });
+  const reportedRef = useRef(false);
+  useEffect(() => {
+    if (speaking === reportedRef.current) return;
+    reportedRef.current = speaking;
+    speakingChangeRef.current?.(speaking);
+  }, [speaking]);
   const on = phase === "listening";
   const unavailable = phase === "unsupported";
   const off = (disabled && !on) || unavailable;
@@ -66,7 +80,7 @@ export function MicControl({ onRecorded, disabled = false }: Props) {
   else status = manual ? "Tap to record a sentence" : "Tap to start listening";
 
   return (
-    <div className="flex flex-col items-center gap-3">
+    <div className="flex w-full max-w-[8.75rem] flex-col items-center gap-2">
       <span
         className={
           "relative flex items-center justify-center rounded-full p-2 transition-colors duration-300 " +
@@ -101,7 +115,7 @@ export function MicControl({ onRecorded, disabled = false }: Props) {
         aria-hidden="true"
         data-testid="mic-meter"
         className={
-          "h-2 w-40 overflow-hidden rounded-full bg-raised transition-opacity duration-200 " +
+          "h-2 w-28 overflow-hidden rounded-full bg-raised transition-opacity duration-200 " +
           (on && !manual ? "opacity-100" : "opacity-0")
         }
       >
@@ -114,9 +128,9 @@ export function MicControl({ onRecorded, disabled = false }: Props) {
         />
       </span>
       {/* The state in words too, so it never depends on colour alone; screen readers hear changes. */}
-      <p id="mic-status" role="status" aria-live="polite" className="min-h-6 text-base">
+      <p id="mic-status" role="status" aria-live="polite" className="min-h-6 text-center text-base leading-snug">
         {on ? (
-          <span className="flex items-center gap-2 font-bold text-amber">
+          <span className="flex items-center justify-center gap-2 font-bold text-amber">
             <span aria-hidden="true" className="live-dot size-2.5 rounded-full bg-amber" />
             {status}
           </span>

@@ -2,3 +2,4 @@ faster-whisper
 transformers
 torch
 sentencepiece
+ctranslate2

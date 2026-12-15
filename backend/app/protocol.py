@@ -5,7 +5,7 @@ import re
 from enum import StrEnum
 from typing import Annotated, Literal
 
-from pydantic import BaseModel, Field, TypeAdapter, ValidationError, field_validator
+from pydantic import BaseModel, Field, StrictBool, TypeAdapter, ValidationError, field_validator
 
 # The fixed reaction set (T-44). The same list lives in frontend/lib/reactions.ts.
 REACTION_EMOJIS: tuple[str, ...] = ("👏", "😂", "😮", "❤️", "🔥")
@@ -27,6 +27,9 @@ class ErrorCode(StrEnum):
     TRANSLATION_FAILED = "translation_failed"
     MEETING_ENDED = "meeting_ended"
     SUMMARY_FAILED = "summary_failed"
+    TEST_BUSY = "test_busy"
+    TEST_LIMIT = "test_limit"
+    TEST_AFTER_JOIN = "test_after_join"
 
 
 class ProtocolError(Exception):
@@ -60,6 +63,20 @@ class UtteranceMessage(BaseModel):
     duration_ms: int
 
 
+class TestUtteranceMessage(BaseModel):
+    """The pre-join check: a sentence run through the real pipeline, answered to the sender only."""
+
+    __test__ = False  # pytest: the name starts with "Test" but this is not a test class
+
+    type: Literal["test_utterance"]
+    utterance_id: str
+    mime_type: str
+    audio_b64: str
+    duration_ms: int
+    language: str
+    target_languages: list[str] = Field(default_factory=list, max_length=4)
+
+
 class EndMeetingMessage(BaseModel):
     type: Literal["end_meeting"]
 
@@ -80,7 +97,22 @@ class ReactMessage(BaseModel):
         return value
 
 
-ClientMessage = JoinMessage | UtteranceMessage | EndMeetingMessage | LeaveMessage | ReactMessage
+class SpeakingMessage(BaseModel):
+    """The sender's microphone heard speech start (active) or stop (T-42)."""
+
+    type: Literal["speaking"]
+    active: StrictBool
+
+
+ClientMessage = (
+    JoinMessage
+    | UtteranceMessage
+    | TestUtteranceMessage
+    | EndMeetingMessage
+    | LeaveMessage
+    | SpeakingMessage
+    | ReactMessage
+)
 
 _client_adapter: TypeAdapter[ClientMessage] = TypeAdapter(
     Annotated[ClientMessage, Field(discriminator="type")]
@@ -138,11 +170,27 @@ class TranslationMessage(BaseModel):
     timings_ms: Timings
 
 
+class TestResultMessage(BaseModel):
+    """Answer to `test_utterance`: what was heard and how it reads in each requested language."""
+
+    __test__ = False
+
+    type: Literal["test_result"] = "test_result"
+    utterance_id: str
+    language: str
+    text: str
+    translations: dict[str, str]
+    timings_ms: Timings
+
+
 class TtsAudioMessage(BaseModel):
     type: Literal["tts_audio"] = "tts_audio"
     utterance_id: str
     mime_type: str = "audio/mpeg"
     audio_b64: str
+    # Dubbing (T-45): whose words these are and which of the dubbing voices reads them.
+    speaker_id: str | None = None
+    voice: int | None = None
 
 
 class SummaryMessage(BaseModel):
@@ -163,6 +211,15 @@ class AudienceMessage(BaseModel):
 class ReactionMessage(BaseModel):
     type: Literal["reaction"] = "reaction"
     counts: dict[str, int]
+
+
+class SpeakingStatusMessage(BaseModel):
+    """Relayed to everyone else in the room so they see who is talking before the caption."""
+
+    type: Literal["speaking"] = "speaking"
+    participant_id: str
+    name: str
+    active: bool
 
 
 class MeetingEndedMessage(BaseModel):

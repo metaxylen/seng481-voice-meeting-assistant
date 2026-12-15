@@ -132,9 +132,11 @@ Language codes are lower-case two-letter codes from `languages.py`: `tr`, `en`, 
 | --- | --- | --- |
 | `join` | `room_id: str`, `name: str`, `language: str`, `tts: bool` (default `false`), `viewer: bool` (default `false`), `stage: bool` (default `false`) | `room_id` 1-40 chars of `[a-zA-Z0-9_-]`; `name` 1-30 chars; the room is created if absent. Joining a room whose meeting already ended gives `meeting_ended`: use a new room name for a new meeting. `viewer` and `stage` are described under "Viewers" below. |
 | `utterance` | `utterance_id: str`, `mime_type: str`, `audio_b64: str`, `duration_ms: int` | `utterance_id` is a client-generated UUID. `audio_b64` is one complete recording of one spoken sentence. |
+| `test_utterance` | `utterance_id: str`, `mime_type: str`, `audio_b64: str`, `duration_ms: int`, `language: str`, `target_languages: str[]` (default `[]`, at most 4) | The pre-join check (section 12, "Ready screen"). Allowed before `join` only, never counts as a bad attempt. Limited per socket so one person cannot fill the shared model queue for a whole room: one test at a time (`test_busy`), five tests in total (`test_limit`, failed tests count, refusals do not), none once the socket has joined (`test_after_join`). Runs the same limits, Whisper and NLLB as `utterance`, but `language` says what the person speaks and `target_languages` what to translate into (the speaker's own language is skipped). Answered only to the sender with `test_result`; no room is created or touched and nothing is stored, so a test never reaches a transcript, a highlight or a summary. Errors are the `utterance` ones (`audio_empty`, `audio_too_large`, `no_speech`, `stt_failed`, `translation_failed`) plus `unsupported_language`, `test_busy`, `test_limit` and `test_after_join`, each with the `utterance_id`. |
 | `end_meeting` | none | Any participant can end the meeting; the server replies with `summary` to everyone. |
 | `leave` | none | Clean exit; the server also treats a socket close as `leave`. |
 | `react` | `emoji: str` | One of `👏 😂 😮 ❤️ 🔥` (anything else is `bad_message`). Any joined client may send it; the server drops more than 5 per second per sender without an error. Batched to the stage, see `reaction`. |
+| `speaking` | `active: bool` | Your microphone heard speech start (`true`) or stop (`false`). Only changes are relayed; a new `true` within 0.3 s of the last one is dropped (T-42). |
 
 ### Server to client
 
@@ -144,8 +146,10 @@ Language codes are lower-case two-letter codes from `languages.py`: `tr`, `en`, 
 | `participants` | `participants: Participant[]` | everyone in the room, after each join or leave |
 | `transcript` | `utterance_id`, `speaker_id`, `speaker_name`, `language`, `text`, `ts` | the speaker only |
 | `translation` | `utterance_id`, `speaker_id`, `speaker_name`, `source_language`, `target_language`, `source_text`, `text`, `translated: bool`, `ts`, `timings_ms: {stt: int, translate: int, total: int}` | every participant except the speaker |
-| `tts_audio` | `utterance_id`, `mime_type` (`audio/mpeg`), `audio_b64` | participants who joined with `tts: true` (Phase 3) |
+| `test_result` | `utterance_id`, `language` (spoken), `text` (what Whisper heard), `translations: {lang: text}` (one entry per requested target), `timings_ms: {stt, translate, total}` | the sender of the `test_utterance` only |
+| `tts_audio` | `utterance_id`, `mime_type` (`audio/mpeg`), `audio_b64`, `speaker_id`, `voice` (index of the dubbing voice, T-45) | speakers who joined with `tts: true` (Phase 3); never viewers, even if their `join` says `tts: true` |
 | `summary` | `language`, `text`, `action_items: str[]`, `backend` (`gemini` or `extractive`), `fallback_reason` (`ai_off`, `ai_failed` or null: why the summary is extractive) | each participant, in their own language, after `end_meeting` |
+| `speaking` | `participant_id`, `name`, `active` | the other speakers and the stage, but not audience phones, when someone's speech starts or stops, and `active: false` when a speaker leaves mid-sentence (T-42). The UI shows "Name is speaking" until that person's next `translation` arrives. |
 | `meeting_ended` | none | everyone, right after `end_meeting` is accepted and before `summary` |
 | `audience` | `total: int`, `by_language: {code: int}` | everyone in the room, when viewers join or leave (at most every 500 ms); a new viewer also gets it right after `joined` |
 | `reaction` | `counts: {emoji: int}` | stage viewers only: every reaction received in the last 250 ms, per emoji (one message per room per 250 ms, none when nobody reacted) |
@@ -155,7 +159,7 @@ Language codes are lower-case two-letter codes from `languages.py`: `tr`, `en`, 
 
 ### Viewers (T-39, T-40, T-44)
 
-A **viewer** reads captions and nothing else: `join` with `viewer: true`. It has no microphone (`utterance` and `end_meeting` from a viewer are `bad_message`), is not a speaker, and is not listed in `participants` (so the speakers' screens do not change when 80 phones come and go). It is not limited by `MAX_PARTICIPANTS` but by `MAX_VIEWERS` (the stage is exempt), and viewer names may repeat (`Guest`). It receives a `translation` for every utterance in its own `language`, like a participant; when the speaker uses the same language the message has `translated: false` and the original text. It also gets `summary` in its language after `end_meeting`. Viewers are counted per language in `audience`.
+A **viewer** reads captions and nothing else: `join` with `viewer: true`. It has no microphone (`utterance` and `end_meeting` from a viewer are `bad_message`, and so is `speaking`), is not a speaker, and is not listed in `participants` (so the speakers' screens do not change when 80 phones come and go). It is not limited by `MAX_PARTICIPANTS` but by `MAX_VIEWERS` (the stage is exempt), and viewer names may repeat (`Guest`). It receives a `translation` for every utterance in its own `language`, like a participant; when the speaker uses the same language the message has `translated: false` and the original text. It also gets `summary` in its language after `end_meeting`. Viewers are counted per language in `audience`.
 
 The **stage** (the projector page) is a viewer with `stage: true`. It is not counted in `audience`, and it gets one `translation` per language the people in the room use (speakers and viewers), all with the same `utterance_id`, so it can show two languages side by side and switch the pair. With only one language in the room it gets one `translation` with `translated: false`. Every `translation` carries `source_text`, so the stage always has the original.
 
@@ -198,6 +202,9 @@ Example `translation` message:
 | `translation_failed` | Translator raised an exception |
 | `meeting_ended` | An `utterance` or a `join` arrived after the meeting ended |
 | `summary_failed` | Gemini and the extractive fallback both raised an exception |
+| `test_busy` | A `test_utterance` arrived while the previous one on this socket was still running |
+| `test_limit` | More than 5 `test_utterance` on one socket; reload the page to test again |
+| `test_after_join` | A `test_utterance` arrived on a socket that already joined a room |
 
 ## 7. HTTP endpoints
 
@@ -205,6 +212,7 @@ Example `translation` message:
 | --- | --- |
 | `GET /health` | `{"status": "ok"}` |
 | `GET /rooms/{room_id}/transcript?lang=tr` | `text/plain; charset=utf-8` transcript in that language, header `Content-Disposition: attachment; filename="transcript-<room_id>-<lang>.txt"`. `404` if the room is unknown. |
+| `GET /rooms/{room_id}/peek` | `{"room_id", "exists": bool, "ended": bool, "participants": [{"name", "language"}]}`. Who is in the room, for the ready screen; no ids, nothing is created (an unknown room is `exists: false` with no participants, status 200). `400` if the room id fails the pattern of section 6. |
 
 Transcript line format: `[HH:MM:SS] Speaker: text` (time is local time of the backend), one line per utterance, in `lang`; if an utterance has no translation into `lang`, the source text is used.
 
@@ -224,7 +232,9 @@ Transcript line format: `[HH:MM:SS] Speaker: text` (time is local time of the ba
 
 ## 9. Latency target
 
-Target (not yet measured): for an utterance of 3 to 5 seconds of speech, the time from the server receiving `utterance` to the last `translation` sent is at most about 3 seconds on a laptop CPU with Whisper `small` (int8) and NLLB-600M, with `MODEL_CONCURRENCY=1`. The fields `timings_ms.stt`, `timings_ms.translate` and `timings_ms.total` exist so task T-28 can measure it. If the target is missed, the fallback order is: use Whisper `base`, then use `MAX_UTTERANCE_SECONDS=15`. The target is a goal, the measured number goes into the evaluation report.
+Target: for an utterance of 3 to 5 seconds of speech, the time from the server receiving `utterance` to the last `translation` sent is at most about 3 seconds on a laptop CPU with Whisper `small` and NLLB-600M, with `MODEL_CONCURRENCY=1`. The fields `timings_ms.stt`, `timings_ms.translate` and `timings_ms.total` exist so task T-28 can measure it. If the target is missed, the fallback order is: use Whisper `base`, then use `MAX_UTTERANCE_SECONDS=15`. The numbers are in `docs/EVALUATION.md`.
+
+Speed set-up (T-32): NLLB runs through CTranslate2 (int8 on CPU, beam size 2, 4 threads) instead of plain transformers, Whisper decodes greedily (`WHISPER_BEAM_SIZE=1`) and, on Apple Silicon only, in float32 (faster than int8 there), and both models are loaded and run once at startup (`WARM_UP_MODELS=1`), so the first utterance is as fast as the rest. On the author's MacBook Pro M4 Pro the median for a 2 to 3 s sentence went from 2061 ms to 740 ms (details in `docs/EVALUATION.md`, "Latency after T-32"). The old transformers translator stays available with `NLLB_ENGINE=transformers`.
 
 ## 10. Configuration (environment variables)
 
@@ -246,16 +256,25 @@ Backend variables are read in `backend/app/config.py` (`Settings`) from the proc
 | `WHISPER_BACKEND` | `faster-whisper` | `faster-whisper` or `mock` |
 | `WHISPER_MODEL` | `small` | Whisper size: `tiny`, `base`, `small`, `medium` |
 | `WHISPER_DEVICE` | `cpu` | `cpu` or `cuda` |
-| `WHISPER_COMPUTE_TYPE` | `int8` | CTranslate2 compute type |
+| `WHISPER_COMPUTE_TYPE` | `float32` on Apple Silicon, `int8` elsewhere | CTranslate2 compute type |
+| `WHISPER_BEAM_SIZE` | `1` | Whisper beam size; 1 is greedy decoding (fastest), 5 was the old value |
+| `WHISPER_CPU_THREADS` | `0` | CPU threads for Whisper; 0 = faster-whisper default |
 | `TRANSLATOR_BACKEND` | `nllb` | `nllb` or `mock` |
 | `NLLB_MODEL` | `facebook/nllb-200-distilled-600M` | Hugging Face model id |
 | `NLLB_DEVICE` | `cpu` | `cpu`, `cuda` or `mps` |
+| `NLLB_ENGINE` | `ctranslate2` | `ctranslate2` (fast; converts the model once, falls back to `transformers` if it cannot load) or `transformers` (plain Hugging Face, slower) |
+| `NLLB_CT2_DIR` | `~/.cache/meeting-translate/nllb-200-distilled-600M-ct2-int8` | Where the converted CTranslate2 model is stored (about 600 MB, created on first start, never in git) |
+| `NLLB_COMPUTE_TYPE` | `int8` | CTranslate2 quantization of the converted model |
+| `NLLB_BEAM_SIZE` | `2` | Translation beam size (CTranslate2 engine) |
+| `NLLB_THREADS` | `4` | CPU threads for one translation (CTranslate2 engine); 0 = CTranslate2 default |
+| `WARM_UP_MODELS` | `1` | `1` loads both models and runs one tiny call at startup (ignored when `MOCK_MODELS=1`) |
 | `SUMMARY_BACKEND` | `auto` | `auto` (Gemini if `GEMINI_API_KEY` set, else extractive), `gemini`, `extractive` |
 | `GEMINI_API_KEY` | empty | Google AI Studio key, optional |
 | `GEMINI_MODEL` | `gemini-4-hydrogen` | Model with a free tier (listed on the Gemini models and pricing pages, checked 2026-12-05) |
 | `TTS_BACKEND` | `off` | `off`, `elevenlabs`, `mock` |
 | `ELEVENLABS_API_KEY` | empty | ElevenLabs key, optional, local `.env` only |
 | `ELEVENLABS_VOICE_ID` | `JBFqnCBsd6RMkjVDRZzb` | The one pre-made voice ("George" in the ElevenLabs quickstart) |
+| `ELEVENLABS_DUB_VOICE_IDS` | George, Sarah, Brian, Charlotte (default voices) | Dubbing (T-45): one voice per speaker in join order, kept for the meeting; empty means everyone gets `ELEVENLABS_VOICE_ID` |
 | `ELEVENLABS_MODEL_ID` | `eleven_flash_v2_5` | Low-latency model that covers Turkish and English |
 | `HF_HOME` | Hugging Face default | Optional: where models are cached |
 
@@ -274,6 +293,7 @@ Frontend variables (in `frontend/.env.local`, names start with `NEXT_PUBLIC_` be
 | Browser cannot record (no `MediaRecorder`) | Join screen warning: "This browser cannot record audio. Use Chrome, Edge, Firefox or Safari." |
 | WebSocket cannot connect or drops | Banner "Connection lost. Reconnecting..." with a Reconnect button; on reconnect the client re-sends `join` |
 | `no_speech` | Small toast "Didn't catch that, try again." |
+| `test_busy`, `test_limit`, `test_after_join` (ready screen) | The check card shows the problem sentence under the failed step; the user can still join |
 | `stt_failed`, `translation_failed` | Toast "Something went wrong with that sentence." The room keeps working. |
 | `name_taken`, `room_full`, `unsupported_language`, `invalid_*`, `meeting_ended` (all on join) | Message under the join form field; the user stays on the join screen |
 | Summary falls back to extractive | Summary panel shows a small label "Basic summary (no AI key)" |
@@ -300,6 +320,8 @@ Join screen (`/`):
 |  (error text appears here)               |
 +------------------------------------------+
 ```
+
+Ready screen (`/ready/[roomId]`, between the join form and the room): the join form saves the choices and opens this screen. It asks for the microphone here (so the first press in the room is not a permission dialog), shows a live level meter and, with more than one microphone, a device picker. The person says a test sentence and three steps light up in order: "We hear you" (the level crossed the speech threshold), "We wrote it" (the real Whisper transcript appears), "We translated it" (the same sentence in another language: the first other language in the room from `GET /rooms/{id}/peek`, else `en` for a Turkish or German speaker and `tr` for an English one). The test is one `test_utterance` on its own WebSocket; it is answered to that socket only and never reaches the room. The side panel lists who is already here (names and languages). **Join now** is always enabled (a refused microphone or a failed test never blocks joining: the message says what happened and how to fix it); **Skip test** joins directly. Joining stops the test microphone; the room's mic stays off until tapped.
 
 Room screen (`/room/[roomId]`):
 

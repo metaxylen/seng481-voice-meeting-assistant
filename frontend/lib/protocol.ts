@@ -50,6 +50,9 @@ export type TtsAudioMessage = {
   utterance_id: string;
   mime_type: string;
   audio_b64: string;
+  /** Dubbing (T-45): whose words these are, and which dubbing voice reads them. */
+  speaker_id?: string | null;
+  voice?: number | null;
 };
 
 export type SummaryMessage = {
@@ -60,6 +63,24 @@ export type SummaryMessage = {
   backend: "gemini" | "extractive";
   /** Why the summary is extractive; missing from older backends. */
   fallback_reason?: "ai_off" | "ai_failed" | null;
+};
+
+/** Answer to `test_utterance` (the ready screen): only the sender gets it, no room sees it. */
+export type TestResultMessage = {
+  type: "test_result";
+  utterance_id: string;
+  language: string;
+  text: string;
+  translations: Record<string, string>;
+  timings_ms: Timings;
+};
+
+/** Someone else's microphone heard speech start or stop (T-42). Never about yourself. */
+export type SpeakingMessage = {
+  type: "speaking";
+  participant_id: string;
+  name: string;
+  active: boolean;
 };
 
 export type MeetingEndedMessage = { type: "meeting_ended" };
@@ -89,8 +110,10 @@ export type ServerMessage =
   | ParticipantsMessage
   | TranscriptMessage
   | TranslationMessage
+  | TestResultMessage
   | TtsAudioMessage
   | SummaryMessage
+  | SpeakingMessage
   | MeetingEndedMessage
   | AudienceMessage
   | ReactionMessage
@@ -106,6 +129,10 @@ const isStrOrNull = (v: unknown) => v === null || isStr(v);
 const isCountMap = (v: unknown) =>
   isObj(v) && !isArr(v) && Object.values(v as Rec).every((n) => isNum(n) && Number.isFinite(n));
 const isStrArray = (v: unknown) => isArr(v) && (v as unknown[]).every(isStr);
+const isStrMap = (v: unknown) =>
+  isObj(v) && !isArr(v) && Object.values(v as Rec).every(isStr);
+const isTimings = (v: unknown) =>
+  isObj(v) && isNum((v as Rec).stt) && isNum((v as Rec).translate) && isNum((v as Rec).total);
 const isParticipants = (v: unknown) =>
   isArr(v) &&
   (v as unknown[]).every(
@@ -127,8 +154,16 @@ const FIELD_CHECKS: Record<string, Record<string, (v: unknown) => boolean>> = {
     translated: isBool,
     ts: isNum,
   },
+  test_result: {
+    utterance_id: isStr,
+    language: isStr,
+    text: isStr,
+    translations: isStrMap,
+    timings_ms: isTimings,
+  },
   tts_audio: { utterance_id: isStr, mime_type: isStr, audio_b64: isStr },
   summary: { language: isStr, text: isStr, action_items: isStrArray },
+  speaking: { participant_id: isStr, name: isStr, active: isBool },
   meeting_ended: {},
   audience: { total: isNum, by_language: isCountMap },
   reaction: { counts: isCountMap },
@@ -194,8 +229,32 @@ export function buildUtteranceMessage(
   });
 }
 
+/** The ready screen's test sentence: same audio fields as an utterance, plus what to translate into. */
+export function buildTestUtteranceMessage(
+  utteranceId: string,
+  mimeType: string,
+  audioB64: string,
+  durationMs: number,
+  language: string,
+  targetLanguages: string[],
+): string {
+  return JSON.stringify({
+    type: "test_utterance",
+    utterance_id: utteranceId,
+    mime_type: mimeType,
+    audio_b64: audioB64,
+    duration_ms: durationMs,
+    language,
+    target_languages: targetLanguages,
+  });
+}
+
 export function buildEndMeetingMessage(): string {
   return JSON.stringify({ type: "end_meeting" });
+}
+
+export function buildSpeakingMessage(active: boolean): string {
+  return JSON.stringify({ type: "speaking", active });
 }
 
 export function buildLeaveMessage(): string {

@@ -365,16 +365,15 @@ def test_max_viewers_defaults_to_300(monkeypatch):
 
 def test_viewer_beyond_the_cap_gets_room_full_viewers(monkeypatch):
     monkeypatch.setenv("MAX_VIEWERS", "2")
-    with TestClient(create_app()) as client:
-        with ExitStack() as stack:
-            for i in range(2):
-                join(stack.enter_context(client.websocket_connect("/ws")), f"v{i}", "en", viewer=True)
-            late = stack.enter_context(client.websocket_connect("/ws"))
-            late.send_json(
-                {"type": "join", "room_id": "hall", "name": "late", "language": "en", "viewer": True}
-            )
-            err = late.receive_json()
-            assert err["type"] == "error" and err["code"] == "room_full_viewers"
+    with TestClient(create_app()) as client, ExitStack() as stack:
+        for i in range(2):
+            join(stack.enter_context(client.websocket_connect("/ws")), f"v{i}", "en", viewer=True)
+        late = stack.enter_context(client.websocket_connect("/ws"))
+        late.send_json(
+            {"type": "join", "room_id": "hall", "name": "late", "language": "en", "viewer": True}
+        )
+        err = late.receive_json()
+        assert err["type"] == "error" and err["code"] == "room_full_viewers"
 
 
 def test_stage_and_speakers_are_not_blocked_by_a_full_audience(monkeypatch):
@@ -401,3 +400,79 @@ def test_a_seat_frees_up_when_a_viewer_leaves(monkeypatch):
                 return
             time.sleep(0.02)
         raise AssertionError("the seat was never freed")
+
+
+# --- viewers with speaking (T-42) and dubbing (T-45) ---
+
+
+def test_stage_sees_who_is_speaking_but_phones_do_not(client, connect):
+    speaker, stage, phone = connect(), connect(), connect()
+    sid = join(speaker, "Ayse", "tr")["participant_id"]
+    join(stage, "Stage", "en", stage=True)
+    join(phone, "Guest", "en", viewer=True)
+    speaker.send_json({"type": "speaking", "active": True})
+    assert drain_until(stage, "speaking") == {
+        "type": "speaking",
+        "participant_id": sid,
+        "name": "Ayse",
+        "active": True,
+    }
+    # The phone's next message is the caption, not the speaking signal.
+    speak(speaker)
+    types = []
+    for _ in range(10):
+        msg = phone.receive_json()
+        types.append(msg["type"])
+        if msg["type"] == "translation":
+            break
+    assert "speaking" not in types and types[-1] == "translation"
+
+
+def test_a_viewer_cannot_send_speaking(client, connect):
+    speaker, stage, phone = connect(), connect(), connect()
+    join(speaker, "Ayse", "tr")
+    join(stage, "Stage", "en", stage=True)
+    join(phone, "Guest", "en", viewer=True)
+    phone.send_json({"type": "speaking", "active": True})
+    assert drain_until(phone, "error")["code"] == "bad_message"
+    speak(speaker)  # the stage's next speaking-free message is the caption: nobody "spoke"
+    seen = [drain_until(stage, "translation")]
+    assert seen[0]["type"] == "translation"
+
+
+def test_viewers_never_get_dubbing_audio(monkeypatch):
+    monkeypatch.setenv("SUPPORTED_LANGUAGES", "tr,en")
+    monkeypatch.setenv("TTS_BACKEND", "mock")
+    with TestClient(create_app()) as client, ExitStack() as stack:
+        speaker = stack.enter_context(client.websocket_connect("/ws"))
+        phone = stack.enter_context(client.websocket_connect("/ws"))
+        listener = stack.enter_context(client.websocket_connect("/ws"))
+        join(speaker, "Ayse", "tr")
+        join(phone, "Guest", "en", viewer=True, tts=True)  # asks for audio, must not get it
+        join(listener, "Bob", "en", tts=True)
+        speak(speaker)
+        got = []
+        for _ in range(12):
+            msg = listener.receive_json()
+            got.append(msg["type"])
+            if msg["type"] == "tts_audio":
+                break
+        assert "tts_audio" in got  # dubbing works for a speaker who asked for it
+        phone_types = []
+        for _ in range(12):
+            phone_types.append(phone.receive_json()["type"])
+            if phone_types[-1] == "translation":
+                break
+        # Nothing after the caption: probe with a ping-like leave/close would block, so
+        # check the room object instead.
+        room = client.app.state.services.rooms.get("hall")
+        assert all(not p.tts for p in room.participants.values() if p.viewer)
+        assert "tts_audio" not in phone_types
+
+
+def test_peek_lists_speakers_only_not_phones_or_the_stage(client, connect):
+    join(connect(), "Ayse", "tr")
+    join(connect(), "Guest", "en", viewer=True)
+    join(connect(), "Stage", "en", stage=True)
+    body = client.get("/rooms/hall/peek").json()
+    assert body["participants"] == [{"name": "Ayse", "language": "tr"}]

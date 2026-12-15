@@ -1,6 +1,7 @@
 import asyncio
 import logging
 import time
+from contextlib import asynccontextmanager
 
 from fastapi import FastAPI, HTTPException, Response, WebSocket, WebSocketDisconnect
 from fastapi.middleware.cors import CORSMiddleware
@@ -8,7 +9,9 @@ from fastapi.middleware.cors import CORSMiddleware
 from app.audience import audience_message, queue_reaction, schedule_audience
 from app.config import Settings, get_settings
 from app.pipeline import process_utterance
+from app.precheck import process_test_utterance
 from app.protocol import (
+    _ROOM_ID_RE,
     EndMeetingMessage,
     ErrorCode,
     ErrorMessage,
@@ -19,7 +22,10 @@ from app.protocol import (
     ParticipantsMessage,
     ProtocolError,
     ReactMessage,
+    SpeakingMessage,
+    SpeakingStatusMessage,
     SummaryMessage,
+    TestUtteranceMessage,
     UtteranceMessage,
     parse_client_message,
     to_json,
@@ -31,6 +37,9 @@ from app.summary import summarize_meeting
 from app.transcript_export import render_transcript_txt
 
 MAX_BAD_ATTEMPTS = 5
+# A new "speaking: true" from the same person is relayed at most this often (T-42), so a
+# microphone that flickers between speech and silence cannot flood the room.
+SPEAKING_MIN_INTERVAL_S = 0.3
 
 logger = logging.getLogger(__name__)
 
@@ -46,8 +55,41 @@ def _task_done(tasks: set[asyncio.Task]):
     return callback
 
 
+def _spawn(tasks: set[asyncio.Task], coro) -> asyncio.Task:
+    task = asyncio.create_task(coro)
+    tasks.add(task)
+    task.add_done_callback(_task_done(tasks))
+    return task
+
+
 async def send_json(websocket: WebSocket, message: dict) -> None:
     await websocket.send_json(message)
+
+
+MAX_TESTS_PER_SOCKET = 5
+
+_TEST_REFUSALS = {
+    ErrorCode.TEST_AFTER_JOIN: "The pre-join check is only available before joining a room.",
+    ErrorCode.TEST_BUSY: "A test is already running. Wait for its answer.",
+    ErrorCode.TEST_LIMIT: "Too many tests on this connection. Reload the page to test again.",
+}
+
+
+def _test_refusal(joined: bool, running: bool, started: int) -> ErrorCode | None:
+    """Why a `test_utterance` must not run now, or None when it may. A refusal costs no slot."""
+    if joined:
+        return ErrorCode.TEST_AFTER_JOIN
+    if running:
+        return ErrorCode.TEST_BUSY
+    if started >= MAX_TESTS_PER_SOCKET:
+        return ErrorCode.TEST_LIMIT
+    return None
+
+
+def _test_error(code: ErrorCode, utterance_id: str) -> dict:
+    return to_json(
+        ErrorMessage(code=str(code), message=_TEST_REFUSALS[code], utterance_id=utterance_id)
+    )
 
 
 def _error(code: ErrorCode | str, message: str) -> dict:
@@ -120,6 +162,36 @@ async def _announce_after_leave(room: Room, participant: Participant) -> None:
         await _announce_participants(room)
     elif not participant.stage and room.participants:
         schedule_audience(room)
+
+
+class _SpeakingRelay:
+    """Per-connection state for T-42: relay only real changes, and throttle repeated starts."""
+
+    def __init__(self) -> None:
+        self.active = False
+        self.last_start = float("-inf")
+
+    def accept(self, active: bool, now: float) -> bool:
+        if active == self.active:
+            return False
+        if active and now - self.last_start < SPEAKING_MIN_INTERVAL_S:
+            return False
+        self.active = active
+        if active:
+            self.last_start = now
+        return True
+
+
+async def _relay_speaking(room: Room, speaker: Participant, active: bool) -> None:
+    message = SpeakingStatusMessage(
+        participant_id=speaker.participant_id, name=speaker.name, active=active
+    )
+    # Speakers and the stage see who is talking. The 80 audience phones do not need it: it
+    # would be one extra message per start and stop for every phone for nothing.
+    skip = {speaker.participant_id} | {
+        p.participant_id for p in room.participants.values() if p.viewer and not p.stage
+    }
+    await room.broadcast(to_json(message), exclude=skip)
 
 
 async def _handle_join(websocket: WebSocket, services: Services, msg: JoinMessage):
@@ -197,7 +269,10 @@ async def websocket_loop(websocket: WebSocket, services: Services) -> None:
     participant_id: str | None = None
     me: Participant | None = None
     bad_attempts = 0
+    speaking = _SpeakingRelay()
     tasks: set[asyncio.Task] = set()  # keeps utterance tasks referenced until they finish
+    test_task: asyncio.Task | None = None  # the pre-join check in flight on this socket
+    tests_started = 0
     try:
         while True:
             frame = await websocket.receive()
@@ -215,8 +290,25 @@ async def websocket_loop(websocket: WebSocket, services: Services) -> None:
             else:
                 error = None
 
+            if error is None and isinstance(msg, TestUtteranceMessage):
+                # The pre-join check never touches a room. It is limited per socket so one
+                # person cannot fill the shared model semaphore for everyone in the room.
+                refusal = _test_refusal(
+                    joined=room is not None,
+                    running=test_task is not None and not test_task.done(),
+                    started=tests_started,
+                )
+                if refusal is not None:
+                    await send_json(websocket, _test_error(refusal, msg.utterance_id))
+                else:
+                    tests_started += 1
+                    test_task = _spawn(
+                        tasks, process_test_utterance(websocket.send_json, msg, services)
+                    )
+                continue
+
             if room is None:
-                # Not joined yet: only a valid join gets through.
+                # Not joined yet: only a valid join (or the test above) gets through.
                 if error is None and isinstance(msg, JoinMessage):
                     result = await _handle_join(websocket, services, msg)
                     if result is not None:
@@ -243,7 +335,11 @@ async def websocket_loop(websocket: WebSocket, services: Services) -> None:
             elif isinstance(msg, ReactMessage):
                 if me is not None and not room.ended:
                     queue_reaction(room, me, msg.emoji)  # over the rate limit: dropped quietly
-            elif me is not None and me.viewer and isinstance(msg, UtteranceMessage | EndMeetingMessage):
+            elif (
+                me is not None
+                and me.viewer
+                and isinstance(msg, UtteranceMessage | EndMeetingMessage | SpeakingMessage)
+            ):
                 await send_json(
                     websocket, _error(ErrorCode.BAD_MESSAGE, "Viewers cannot speak or end meetings.")
                 )
@@ -255,6 +351,12 @@ async def websocket_loop(websocket: WebSocket, services: Services) -> None:
                 task = asyncio.create_task(process_utterance(room, speaker, msg, services))
                 tasks.add(task)
                 task.add_done_callback(_task_done(tasks))
+            elif isinstance(msg, SpeakingMessage):
+                speaker = room.participants.get(participant_id)
+                if speaker is None:
+                    return
+                if not room.ended and speaking.accept(msg.active, time.monotonic()):
+                    await _relay_speaking(room, speaker, msg.active)
             elif isinstance(msg, EndMeetingMessage):
                 speaker = room.participants.get(participant_id)
                 if speaker is None:
@@ -266,18 +368,60 @@ async def websocket_loop(websocket: WebSocket, services: Services) -> None:
         pass
     finally:
         if room is not None and participant_id is not None:
-            room.remove_participant(participant_id)
-            room.touch()
-            if me is not None:
-                await _announce_after_leave(room, me)
-            services.rooms.delete_if_empty(room.room_id)
+            # Shielded: if the server cancels this task on disconnect, the room must still
+            # hear that this person left (and a speaking indicator must still clear).
+            await asyncio.shield(_leave_room(room, participant_id, me, speaking, services))
+
+
+async def _leave_room(
+    room: Room,
+    participant_id: str,
+    me: Participant | None,
+    speaking: _SpeakingRelay,
+    services: Services,
+) -> None:
+    speaker = room.participants.get(participant_id)
+    if speaking.active and speaker is not None and not room.ended:
+        # Someone who leaves mid-sentence must not stay "speaking" on other screens.
+        speaking.active = False
+        await _relay_speaking(room, speaker, False)
+    room.remove_participant(participant_id)
+    room.touch()
+    if me is not None:
+        await _announce_after_leave(room, me)
+    services.rooms.delete_if_empty(room.room_id)
+
+
+async def _warm_up_models(services: Services) -> None:
+    """Load both models and run one tiny call each, so the first utterance is not slow.
+
+    Runs before the server accepts connections. A failure is logged, not fatal: the models
+    still load lazily on the first utterance, as before.
+    """
+    for model in (services.transcriber, services.translator):
+        warm_up = getattr(model, "warm_up", None)
+        if warm_up is None:
+            continue
+        start = time.perf_counter()
+        try:
+            await asyncio.to_thread(warm_up)
+        except Exception:
+            logger.exception("warm-up of %s failed", type(model).__name__)
+        else:
+            logger.info("%s ready in %.1f s", type(model).__name__, time.perf_counter() - start)
 
 
 def create_app(settings: Settings | None = None, services: Services | None = None) -> FastAPI:
     settings = settings or get_settings()
     services = services or build_services(settings)
 
-    app = FastAPI(title="Meeting Translate")
+    @asynccontextmanager
+    async def lifespan(_app: FastAPI):
+        if settings.warm_up_models and not settings.mock_models:
+            await _warm_up_models(services)
+        yield
+
+    app = FastAPI(title="Meeting Translate", lifespan=lifespan)
     app.state.services = services
     app.add_middleware(
         CORSMiddleware,
@@ -304,6 +448,23 @@ def create_app(settings: Settings | None = None, services: Services | None = Non
             media_type="text/plain; charset=utf-8",
             headers={"Content-Disposition": f'attachment; filename="{filename}"'},
         )
+
+    @app.get("/rooms/{room_id}/peek")
+    def peek(room_id: str) -> dict:
+        """Who is in a room, for the ready screen. Names and languages only; creates nothing."""
+        if not _ROOM_ID_RE.fullmatch(room_id):
+            raise HTTPException(status_code=400, detail="room id is not valid")
+        room = services.rooms.get(room_id)
+        return {
+            "room_id": room_id,
+            "exists": room is not None,
+            "ended": room.ended if room is not None else False,
+            "participants": [
+                {"name": p.name, "language": p.language}
+                for p in (room.participants.values() if room is not None else [])
+                if not p.viewer  # audience phones and the stage are not people in the meeting
+            ],
+        }
 
     @app.websocket("/ws")
     async def ws_endpoint(websocket: WebSocket) -> None:

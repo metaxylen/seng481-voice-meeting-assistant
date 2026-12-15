@@ -247,6 +247,12 @@
   text-transform: uppercase;
   color: var(--muted);
 }
+.st-talking {
+  font-size: calc(30 * var(--px));
+  letter-spacing: 0;
+  text-transform: none;
+  color: var(--text, #fff);
+}
 .st-bars {
   display: inline-flex;
   align-items: center;

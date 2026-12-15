@@ -66,6 +66,41 @@ describe("viewerReducer", () => {
   });
 });
 
+describe("who is speaking (the stage shows it)", () => {
+  const speaking = (active: boolean): ServerMessage => ({
+    type: "speaking",
+    participant_id: "p_1",
+    name: "Serenay",
+    active,
+  });
+  const people = (ids: string[]): ServerMessage => ({
+    type: "participants",
+    participants: ids.map((id) => ({ participant_id: id, name: id, language: "tr" })),
+  });
+
+  it("adds a speaker, then moves it to finishing, then drops it when the caption lands", () => {
+    let s = viewerReducer(initialViewerState, { type: "server", at: 1, msg: people(["p_1"]) });
+    s = viewerReducer(s, { type: "server", at: 2, msg: speaking(true) });
+    expect(s.speakers).toMatchObject([{ participantId: "p_1", name: "Serenay", phase: "speaking" }]);
+    s = viewerReducer(s, { type: "server", at: 3, msg: speaking(false) });
+    expect(s.speakers).toMatchObject([{ phase: "finishing" }]);
+    s = viewerReducer(s, { type: "server", at: 4, msg: translation("en", "Hello.") });
+    expect(s.speakers).toEqual([]);
+  });
+
+  it("drops a speaker who left and clears everyone when the meeting ends", () => {
+    let s = viewerReducer(initialViewerState, { type: "server", at: 1, msg: people(["p_1"]) });
+    s = viewerReducer(s, { type: "server", at: 2, msg: speaking(true) });
+    expect(viewerReducer(s, { type: "server", at: 3, msg: people([]) }).speakers).toEqual([]);
+    expect(viewerReducer(s, { type: "server", at: 3, msg: { type: "meeting_ended" } }).speakers).toEqual([]);
+  });
+
+  it("ignores a stop for someone it never saw start", () => {
+    const s = viewerReducer(initialViewerState, { type: "server", at: 1, msg: speaking(false) });
+    expect(s.speakers).toEqual([]);
+  });
+});
+
 describe("reconnect helpers", () => {
   it("backs off 1, 2, 4, then 5 seconds", () => {
     expect([0, 1, 2, 3, 9].map(reconnectDelayMs)).toEqual([1000, 2000, 4000, 5000, 5000]);

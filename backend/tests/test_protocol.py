@@ -108,3 +108,57 @@ def test_validate_join_rejects_room_id_with_trailing_newline():
     with pytest.raises(ProtocolError) as exc:
         validate_join(msg)
     assert exc.value.code == ErrorCode.INVALID_ROOM_ID
+
+
+def test_parse_test_utterance_ok():
+    msg = parse_client_message(
+        json.dumps(
+            {
+                "type": "test_utterance",
+                "utterance_id": "t1",
+                "mime_type": "audio/webm",
+                "audio_b64": "AAAA",
+                "duration_ms": 900,
+                "language": "tr",
+                "target_languages": ["en"],
+            }
+        )
+    )
+    assert msg.type == "test_utterance"
+    assert msg.language == "tr"
+    assert msg.target_languages == ["en"]
+
+
+def test_parse_test_utterance_needs_a_language():
+    with pytest.raises(ProtocolError) as exc:
+        parse_client_message(
+            json.dumps(
+                {
+                    "type": "test_utterance",
+                    "utterance_id": "t1",
+                    "mime_type": "audio/webm",
+                    "audio_b64": "AAAA",
+                    "duration_ms": 900,
+                }
+            )
+        )
+    assert exc.value.code == ErrorCode.BAD_MESSAGE
+
+
+def test_parse_speaking_ok():
+    from app.protocol import SpeakingMessage
+
+    msg = parse_client_message(json.dumps({"type": "speaking", "active": True}))
+    assert isinstance(msg, SpeakingMessage)
+    assert msg.active is True
+
+
+def test_speaking_status_serialises():
+    from app.protocol import SpeakingStatusMessage
+
+    assert to_json(SpeakingStatusMessage(participant_id="p_1", name="Ayse", active=False)) == {
+        "type": "speaking",
+        "participant_id": "p_1",
+        "name": "Ayse",
+        "active": False,
+    }

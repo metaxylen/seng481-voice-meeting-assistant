@@ -35,6 +35,39 @@ describe("roomReducer", () => {
     expect(s.lines[1].sourceText).toBe("Hi");
   });
 
+  it("keeps the backend timings on a heard line, and none on your own line", () => {
+    let s = roomReducer(initialRoomState, {
+      type: "server",
+      msg: {
+        type: "transcript",
+        utterance_id: "u1",
+        speaker_id: "p_1",
+        speaker_name: "Serenay",
+        language: "tr",
+        text: "Merhaba",
+        ts: 1,
+      },
+    });
+    s = roomReducer(s, {
+      type: "server",
+      msg: {
+        type: "translation",
+        utterance_id: "u2",
+        speaker_id: "p_2",
+        speaker_name: "Doruk",
+        source_language: "en",
+        target_language: "tr",
+        source_text: "Hi",
+        text: "Selam",
+        translated: true,
+        ts: 2,
+        timings_ms: { stt: 900, translate: 400, total: 1400 },
+      },
+    });
+    expect(s.lines[0].timings).toBeUndefined();
+    expect(s.lines[1].timings).toEqual({ stt: 900, translate: 400, total: 1400 });
+  });
+
   it("stores the error and clears it", () => {
     let s = roomReducer(initialRoomState, {
       type: "server",
