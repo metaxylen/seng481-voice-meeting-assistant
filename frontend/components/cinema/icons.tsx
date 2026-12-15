@@ -1,0 +1,90 @@
+// Small line icons for the cinema room. Decorative: every button carries its own text label.
+type P = { className?: string };
+const base = {
+  "aria-hidden": true,
+  viewBox: "0 0 20 20",
+  fill: "none",
+  stroke: "currentColor",
+  strokeWidth: 1.9,
+  strokeLinecap: "round" as const,
+  strokeLinejoin: "round" as const,
+};
+
+export const LinkIcon = ({ className = "size-5" }: P) => (
+  <svg {...base} className={className}>
+    <path d="M8.5 11.5a3.5 3.5 0 0 0 5 0l2-2a3.5 3.5 0 0 0-5-5l-1 1" />
+    <path d="M11.5 8.5a3.5 3.5 0 0 0-5 0l-2 2a3.5 3.5 0 0 0 5 5l1-1" />
+  </svg>
+);
+
+export const CheckIcon = ({ className = "size-5" }: P) => (
+  <svg {...base} strokeWidth={2.2} className={className}>
+    <path d="M4.5 10.5 8 14l7.5-8" />
+  </svg>
+);
+
+export const DownloadIcon = ({ className = "size-5" }: P) => (
+  <svg {...base} className={className}>
+    <path d="M10 3v10M6 9l4 4 4-4M4 16h12" />
+  </svg>
+);
+
+export const PeopleIcon = ({ className = "size-5" }: P) => (
+  <svg {...base} className={className}>
+    <circle cx="7.5" cy="7" r="2.6" />
+    <path d="M2.5 16c.4-2.6 2.4-4 5-4s4.6 1.4 5 4" />
+    <path d="M13 4.6a2.5 2.5 0 0 1 0 4.8M14.5 12.3c1.6.5 2.7 1.8 3 3.7" />
+  </svg>
+);
+
+export const TranscriptIcon = ({ className = "size-6" }: P) => (
+  <svg {...base} className={className}>
+    <path d="M3.5 5h13M3.5 10h13M3.5 15h8" />
+  </svg>
+);
+
+export const EndIcon = ({ className = "size-6" }: P) => (
+  <svg {...base} className={className}>
+    <path d="M3 11.2c4-3.6 10-3.6 14 0l-1.4 1.9-2.7-1v-2.1c-1.3-.5-3.5-.5-4.8 0v2.1l-2.7 1z" />
+  </svg>
+);
+
+export const SpeakerIcon = ({ muted, className = "size-6" }: P & { muted: boolean }) => (
+  <svg {...base} className={className}>
+    <path d="M3 8v4h3l4 3V5L6 8H3z" />
+    {muted ? <path d="M13.5 8l4 4M17.5 8l-4 4" /> : <path d="M13.5 7.5a3.5 3.5 0 0 1 0 5M15.5 5a7 7 0 0 1 0 10" />}
+  </svg>
+);
+
+export const SearchIcon = ({ className = "size-5" }: P) => (
+  <svg {...base} className={className}>
+    <circle cx="9" cy="9" r="5.5" />
+    <path d="m13.5 13.5 3.5 3.5" />
+  </svg>
+);
+
+export const CopyIcon = ({ className = "size-[1.125rem]" }: P) => (
+  <svg {...base} strokeWidth={1.7} className={className}>
+    <rect x="7" y="7" width="9" height="9" rx="2" />
+    <path d="M13 7V5a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2v6a2 2 0 0 0 2 2h2" />
+  </svg>
+);
+
+export const CloseIcon = ({ className = "size-5" }: P) => (
+  <svg {...base} strokeWidth={2.1} className={className}>
+    <path d="m5 5 10 10M15 5 5 15" />
+  </svg>
+);
+
+export const TextSizeIcon = ({ className = "size-6" }: P) => (
+  <svg {...base} className={className}>
+    <path d="M2.5 15.5 6.5 5l4 10.5M4 12h5M12 15.5l2.6-6.5 2.4 6.5M12.9 13.6h3.5" />
+  </svg>
+);
+
+export const OriginalIcon = ({ className = "size-6" }: P) => (
+  <svg {...base} className={className}>
+    <path d="M3 5.5h8M7 3.5v2M4.4 5.5c.5 2.6 2.4 4.7 5 5.7M9.6 5.5c-.6 2.8-2.7 5-5.6 6" />
+    <path d="M10.5 16.5 13.5 9l3 7.5M11.6 14h3.8" />
+  </svg>
+);
