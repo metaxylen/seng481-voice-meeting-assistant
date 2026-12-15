@@ -158,3 +158,14 @@ export function audienceParts(
     .filter((code) => byLanguage[code] > 0)
     .map((code) => ({ code, count: byLanguage[code], label: labelOf(code) }));
 }
+
+/**
+ * Text size step for the live caption: 1 is the largest. Long sentences step down so they
+ * still fit the screen; the smallest step is still above 56 px at 1920x1080.
+ */
+export function captionTier(columns: readonly Column[]): 1 | 2 | 3 {
+  const longest = Math.max(0, ...columns.map((c) => c.text.length));
+  if (longest <= 80) return 1;
+  if (longest <= 150) return 2;
+  return 3;
+}

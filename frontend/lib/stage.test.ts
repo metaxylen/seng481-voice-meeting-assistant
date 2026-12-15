@@ -5,6 +5,7 @@ import {
   allPairs,
   audienceParts,
   captionColumns,
+  captionTier,
   choosePair,
   isListening,
   nextPair,
@@ -147,5 +148,15 @@ describe("what is on screen", () => {
       { code: "en", count: 23, label: "English" },
       { code: "de", count: 5, label: "Deutsch" },
     ]);
+  });
+});
+
+describe("captionTier", () => {
+  const col = (text: string) => ({ language: "en", text, spoken: false });
+  it("steps the size down for long sentences", () => {
+    expect(captionTier([col("Short line.")])).toBe(1);
+    expect(captionTier([col("x".repeat(81))])).toBe(2);
+    expect(captionTier([col("x".repeat(100)), col("y".repeat(151))])).toBe(3);
+    expect(captionTier([])).toBe(1);
   });
 });
