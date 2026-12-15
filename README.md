@@ -7,7 +7,7 @@ A browser meeting room where everyone speaks their own language and reads live s
 ## Demo in five lines
 
 1. Each person opens the app, enters a room name, a display name and their language (Turkish and English required).
-2. A person holds the "Hold to talk" button, speaks, and lets go.
+2. A person taps the microphone once and speaks; the browser cuts the speech into sentences at each pause.
 3. The server transcribes the audio with Whisper and translates it with NLLB-200 into every other participant's language.
 4. Everyone sees live subtitles in their own language with the speaker's name.
 5. When the meeting ends, the room offers a transcript download and a short summary with action items. Optionally, translations are read aloud with one ElevenLabs voice.

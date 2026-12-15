@@ -1,3 +1,4 @@
+import type { MicPhase } from "@/lib/useHandsFreeMic";
 import type { RecorderState } from "@/lib/useRecorder";
 
 /** One short sentence per server error `code` (DESIGN.md sections 6 and 11). */
@@ -10,7 +11,7 @@ const MESSAGES: Record<string, string> = {
   unsupported_language: "That language is not available. Pick another one.",
   room_full: "This room is full. Try another room name.",
   audio_too_large: "That recording was too long. Keep each sentence under 30 seconds.",
-  audio_empty: "That recording was empty. Hold the button while you speak.",
+  audio_empty: "That recording was empty. Turn the microphone on and speak.",
   no_speech: "Didn't catch that, try again.",
   stt_failed: "Something went wrong with that sentence.",
   translation_failed: "Something went wrong with that sentence.",
@@ -27,10 +28,10 @@ export function friendlyError(code: string): string {
   return Object.hasOwn(MESSAGES, code) ? MESSAGES[code] : FALLBACK;
 }
 
-/** The microphone problem to show under the talk button, or null when there is none. */
-export function recorderMessage(state: RecorderState): string | null {
+/** The microphone problem to show under the microphone button, or null when there is none. */
+export function recorderMessage(state: RecorderState | MicPhase): string | null {
   if (state === "denied") {
-    return "Microphone blocked. Allow it in the browser address bar and press the button again.";
+    return "Microphone blocked. Allow it in the browser address bar and tap the microphone again.";
   }
   if (state === "unsupported") {
     return "This browser cannot record audio. Use Chrome, Edge, Firefox or Safari.";
