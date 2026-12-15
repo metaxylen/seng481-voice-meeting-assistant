@@ -47,14 +47,41 @@ def _task_done(tasks: set[asyncio.Task]):
     return callback
 
 
-def _spawn(tasks: set[asyncio.Task], coro) -> None:
+def _spawn(tasks: set[asyncio.Task], coro) -> asyncio.Task:
     task = asyncio.create_task(coro)
     tasks.add(task)
     task.add_done_callback(_task_done(tasks))
+    return task
 
 
 async def send_json(websocket: WebSocket, message: dict) -> None:
     await websocket.send_json(message)
+
+
+MAX_TESTS_PER_SOCKET = 5
+
+_TEST_REFUSALS = {
+    ErrorCode.TEST_AFTER_JOIN: "The pre-join check is only available before joining a room.",
+    ErrorCode.TEST_BUSY: "A test is already running. Wait for its answer.",
+    ErrorCode.TEST_LIMIT: "Too many tests on this connection. Reload the page to test again.",
+}
+
+
+def _test_refusal(joined: bool, running: bool, started: int) -> ErrorCode | None:
+    """Why a `test_utterance` must not run now, or None when it may. A refusal costs no slot."""
+    if joined:
+        return ErrorCode.TEST_AFTER_JOIN
+    if running:
+        return ErrorCode.TEST_BUSY
+    if started >= MAX_TESTS_PER_SOCKET:
+        return ErrorCode.TEST_LIMIT
+    return None
+
+
+def _test_error(code: ErrorCode, utterance_id: str) -> dict:
+    return to_json(
+        ErrorMessage(code=str(code), message=_TEST_REFUSALS[code], utterance_id=utterance_id)
+    )
 
 
 def _error(code: ErrorCode | str, message: str) -> dict:
@@ -178,6 +205,8 @@ async def websocket_loop(websocket: WebSocket, services: Services) -> None:
     participant_id: str | None = None
     bad_attempts = 0
     tasks: set[asyncio.Task] = set()  # keeps utterance tasks referenced until they finish
+    test_task: asyncio.Task | None = None  # the pre-join check in flight on this socket
+    tests_started = 0
     try:
         while True:
             frame = await websocket.receive()
@@ -196,8 +225,20 @@ async def websocket_loop(websocket: WebSocket, services: Services) -> None:
                 error = None
 
             if error is None and isinstance(msg, TestUtteranceMessage):
-                # The pre-join check works before and after joining and never touches a room.
-                _spawn(tasks, process_test_utterance(websocket.send_json, msg, services))
+                # The pre-join check never touches a room. It is limited per socket so one
+                # person cannot fill the shared model semaphore for everyone in the room.
+                refusal = _test_refusal(
+                    joined=room is not None,
+                    running=test_task is not None and not test_task.done(),
+                    started=tests_started,
+                )
+                if refusal is not None:
+                    await send_json(websocket, _test_error(refusal, msg.utterance_id))
+                else:
+                    tests_started += 1
+                    test_task = _spawn(
+                        tasks, process_test_utterance(websocket.send_json, msg, services)
+                    )
                 continue
 
             if room is None:

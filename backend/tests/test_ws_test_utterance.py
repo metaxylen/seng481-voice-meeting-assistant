@@ -1,12 +1,14 @@
 """Pre-join check: `test_utterance` is answered only to the sender and never enters a room."""
 
 import base64
+import threading
 
 from fastapi.testclient import TestClient
 
 from app.config import Settings
 from app.main import create_app
 from app.services import build_services
+from app.stt import MockTranscriber, TranscriptResult
 
 
 def join_msg(name, language, room="demo"):
@@ -41,9 +43,14 @@ def test_before_join_gets_a_test_result():
 
 def test_unjoined_test_does_not_count_as_a_bad_attempt():
     with TestClient(create_app()) as client, client.websocket_connect("/ws") as ws:
-        for i in range(8):  # more than MAX_BAD_ATTEMPTS
+        for i in range(5):  # more than the bad-attempt limit would allow if they counted
             ws.send_json(make_test_msg(utterance_id=f"t{i}"))
             assert ws.receive_json()["type"] == "test_result"
+        # Over the test limit is refused with test_limit, and the socket stays open for a join.
+        ws.send_json(make_test_msg(utterance_id="t5"))
+        assert ws.receive_json()["code"] == "test_limit"
+        ws.send_json(join_msg("Ayse", "tr"))
+        assert ws.receive_json()["type"] == "joined"
 
 
 def test_test_utterance_never_reaches_the_room_or_its_transcript():
@@ -61,9 +68,10 @@ def test_test_utterance_never_reaches_the_room_or_its_transcript():
         b.receive_json()
         a.receive_json()  # participants (Bob joined)
 
-        # Bob tests his mic from the ready screen (a separate, unjoined socket would do too).
-        b.send_json(make_test_msg(language="en", target_languages=["tr"]))
-        assert b.receive_json()["type"] == "test_result"
+        # Bob tests on a separate unjoined socket (the ready screen); the room never hears of it.
+        with client.websocket_connect("/ws") as ready:
+            ready.send_json(make_test_msg(language="en", target_languages=["tr"]))
+            assert ready.receive_json()["type"] == "test_result"
         # A real utterance afterwards is the first thing Ayse sees: nothing from the test came before.
         b.send_json(
             {
@@ -146,3 +154,101 @@ def test_target_languages_default_to_none():
         ws.send_json(msg)
         result = ws.receive_json()
     assert result["translations"] == {}
+
+
+class GatedTranscriber(MockTranscriber):
+    """Blocks inside transcribe() until the test opens the gate, to hold a test in flight."""
+
+    def __init__(self):
+        self.entered = threading.Event()
+        self.gate = threading.Event()
+
+    def transcribe(self, audio, mime_type, language):
+        self.entered.set()
+        assert self.gate.wait(10), "gate never opened"
+        return TranscriptResult(text="mock transcript", language=language, duration_s=1.0)
+
+
+def test_second_test_while_one_runs_is_test_busy():
+    services = build_services(Settings())
+    gated = GatedTranscriber()
+    services.transcriber = gated
+    with TestClient(create_app(services=services)) as client, client.websocket_connect("/ws") as ws:
+        ws.send_json(make_test_msg(utterance_id="first"))
+        assert gated.entered.wait(10)
+        ws.send_json(make_test_msg(utterance_id="second"))
+        busy = ws.receive_json()
+        assert busy["type"] == "error"
+        assert busy["code"] == "test_busy"
+        assert busy["utterance_id"] == "second"
+        gated.gate.set()
+        first = ws.receive_json()
+        assert first["type"] == "test_result"
+        assert first["utterance_id"] == "first"
+        # Once the first one is done a new one is accepted, and the busy one did not use a slot.
+        ws.send_json(make_test_msg(utterance_id="third"))
+        assert ws.receive_json()["utterance_id"] == "third"
+
+
+def test_busy_refusals_do_not_use_up_the_limit():
+    services = build_services(Settings())
+    gated = GatedTranscriber()
+    services.transcriber = gated
+    with TestClient(create_app(services=services)) as client, client.websocket_connect("/ws") as ws:
+        ws.send_json(make_test_msg(utterance_id="t0"))
+        assert gated.entered.wait(10)
+        for i in range(10):
+            ws.send_json(make_test_msg(utterance_id=f"x{i}"))
+            assert ws.receive_json()["code"] == "test_busy"
+        gated.gate.set()
+        assert ws.receive_json()["utterance_id"] == "t0"
+        for i in range(1, 5):  # four more allowed: five in total
+            ws.send_json(make_test_msg(utterance_id=f"t{i}"))
+            assert ws.receive_json()["type"] == "test_result"
+
+
+def test_sixth_test_on_one_socket_is_test_limit():
+    with TestClient(create_app()) as client, client.websocket_connect("/ws") as ws:
+        for i in range(5):
+            ws.send_json(make_test_msg(utterance_id=f"t{i}"))
+            assert ws.receive_json()["type"] == "test_result"
+        ws.send_json(make_test_msg(utterance_id="t5"))
+        err = ws.receive_json()
+        assert err["type"] == "error"
+        assert err["code"] == "test_limit"
+        assert err["utterance_id"] == "t5"
+
+
+def test_failed_tests_count_toward_the_limit():
+    with TestClient(create_app()) as client, client.websocket_connect("/ws") as ws:
+        for i in range(5):
+            ws.send_json(make_test_msg(utterance_id=f"t{i}", audio=b"silence"))
+            assert ws.receive_json()["code"] == "no_speech"
+        ws.send_json(make_test_msg(utterance_id="t5"))
+        assert ws.receive_json()["code"] == "test_limit"
+
+
+def test_limit_is_per_socket():
+    with (
+        TestClient(create_app()) as client,
+        client.websocket_connect("/ws") as a,
+        client.websocket_connect("/ws") as b,
+    ):
+        for i in range(5):
+            a.send_json(make_test_msg(utterance_id=f"a{i}"))
+            assert a.receive_json()["type"] == "test_result"
+        b.send_json(make_test_msg(utterance_id="b0"))
+        assert b.receive_json()["type"] == "test_result"
+
+
+def test_joined_socket_cannot_run_a_test():
+    services = build_services(Settings())
+    with TestClient(create_app(services=services)) as client, client.websocket_connect("/ws") as ws:
+        ws.send_json(join_msg("Ayse", "tr"))
+        ws.receive_json()  # joined
+        ws.receive_json()  # participants
+        ws.send_json(make_test_msg())
+        err = ws.receive_json()
+        assert err["type"] == "error"
+        assert err["code"] == "test_after_join"
+        assert err["utterance_id"] == "t1"

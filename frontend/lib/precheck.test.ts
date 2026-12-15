@@ -102,7 +102,7 @@ describe("helpers", () => {
     expect(suggestedSentence("xx")).toBe(suggestedSentence("en"));
   });
   it("explains every known problem and falls back for unknown ones", () => {
-    for (const code of ["no_speech", "stt_failed", "translation_failed", "no_connection"]) {
+    for (const code of ["no_speech", "stt_failed", "translation_failed", "no_connection", "test_busy", "test_limit"]) {
       expect(precheckProblem(code).length).toBeGreaterThan(20);
     }
     expect(precheckProblem("???")).toMatch(/Something went wrong/);

@@ -17,13 +17,16 @@ const PROTOCOL_CODES = [
   "translation_failed",
   "meeting_ended",
   "summary_failed",
+  "test_busy",
+  "test_limit",
+  "test_after_join",
 ];
 
 const FALLBACK = "Something went wrong.";
 
 describe("friendlyError", () => {
   it("covers every protocol error code", () => {
-    expect(PROTOCOL_CODES).toHaveLength(14);
+    expect(PROTOCOL_CODES).toHaveLength(17);
     for (const code of PROTOCOL_CODES) {
       const text = friendlyError(code);
       expect(text.trim(), code).not.toBe("");

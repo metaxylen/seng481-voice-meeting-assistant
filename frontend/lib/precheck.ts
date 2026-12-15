@@ -1,3 +1,4 @@
+import { friendlyError } from "@/lib/errorMessages";
 import type { ParticipantInfo, Timings } from "@/lib/protocol";
 
 /**
@@ -128,6 +129,10 @@ export function precheckProblem(code: string): string {
       return "We wrote your words but could not translate them. Try again.";
     case "unsupported_language":
       return "This server is not set up for that language.";
+    case "test_busy":
+    case "test_limit":
+    case "test_after_join":
+      return friendlyError(code);
     case "no_connection":
       return "We cannot reach the server. You can still join once it is back.";
     default:

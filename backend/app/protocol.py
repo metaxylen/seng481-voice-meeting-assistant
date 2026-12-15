@@ -23,6 +23,9 @@ class ErrorCode(StrEnum):
     TRANSLATION_FAILED = "translation_failed"
     MEETING_ENDED = "meeting_ended"
     SUMMARY_FAILED = "summary_failed"
+    TEST_BUSY = "test_busy"
+    TEST_LIMIT = "test_limit"
+    TEST_AFTER_JOIN = "test_after_join"
 
 
 class ProtocolError(Exception):
