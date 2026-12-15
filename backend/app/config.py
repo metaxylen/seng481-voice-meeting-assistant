@@ -1,6 +1,12 @@
+import platform
+import sys
 from functools import lru_cache
 
 from pydantic_settings import BaseSettings, SettingsConfigDict
+
+# faster-whisper on Apple Silicon is faster in float32 than in int8 (measured, T-32); int8 is
+# the fastest choice on Windows and Linux CPUs.
+_APPLE_SILICON = sys.platform == "darwin" and platform.machine() == "arm64"
 
 
 class Settings(BaseSettings):
@@ -21,10 +27,18 @@ class Settings(BaseSettings):
     whisper_backend: str = "faster-whisper"
     whisper_model: str = "small"
     whisper_device: str = "cpu"
-    whisper_compute_type: str = "int8"
+    whisper_compute_type: str = "float32" if _APPLE_SILICON else "int8"
+    whisper_beam_size: int = 1
+    whisper_cpu_threads: int = 0
     translator_backend: str = "nllb"
     nllb_model: str = "facebook/nllb-200-distilled-600M"
     nllb_device: str = "cpu"
+    nllb_engine: str = "ctranslate2"
+    nllb_ct2_dir: str = "~/.cache/meeting-translate/nllb-200-distilled-600M-ct2-int8"
+    nllb_compute_type: str = "int8"
+    nllb_beam_size: int = 2
+    nllb_threads: int = 4
+    warm_up_models: bool = True
     summary_backend: str = "auto"
     gemini_api_key: str = ""
     gemini_model: str = "gemini-4-hydrogen"

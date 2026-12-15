@@ -11,6 +11,8 @@ import {
   type SubtitleViewMode,
 } from "@/lib/subtitles";
 import type { SubtitleLine } from "@/lib/roomState";
+import { CAPTION_SIZES, captionTextClass } from "@/lib/captionSize";
+import { useCaptionSize } from "@/lib/useCaptionSize";
 
 const VIEW_MODES: ReadonlyArray<{ id: SubtitleViewMode; label: string }> = [
   { id: "both", label: "All" },
@@ -32,6 +34,7 @@ export function SubtitleList({
   const [query, setQuery] = useState("");
   const [viewMode, setViewMode] = useState<SubtitleViewMode>("both");
   const [copiedId, setCopiedId] = useState<string | null>(null);
+  const [captionSize, chooseCaptionSize] = useCaptionSize();
 
   const visibleLines = useMemo(() => filterSubtitleLines(lines, query), [lines, query]);
   const isFiltering = query.trim().length > 0;
@@ -100,7 +103,7 @@ export function SubtitleList({
                 </button>
               ) : null}
             </div>
-            <div className="flex items-center gap-2">
+            <div className="flex flex-wrap items-center gap-2">
               {isFiltering ? (
                 <span className="text-xs tabular-nums text-muted">
                   {visibleLines.length}/{lines.length}
@@ -125,6 +128,31 @@ export function SubtitleList({
                       }
                     >
                       {mode.label}
+                    </button>
+                  );
+                })}
+              </div>
+              <div
+                role="group"
+                aria-label="Caption size"
+                className="flex items-center rounded-lg border border-line bg-raised/70 p-0.5"
+              >
+                {CAPTION_SIZES.map((size) => {
+                  const active = captionSize === size.id;
+                  return (
+                    <button
+                      key={size.id}
+                      type="button"
+                      aria-pressed={active}
+                      aria-label={size.name}
+                      title={size.name}
+                      onClick={() => chooseCaptionSize(size.id)}
+                      className={
+                        "min-w-8 rounded-md px-2 py-1 text-xs font-semibold transition-colors " +
+                        (active ? "bg-amber text-ink" : "text-soft hover:text-fg")
+                      }
+                    >
+                      {size.label}
                     </button>
                   );
                 })}
@@ -248,9 +276,7 @@ export function SubtitleList({
                   "col-start-2 mt-2 font-bold [overflow-wrap:anywhere] transition-[color,font-size] duration-500 " +
                   tone +
                   " " +
-                  (newest
-                    ? "text-[1.625rem] leading-[1.22] sm:text-[2.625rem] sm:leading-[1.12] sm:tracking-[-0.01em]"
-                    : "text-xl leading-snug sm:text-[1.75rem] sm:leading-[1.25]")
+                  captionTextClass(captionSize, newest)
                 }
               >
                 {primaryText}
