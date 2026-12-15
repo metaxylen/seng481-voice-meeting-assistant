@@ -21,8 +21,14 @@ class AudioDecodeError(Exception):
 class Transcriber(Protocol):
     def transcribe(self, audio: bytes, mime_type: str, language: str) -> TranscriptResult: ...
 
+    def warm_up(self) -> None:
+        """Load the model and run one tiny transcription so the first real utterance is fast."""
+
 
 class MockTranscriber:
+    def warm_up(self) -> None:
+        return None
+
     def transcribe(self, audio: bytes, mime_type: str, language: str) -> TranscriptResult:
         if audio == b"":
             raise AudioDecodeError("empty audio")
@@ -31,10 +37,19 @@ class MockTranscriber:
 
 
 class FasterWhisperTranscriber:
-    def __init__(self, model_size: str, device: str, compute_type: str) -> None:
+    def __init__(
+        self,
+        model_size: str,
+        device: str,
+        compute_type: str,
+        beam_size: int = 5,
+        cpu_threads: int = 0,
+    ) -> None:
         self.model_size = model_size
         self.device = device
         self.compute_type = compute_type
+        self.beam_size = beam_size
+        self.cpu_threads = cpu_threads  # 0 = faster-whisper default
         self._model = None
 
     def _load_model(self):
@@ -42,9 +57,22 @@ class FasterWhisperTranscriber:
             from faster_whisper import WhisperModel  # lazy: CI has no model packages
 
             self._model = WhisperModel(
-                self.model_size, device=self.device, compute_type=self.compute_type
+                self.model_size,
+                device=self.device,
+                compute_type=self.compute_type,
+                cpu_threads=self.cpu_threads,
             )
         return self._model
+
+    def warm_up(self) -> None:
+        import numpy as np
+
+        model = self._load_model()
+        # One second of silence: runs the encoder and the voice-activity filter once.
+        segments, _ = model.transcribe(
+            np.zeros(16000, dtype=np.float32), language="en", vad_filter=True, beam_size=1
+        )
+        list(segments)
 
     def transcribe(self, audio: bytes, mime_type: str, language: str) -> TranscriptResult:
         model = self._load_model()
@@ -53,7 +81,7 @@ class FasterWhisperTranscriber:
             # "bad audio". Errors raised while iterating segments are model crashes: they
             # propagate unchanged and the pipeline reports them as stt_failed.
             segments, info = model.transcribe(
-                io.BytesIO(audio), language=language, vad_filter=True, beam_size=5
+                io.BytesIO(audio), language=language, vad_filter=True, beam_size=self.beam_size
             )
         except Exception as exc:
             raise AudioDecodeError(f"could not decode audio ({mime_type}): {exc}") from exc
@@ -65,5 +93,9 @@ def get_transcriber(settings: Settings) -> Transcriber:
     if settings.mock_models or settings.whisper_backend == "mock":
         return MockTranscriber()
     return FasterWhisperTranscriber(
-        settings.whisper_model, settings.whisper_device, settings.whisper_compute_type
+        settings.whisper_model,
+        settings.whisper_device,
+        settings.whisper_compute_type,
+        settings.whisper_beam_size,
+        settings.whisper_cpu_threads,
     )

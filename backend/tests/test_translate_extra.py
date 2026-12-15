@@ -8,7 +8,7 @@ def test_get_translator_mock_backend_setting():
 
 
 def test_get_translator_nllb_is_lazy():
-    settings = Settings(mock_models=False, translator_backend="nllb")
+    settings = Settings(mock_models=False, translator_backend="nllb", nllb_engine="transformers")
     translator = get_translator(settings)
     assert isinstance(translator, NllbTranslator)
     assert translator._model is None
