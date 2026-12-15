@@ -8,7 +8,7 @@ import { ErrorBanner } from "@/components/ErrorBanner";
 import { HighlightsRail, HighlightsStrip } from "@/components/Highlights";
 import { MeetingEndedPanel } from "@/components/MeetingEndedPanel";
 import { ParticipantList } from "@/components/ParticipantList";
-import { PushToTalkButton } from "@/components/PushToTalkButton";
+import { MicControl } from "@/components/MicControl";
 import { SubtitleList } from "@/components/SubtitleList";
 import { blobToBase64 } from "@/lib/audio";
 import { AudioQueue, createAudioPlayer, toDataUrl } from "@/lib/audioQueue";
@@ -177,7 +177,7 @@ export function RoomScreen({
     }
   }
 
-  async function onRecorded(audio: RecordedAudio) {
+  async function onRecorded(audio: RecordedAudio): Promise<void> {
     const b64 = await blobToBase64(audio.blob);
     room.sendUtterance(b64, audio.mimeType, audio.durationMs);
   }
@@ -330,7 +330,7 @@ export function RoomScreen({
                 {/* MIC SLOT: the hands-free mic toggle renders here (see the contract in the
                     W3 report). It is centred, 96 px or more, and owns its own status text. */}
                 <div data-slot="mic-control" className="flex justify-center">
-                  <PushToTalkButton onRecorded={onRecorded} disabled={room.status !== "open"} />
+                  <MicControl onRecorded={onRecorded} disabled={room.status !== "open"} />
                 </div>
                 <button
                   type="button"
