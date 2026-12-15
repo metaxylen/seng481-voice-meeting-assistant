@@ -160,6 +160,7 @@ async def _handle_join(websocket: WebSocket, services: Services, msg: JoinMessag
                 settings.max_participants,
                 viewer=msg.viewer,
                 stage=msg.stage,
+                max_viewers=settings.max_viewers,
             )
         except RoomError as exc:
             await send_json(websocket, _error(exc.code, exc.message))

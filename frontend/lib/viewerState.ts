@@ -65,6 +65,7 @@ const FATAL = new Set([
   "unsupported_language",
   "name_taken",
   "room_full",
+  "room_full_viewers",
 ]);
 
 export function isFatalJoinError(code: string): boolean {

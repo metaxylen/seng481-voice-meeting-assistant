@@ -64,6 +64,7 @@ class Room:
         max_participants: int,
         viewer: bool = False,
         stage: bool = False,
+        max_viewers: int | None = None,
     ) -> Participant:
         viewer = viewer or stage
         if not viewer:
@@ -77,6 +78,14 @@ class Room:
                 raise RoomError(ErrorCode.NAME_TAKEN, "That name is already used in this room.")
             if sum(1 for p in self.participants.values() if not p.viewer) >= max_participants:
                 raise RoomError(ErrorCode.ROOM_FULL, "This room is full.")
+        elif (
+            not stage
+            and max_viewers is not None
+            and sum(1 for p in self.participants.values() if p.viewer and not p.stage)
+            >= max_viewers
+        ):
+            # The stage is never refused: the projector must always work.
+            raise RoomError(ErrorCode.ROOM_FULL_VIEWERS, "The audience is full.")
         participant = Participant(
             f"p_{self._next_id}", name.strip(), language, tts and not viewer, send, viewer, stage
         )

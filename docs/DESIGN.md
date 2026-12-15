@@ -155,7 +155,7 @@ Language codes are lower-case two-letter codes from `languages.py`: `tr`, `en`, 
 
 ### Viewers (T-39, T-40, T-44)
 
-A **viewer** reads captions and nothing else: `join` with `viewer: true`. It has no microphone (`utterance` and `end_meeting` from a viewer are `bad_message`), is not a speaker, and is not listed in `participants` (so the speakers' screens do not change when 80 phones come and go). It is not limited by `MAX_PARTICIPANTS`, and viewer names may repeat (`Guest`). It receives a `translation` for every utterance in its own `language`, like a participant; when the speaker uses the same language the message has `translated: false` and the original text. It also gets `summary` in its language after `end_meeting`. Viewers are counted per language in `audience`.
+A **viewer** reads captions and nothing else: `join` with `viewer: true`. It has no microphone (`utterance` and `end_meeting` from a viewer are `bad_message`), is not a speaker, and is not listed in `participants` (so the speakers' screens do not change when 80 phones come and go). It is not limited by `MAX_PARTICIPANTS` but by `MAX_VIEWERS` (the stage is exempt), and viewer names may repeat (`Guest`). It receives a `translation` for every utterance in its own `language`, like a participant; when the speaker uses the same language the message has `translated: false` and the original text. It also gets `summary` in its language after `end_meeting`. Viewers are counted per language in `audience`.
 
 The **stage** (the projector page) is a viewer with `stage: true`. It is not counted in `audience`, and it gets one `translation` per language the people in the room use (speakers and viewers), all with the same `utterance_id`, so it can show two languages side by side and switch the pair. With only one language in the room it gets one `translation` with `translated: false`. Every `translation` carries `source_text`, so the stage always has the original.
 
@@ -190,6 +190,7 @@ Example `translation` message:
 | `name_taken` | Another participant in the room already uses that name |
 | `unsupported_language` | Language not in `SUPPORTED_LANGUAGES` |
 | `room_full` | `MAX_PARTICIPANTS` reached |
+| `room_full_viewers` | `MAX_VIEWERS` audience viewers are already in the room (the stage and speakers are not affected) |
 | `audio_too_large` | Decoded audio larger than `MAX_AUDIO_BYTES` |
 | `audio_empty` | Empty or undecodable audio |
 | `no_speech` | Whisper returned no text |
@@ -236,6 +237,7 @@ Backend variables are read in `backend/app/config.py` (`Settings`) from the proc
 | `ALLOWED_ORIGINS` | `http://localhost:3000` | CORS origins, comma separated |
 | `SUPPORTED_LANGUAGES` | `tr,en` | Enabled language codes; add `de` etc. for the bonus language |
 | `MAX_PARTICIPANTS` | `6` | Per room |
+| `MAX_VIEWERS` | `300` | Audience viewers per room (the stage is not counted); the next phone gets `room_full_viewers` |
 | `MAX_AUDIO_BYTES` | `2000000` | Largest accepted decoded audio |
 | `MAX_UTTERANCE_SECONDS` | `30` | Longest accepted `duration_ms` |
 | `ROOM_TTL_MINUTES` | `120` | Idle rooms are dropped after this |

@@ -289,6 +289,8 @@ function roomProblem(code: string | undefined): string {
   switch (code) {
     case "meeting_ended":
       return "This meeting has ended.";
+    case "room_full_viewers":
+      return "The room is full right now. Try again in a moment.";
     case "invalid_room_id":
       return "This room link does not look right.";
     default:

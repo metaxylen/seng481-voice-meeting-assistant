@@ -10,6 +10,7 @@ const MESSAGES: Record<string, string> = {
   name_taken: "Someone in this room already uses that name. Pick another one.",
   unsupported_language: "That language is not available. Pick another one.",
   room_full: "This room is full. Try another room name.",
+  room_full_viewers: "The room is full right now. Wait a moment and try again.",
   audio_too_large: "That recording was too long. Keep each sentence under 30 seconds.",
   audio_empty: "That recording was empty. Turn the microphone on and speak.",
   no_speech: "Didn't catch that, try again.",

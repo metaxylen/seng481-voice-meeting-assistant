@@ -74,6 +74,7 @@ describe("reconnect helpers", () => {
   it("does not retry joins that can never work", () => {
     expect(isFatalJoinError("meeting_ended")).toBe(true);
     expect(isFatalJoinError("unsupported_language")).toBe(true);
+    expect(isFatalJoinError("room_full_viewers")).toBe(true);
     expect(isFatalJoinError("stt_failed")).toBe(false);
   });
 });

@@ -13,6 +13,7 @@ class Settings(BaseSettings):
     allowed_origins: str = "http://localhost:3000"
     supported_languages: str = "tr,en"
     max_participants: int = 6
+    max_viewers: int = 300
     max_audio_bytes: int = 2_000_000
     max_utterance_seconds: int = 30
     room_ttl_minutes: int = 120

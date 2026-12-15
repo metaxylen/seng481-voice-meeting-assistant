@@ -351,3 +351,53 @@ def test_reaction_with_unknown_emoji_is_a_bad_message(client):
         join(phone, "p", "en", viewer=True)
         phone.send_json({"type": "react", "emoji": "x"})
         assert drain_until(phone, "error")["code"] == "bad_message"
+
+
+# --- viewer cap (the audience page is shared through a public tunnel) ---
+
+
+def test_max_viewers_defaults_to_300(monkeypatch):
+    monkeypatch.delenv("MAX_VIEWERS", raising=False)
+    from app.config import Settings
+
+    assert Settings(_env_file=None).max_viewers == 300
+
+
+def test_viewer_beyond_the_cap_gets_room_full_viewers(monkeypatch):
+    monkeypatch.setenv("MAX_VIEWERS", "2")
+    with TestClient(create_app()) as client:
+        with ExitStack() as stack:
+            for i in range(2):
+                join(stack.enter_context(client.websocket_connect("/ws")), f"v{i}", "en", viewer=True)
+            late = stack.enter_context(client.websocket_connect("/ws"))
+            late.send_json(
+                {"type": "join", "room_id": "hall", "name": "late", "language": "en", "viewer": True}
+            )
+            err = late.receive_json()
+            assert err["type"] == "error" and err["code"] == "room_full_viewers"
+
+
+def test_stage_and_speakers_are_not_blocked_by_a_full_audience(monkeypatch):
+    monkeypatch.setenv("MAX_VIEWERS", "1")
+    with TestClient(create_app()) as client, ExitStack() as stack:
+        join(stack.enter_context(client.websocket_connect("/ws")), "v0", "en", viewer=True)
+        join(stack.enter_context(client.websocket_connect("/ws")), "Stage", "en", stage=True)
+        join(stack.enter_context(client.websocket_connect("/ws")), "Ada", "en")
+
+
+def test_a_seat_frees_up_when_a_viewer_leaves(monkeypatch):
+    monkeypatch.setenv("MAX_VIEWERS", "1")
+    with TestClient(create_app()) as client:
+        with client.websocket_connect("/ws") as first:
+            join(first, "v0", "en", viewer=True)
+        # the first socket is closed; the server removes it, so a new viewer fits
+        for _ in range(50):
+            with client.websocket_connect("/ws") as second:
+                second.send_json(
+                    {"type": "join", "room_id": "hall", "name": "v1", "language": "en", "viewer": True}
+                )
+                reply = second.receive_json()
+            if reply["type"] == "joined":
+                return
+            time.sleep(0.02)
+        raise AssertionError("the seat was never freed")

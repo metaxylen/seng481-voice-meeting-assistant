@@ -19,6 +19,7 @@ class ErrorCode(StrEnum):
     NAME_TAKEN = "name_taken"
     UNSUPPORTED_LANGUAGE = "unsupported_language"
     ROOM_FULL = "room_full"
+    ROOM_FULL_VIEWERS = "room_full_viewers"
     AUDIO_TOO_LARGE = "audio_too_large"
     AUDIO_EMPTY = "audio_empty"
     NO_SPEECH = "no_speech"
