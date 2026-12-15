@@ -1,56 +1,38 @@
-﻿"use client";
+"use client";
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
 import { BrandMark } from "@/components/BrandMark";
 import { ErrorBanner } from "@/components/ErrorBanner";
-import { HighlightsRail, HighlightsStrip } from "@/components/Highlights";
 import { MeetingEndedPanel } from "@/components/MeetingEndedPanel";
-import { ParticipantList } from "@/components/ParticipantList";
-import { MicControl } from "@/components/MicControl";
-import { SubtitleList } from "@/components/SubtitleList";
+import { MicControl, MicStatus } from "@/components/MicControl";
+import { speakerTint } from "@/components/SpeakerChip";
+import { CaptionStage } from "@/components/cinema/CaptionStage";
+import { ControlDock } from "@/components/cinema/ControlDock";
+import { EndDialog } from "@/components/cinema/EndDialog";
+import { CheckIcon, LinkIcon, PeopleIcon, SpeakerIcon } from "@/components/cinema/icons";
+import { PeopleRow } from "@/components/cinema/PeopleRow";
+import { TranscriptDrawer } from "@/components/cinema/TranscriptDrawer";
+import { TINT_VAR } from "@/components/cinema/tint";
+import "@/app/cinema.css";
 import { blobToBase64 } from "@/lib/audio";
 import { AudioQueue, createAudioPlayer, toDataUrl } from "@/lib/audioQueue";
 import { BACKEND_HTTP_URL } from "@/lib/config";
-import { captionAnchorId, collectHighlights } from "@/lib/highlights";
+import { collectHighlights } from "@/lib/highlights";
 import { buildInviteUrl } from "@/lib/invite";
-import { languageLabel } from "@/lib/languages";
 import { buildTranscriptUrl } from "@/lib/transcriptUrl";
+import { useCaptionSize } from "@/lib/useCaptionSize";
+import { useHandsFreeMic } from "@/lib/useHandsFreeMic";
 import type { RecordedAudio } from "@/lib/useRecorder";
 import type { RoomApi } from "@/lib/useRoomSocket";
-
-const STATUS_DOT = {
-  open: "bg-sky",
-  connecting: "bg-amber",
-  closed: "bg-danger",
-} as const;
+import { useSpeakingIds } from "@/lib/useSpeakingIds";
 
 const STATUS_TEXT = {
-  open: "Connected",
+  open: "Live",
   connecting: "Connecting",
   closed: "Offline",
 } as const;
-
-// Quiet secondary actions in the top bar; the mic is the only loud control.
-const quietButton =
-  "flex min-h-11 min-w-11 items-center justify-center gap-2 rounded-full border border-line px-3 text-base " +
-  "font-bold text-soft transition-colors hover:border-muted hover:bg-raised hover:text-fg md:px-4";
-
-const FLASH_MS = 1800;
-
-/** Scrolls the captions to one line and washes it amber for a moment (a highlight was clicked). */
-function showCaption(lineId: string) {
-  const el = document.getElementById(captionAnchorId(lineId));
-  if (!el) return;
-  const reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-  el.scrollIntoView({ block: "center", behavior: reduced ? "auto" : "smooth" });
-  el.focus({ preventScroll: true });
-  el.classList.remove("caption-flash");
-  void el.offsetWidth; // restart the animation when the same line is picked twice
-  el.classList.add("caption-flash");
-  window.setTimeout(() => el.classList.remove("caption-flash"), FLASH_MS);
-}
 
 /** No tts_audio this long after a translation means read-aloud is not working (T-25). */
 const TTS_WAIT_MS = 10_000;
@@ -124,6 +106,8 @@ function useReadAloud(room: RoomApi, enabled: boolean) {
   return { muted, toggleMute, unavailable: enabled && !muted && unavailable };
 }
 
+type ReadAloud = ReturnType<typeof useReadAloud>;
+
 export function RoomScreen({
   roomId,
   room,
@@ -131,6 +115,7 @@ export function RoomScreen({
   demo,
   language,
   tts = false,
+  speakingIds,
 }: {
   roomId: string;
   room: RoomApi;
@@ -139,59 +124,15 @@ export function RoomScreen({
   language: string;
   /** The participant ticked "Read translations aloud" on the join form. */
   tts?: boolean;
+  /**
+   * Who is talking right now, by participant id. Leave it out to use the fallback in
+   * `lib/speaking.ts` (your mic, plus 2 s after each caption from someone else). Pass the real
+   * `speaking` events here once the backend sends them (T-42).
+   */
+  speakingIds?: ReadonlySet<string>;
 }) {
   const router = useRouter();
-  const [confirmEnd, setConfirmEnd] = useState(false);
-  const [inviteCopied, setInviteCopied] = useState(false);
   const readAloud = useReadAloud(room, tts);
-  // Decisions, actions, questions and dates picked out of the captions as they arrive (T-34).
-  const highlights = useMemo(
-    () => collectHighlights(room.lines, room.participants.map((p) => p.name)),
-    [room.lines, room.participants],
-  );
-  const marks = useMemo(() => new Map(highlights.map((h) => [h.lineId, h.kind])), [highlights]);
-  const selfName =
-    room.participants.find((p) => p.participant_id === selfId)?.name ??
-    room.lines.find((l) => l.own)?.speakerName;
-  const confirmTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const copyTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
-
-  useEffect(
-    () => () => {
-      if (confirmTimer.current) clearTimeout(confirmTimer.current);
-      if (copyTimer.current) clearTimeout(copyTimer.current);
-    },
-    [],
-  );
-
-  async function onCopyInvite() {
-    if (typeof window === "undefined") return;
-    const url = buildInviteUrl(window.location.origin, roomId, Boolean(demo));
-    try {
-      await navigator.clipboard.writeText(url);
-      setInviteCopied(true);
-      if (copyTimer.current) clearTimeout(copyTimer.current);
-      copyTimer.current = setTimeout(() => setInviteCopied(false), 2000);
-    } catch {
-      // Clipboard blocked in restricted contexts: fail quietly without disrupting the room.
-    }
-  }
-
-  async function onRecorded(audio: RecordedAudio): Promise<void> {
-    const b64 = await blobToBase64(audio.blob);
-    room.sendUtterance(b64, audio.mimeType, audio.durationMs);
-  }
-
-  function onEndClick() {
-    if (!confirmEnd) {
-      setConfirmEnd(true);
-      confirmTimer.current = setTimeout(() => setConfirmEnd(false), 4000);
-      return;
-    }
-    if (confirmTimer.current) clearTimeout(confirmTimer.current);
-    setConfirmEnd(false);
-    room.endMeeting();
-  }
 
   if (room.ended) {
     return (
@@ -210,239 +151,298 @@ export function RoomScreen({
     );
   }
 
-  const transcriptUrl = buildTranscriptUrl(BACKEND_HTTP_URL, roomId, language);
-  const live = room.status === "open";
-
   return (
-    <div className="flex h-dvh flex-col">
-      <header className="relative z-10 border-b border-line/70 bg-page">
-        <div className="flex h-14 items-center gap-3 px-4 sm:h-16 sm:gap-4 sm:px-6">
-          <Link
-            href="/"
-            onClick={room.leave}
-            className="flex min-h-11 min-w-0 shrink items-center gap-2.5 rounded-md"
-          >
-            <BrandMark className="size-7 shrink-0 max-sm:hidden" />
-            <span className="truncate whitespace-nowrap font-display text-xl font-semibold leading-none tracking-tight sm:text-2xl">
-              {roomId}
-            </span>
-          </Link>
-          <span
-            className={
-              "flex shrink-0 items-center gap-2 rounded-full border px-2.5 py-1 font-display text-xs font-semibold uppercase tracking-[0.14em] sm:text-sm " +
-              (live ? "border-amber/40 text-amber" : "border-line text-muted")
-            }
-          >
-            <span
-              aria-hidden="true"
-              className={`size-2 rounded-full ${live ? "live-dot bg-amber" : STATUS_DOT[room.status]}`}
-            />
-            <span className={live ? "max-sm:sr-only" : ""}>{STATUS_TEXT[room.status]}</span>
-            {live ? (
-              <span aria-hidden="true" className="sm:hidden">
-                Live
-              </span>
-            ) : null}
-          </span>
-          {demo ? (
-            <span className="shrink-0 rounded-md max-sm:hidden border border-line px-1.5 py-0.5 font-display text-xs font-semibold uppercase tracking-[0.14em] text-muted sm:text-sm">
-              demo
-            </span>
-          ) : null}
+    <CinemaRoom
+      roomId={roomId}
+      room={room}
+      selfId={selfId}
+      demo={demo}
+      language={language}
+      tts={tts}
+      readAloud={readAloud}
+      speakingOverride={speakingIds}
+    />
+  );
+}
 
-          <div className="ml-auto flex shrink-0 items-center gap-2 sm:gap-3">
-            <div className="lg:hidden">
-              <ParticipantList participants={room.participants} selfId={selfId} variant="stack" />
-            </div>
-            <span aria-hidden="true" className="mx-1 hidden h-6 w-px bg-line sm:block lg:hidden" />
-            <button
-              type="button"
-              onClick={onCopyInvite}
-              aria-label={inviteCopied ? "Invite link copied" : "Copy invite link"}
-              className={
-                quietButton +
-                (inviteCopied ? " border-amber/60 text-amber hover:border-amber hover:text-amber" : "")
-              }
-            >
-              {inviteCopied ? <CheckIcon /> : <LinkIcon />}
-              <span className="max-md:sr-only">{inviteCopied ? "Copied" : "Copy invite"}</span>
-            </button>
-            {tts ? (
-              <button
-                type="button"
-                onClick={readAloud.toggleMute}
-                aria-pressed={readAloud.muted}
-                className={quietButton}
-              >
-                <SpeakerIcon muted={readAloud.muted} />
-                <span className="max-md:sr-only">
-                  {readAloud.muted ? "Unmute read-aloud" : "Mute read-aloud"}
-                </span>
-              </button>
-            ) : null}
-            <a href={transcriptUrl} download className={quietButton}>
-              <DownloadIcon />
-              <span className="max-md:sr-only">Download transcript</span>
-            </a>
-          </div>
-        </div>
-      </header>
-
-      <div className="flex min-h-0 flex-1">
-        <div className="flex min-w-0 flex-1 flex-col">
-          <SubtitleList lines={room.lines} marks={marks} />
-          <footer className="px-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] pt-2 sm:px-6 sm:pb-5">
-            <div className="mx-auto flex w-full max-w-4xl flex-col gap-3">
-              <ErrorBanner
-                error={room.error}
-                status={room.status}
-                onDismiss={room.clearError}
-                onReconnect={room.reconnect}
-              />
-              {readAloud.unavailable ? (
-                <p
-                  role="status"
-                  className="rounded-lg border border-line border-l-4 border-l-amber bg-raised px-4 py-2 text-base text-fg"
-                >
-                  Read aloud unavailable
-                </p>
-              ) : null}
-              <div className="lg:hidden">
-                <HighlightsStrip highlights={highlights} onSelect={showCaption} selfName={selfName} />
-              </div>
-              {/* Control dock, like the bar at the bottom of a video call: who you are, the mic in
-                  the middle (thumb reach on phones), End meeting out of the way on the right. */}
-              <div className="grid grid-cols-[1fr_auto_1fr] items-center gap-2 rounded-[2rem] border border-line bg-surface px-3 py-3 shadow-[0_-1px_0_rgb(255_255_255/0.03)] sm:gap-4 sm:px-6">
-                <div className="flex min-w-0 items-center gap-3">
-                  <span
-                    aria-hidden="true"
-                    className="hidden size-11 shrink-0 items-center justify-center rounded-full bg-raised font-display text-base font-semibold text-fg sm:flex"
-                  >
-                    {language.toUpperCase()}
-                  </span>
-                  <p className="hidden min-w-0 text-base leading-snug text-muted md:block">
-                    <span className="block font-bold text-fg">
-                      You speak {languageLabel(language)}
-                    </span>
-                    Everyone reads you in theirs
-                  </p>
-                </div>
-                {/* MIC SLOT: the hands-free mic toggle renders here (see the contract in the
-                    W3 report). It is centred, 96 px or more, and owns its own status text. */}
-                <div data-slot="mic-control" className="flex justify-center">
-                  <MicControl onRecorded={onRecorded} disabled={room.status !== "open"} />
-                </div>
-                <button
-                  type="button"
-                  onClick={onEndClick}
-                  disabled={room.status !== "open"}
-                  className={
-                    // Phones: a round icon with its words underneath. Wider screens: a pill.
-                    "flex min-h-11 flex-col items-center gap-1 justify-self-end text-center text-sm font-bold leading-tight transition-colors " +
-                    "sm:flex-row sm:gap-2 sm:rounded-full sm:border sm:px-5 sm:text-left sm:text-base " +
-                    "disabled:cursor-not-allowed disabled:opacity-50 " +
-                    (confirmEnd
-                      ? "text-danger sm:border-danger sm:bg-danger/10 sm:py-2"
-                      : "text-soft hover:text-danger sm:border-line sm:hover:border-danger/60")
-                  }
-                >
-                  <span
-                    aria-hidden="true"
-                    className={
-                      "flex size-11 items-center justify-center rounded-full border sm:size-auto sm:border-0 sm:bg-transparent " +
-                      (confirmEnd ? "border-danger bg-danger/15" : "border-line bg-raised")
-                    }
-                  >
-                    <EndIcon />
-                  </span>
-                  <span className={confirmEnd ? "max-w-[6.5rem] sm:max-w-[11rem]" : "whitespace-nowrap"}>
-                    {confirmEnd ? "Tap again to end for everyone" : "End meeting"}
-                  </span>
-                </button>
-              </div>
-            </div>
-          </footer>
-        </div>
-
-        {/* Wide screens: who is here and what you read, in a slim rail beside the captions. */}
-        <aside
-          aria-label="Room details"
-          className="hidden w-80 shrink-0 flex-col gap-8 overflow-y-auto border-l border-line/70 bg-surface/50 px-6 py-6 lg:flex xl:w-96"
+/** Slim top line: the room, whether it is live, how many are in it, and the invite. */
+function TopLine({
+  roomId,
+  demo,
+  status,
+  people,
+  inviteCopied,
+  onInvite,
+  onLeave,
+  readAloud,
+}: {
+  roomId: string;
+  demo?: boolean;
+  status: RoomApi["status"];
+  people: number;
+  inviteCopied: boolean;
+  onInvite: () => void;
+  onLeave: () => void;
+  /** Present when the participant joined with read-aloud. */
+  readAloud?: { muted: boolean; toggle: () => void };
+}) {
+  const live = status === "open";
+  return (
+    <header className="relative z-10 flex h-14 items-center gap-2.5 px-3 sm:h-16 sm:gap-3 sm:px-6">
+      <Link href="/" onClick={onLeave} className="flex min-h-11 min-w-0 items-center gap-2.5 rounded-md">
+        <BrandMark className="size-7 shrink-0 max-sm:hidden" />
+        <span className="truncate font-display text-xl font-semibold leading-none tracking-tight sm:text-2xl">
+          {roomId}
+        </span>
+      </Link>
+      <span
+        className={
+          "flex shrink-0 items-center gap-2 rounded-full px-2.5 py-1 font-display text-sm font-semibold uppercase tracking-[0.14em] " +
+          (live ? "bg-amber/12 text-amber" : status === "closed" ? "bg-danger/12 text-danger" : "bg-white/8 text-soft")
+        }
+      >
+        <span
+          aria-hidden="true"
+          className={`size-2 rounded-full ${live ? "live-dot bg-amber" : status === "closed" ? "bg-danger" : "bg-soft"}`}
+        />
+        {STATUS_TEXT[status]}
+      </span>
+      {demo ? (
+        <span className="shrink-0 rounded-md border border-white/15 px-1.5 py-0.5 font-display text-sm font-semibold uppercase tracking-[0.14em] text-muted max-sm:hidden">
+          demo
+        </span>
+      ) : null}
+      <div className="ml-auto flex shrink-0 items-center gap-2">
+        <span
+          aria-label={`${people} ${people === 1 ? "person" : "people"} in the room`}
+          className="flex min-h-11 items-center gap-1.5 rounded-full px-2.5 text-base font-bold tabular-nums text-soft"
         >
-          <section className="flex flex-col gap-1">
-            <h2 className="flex items-baseline justify-between font-display text-sm font-semibold uppercase tracking-[0.16em] text-muted">
-              In the room
-              <span className="tabular-nums">{room.participants.length}</span>
-            </h2>
-            {room.participants.length > 0 ? (
-              <ParticipantList participants={room.participants} selfId={selfId} variant="rail" />
-            ) : (
-              <p className="py-3 text-base text-muted">Waiting for people to join&hellip;</p>
-            )}
-          </section>
-          <HighlightsRail highlights={highlights} onSelect={showCaption} selfName={selfName} />
-          <section className="flex flex-col gap-3">
-            <h2 className="font-display text-sm font-semibold uppercase tracking-[0.16em] text-muted">
-              Your captions
-            </h2>
-            <dl className="flex flex-col divide-y divide-line/70 rounded-xl border border-line bg-page/60">
-              <div className="flex items-center justify-between px-4 py-3">
-                <dt className="text-base text-muted">Shown in</dt>
-                <dd className="text-base font-bold text-fg">{languageLabel(language)}</dd>
-              </div>
-              <div className="flex items-center justify-between px-4 py-3">
-                <dt className="text-base text-muted">Lines so far</dt>
-                <dd className="font-display text-xl font-semibold tabular-nums text-fg">
-                  {room.lines.length}
-                </dd>
-              </div>
-            </dl>
-          </section>
-        </aside>
+          <PeopleIcon />
+          {people}
+        </span>
+        {readAloud ? (
+          <button
+            type="button"
+            onClick={readAloud.toggle}
+            aria-pressed={readAloud.muted}
+            aria-label={readAloud.muted ? "Unmute read-aloud" : "Mute read-aloud"}
+            title={readAloud.muted ? "Unmute read-aloud" : "Mute read-aloud"}
+            className="glass flex size-11 items-center justify-center rounded-full text-fg transition-colors hover:bg-white/12 aria-pressed:text-muted"
+          >
+            <SpeakerIcon muted={readAloud.muted} className="size-5" />
+          </button>
+        ) : null}
+        <button
+          type="button"
+          onClick={onInvite}
+          aria-label={inviteCopied ? "Invite link copied" : "Copy invite link"}
+          className={
+            "glass flex min-h-11 min-w-11 items-center justify-center gap-2 rounded-full px-3.5 text-base font-bold transition-colors sm:px-4 " +
+            (inviteCopied ? "text-amber" : "text-fg hover:bg-white/12")
+          }
+        >
+          {inviteCopied ? <CheckIcon /> : <LinkIcon />}
+          <span className="max-sm:sr-only">{inviteCopied ? "Copied" : "Invite"}</span>
+        </button>
       </div>
+    </header>
+  );
+}
 
+/** What the stage says before anyone has spoken. */
+function EmptyStage({ alone, onInvite, copied }: { alone: boolean; onInvite: () => void; copied: boolean }) {
+  return (
+    <div className="flex max-w-2xl flex-col items-center gap-5 text-center">
+      <div aria-hidden="true" className="flex w-52 flex-col items-center gap-2.5">
+        <span className="h-2 w-2/3 rounded-full bg-white/10" />
+        <span className="h-2 w-5/6 rounded-full bg-white/10" />
+        <span className="live-dot h-3 w-1/2 rounded-full bg-amber/70" />
+      </div>
+      <h1 className="text-[2.25rem] font-bold leading-[1.08] tracking-[-0.02em] text-fg sm:text-6xl">
+        Say something.
+      </h1>
+      <p className="max-w-md text-lg leading-snug text-soft sm:text-xl">
+        {alone
+          ? "You are the only one here. Invite someone, then speak: everyone reads you in their own language."
+          : "Tap the mic and speak. Everyone reads you in their own language, as you talk."}
+      </p>
+      {alone ? (
+        <button
+          type="button"
+          onClick={onInvite}
+          className="glass flex min-h-12 items-center gap-2.5 rounded-full px-6 text-base font-bold text-fg transition-colors hover:bg-white/12"
+        >
+          {copied ? <CheckIcon /> : <LinkIcon />}
+          {copied ? "Invite link copied" : "Copy invite link"}
+        </button>
+      ) : null}
     </div>
   );
 }
 
-function LinkIcon() {
-  return (
-    <svg aria-hidden="true" viewBox="0 0 20 20" className="size-5 shrink-0" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-      <path d="M8.5 11.5a3.5 3.5 0 0 0 5 0l2-2a3.5 3.5 0 0 0-5-5l-1 1" />
-      <path d="M11.5 8.5a3.5 3.5 0 0 0-5 0l-2 2a3.5 3.5 0 0 0 5 5l1-1" />
-    </svg>
-  );
-}
+function CinemaRoom({
+  roomId,
+  room,
+  selfId,
+  demo,
+  language,
+  tts,
+  readAloud,
+  speakingOverride,
+}: {
+  roomId: string;
+  room: RoomApi;
+  selfId?: string | null;
+  demo?: boolean;
+  language: string;
+  tts: boolean;
+  readAloud: ReadAloud;
+  speakingOverride?: ReadonlySet<string>;
+}) {
+  const router = useRouter();
+  const [transcriptOpen, setTranscriptOpen] = useState(false);
+  const [endOpen, setEndOpen] = useState(false);
+  const [inviteCopied, setInviteCopied] = useState(false);
+  const [showOriginal, setShowOriginal] = useState(true);
+  const [captionSize, chooseCaptionSize] = useCaptionSize();
+  const copyTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
-function CheckIcon() {
-  return (
-    <svg aria-hidden="true" viewBox="0 0 20 20" className="size-5 shrink-0" fill="none" stroke="currentColor" strokeWidth="2.25" strokeLinecap="round" strokeLinejoin="round">
-      <path d="M4.5 10.5 8 14l7.5-8" />
-    </svg>
-  );
-}
+  async function onRecorded(audio: RecordedAudio): Promise<void> {
+    const b64 = await blobToBase64(audio.blob);
+    room.sendUtterance(b64, audio.mimeType, audio.durationMs);
+  }
+  const open = room.status === "open";
+  const mic = useHandsFreeMic(onRecorded, !open);
+  const speaking = useSpeakingIds({
+    selfId,
+    selfSpeaking: mic.speaking,
+    participants: room.participants,
+    lines: room.lines,
+    override: speakingOverride,
+  });
 
-function DownloadIcon() {
-  return (
-    <svg aria-hidden="true" viewBox="0 0 20 20" className="size-5 shrink-0" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-      <path d="M10 3v10M6 9l4 4 4-4M4 16h12" />
-    </svg>
+  // Decisions, actions, questions and dates picked out of the captions as they arrive (T-34).
+  const highlights = useMemo(
+    () => collectHighlights(room.lines, room.participants.map((p) => p.name)),
+    [room.lines, room.participants],
   );
-}
+  const marks = useMemo(() => new Map(highlights.map((h) => [h.lineId, h.kind])), [highlights]);
+  const selfName =
+    room.participants.find((p) => p.participant_id === selfId)?.name ??
+    room.lines.find((l) => l.own)?.speakerName;
 
-function EndIcon() {
-  return (
-    <svg aria-hidden="true" viewBox="0 0 20 20" className="size-4 shrink-0" fill="currentColor">
-      <rect x="4" y="4" width="12" height="12" rx="2.5" />
-    </svg>
+  useEffect(
+    () => () => {
+      if (copyTimer.current) clearTimeout(copyTimer.current);
+    },
+    [],
   );
-}
 
-function SpeakerIcon({ muted }: { muted: boolean }) {
+  async function onCopyInvite() {
+    const url = buildInviteUrl(window.location.origin, roomId, Boolean(demo));
+    try {
+      await navigator.clipboard.writeText(url);
+      setInviteCopied(true);
+      if (copyTimer.current) clearTimeout(copyTimer.current);
+      copyTimer.current = setTimeout(() => setInviteCopied(false), 2000);
+    } catch {
+      // Clipboard blocked in restricted contexts: fail quietly without disrupting the room.
+    }
+  }
+
+  function leaveRoom() {
+    room.leave();
+    router.push("/");
+  }
+
+  const lastLine = room.lines.at(-1);
+  const glowTint = lastLine ? speakerTint(lastLine.speakerName, lastLine.own) : "amber";
+  const transcriptUrl = buildTranscriptUrl(BACKEND_HTTP_URL, roomId, language);
+
   return (
-    <svg aria-hidden="true" viewBox="0 0 20 20" className="size-5 shrink-0" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-      <path d="M3 8v4h3l4 3V5L6 8H3z" />
-      {muted ? <path d="M13.5 8l4 4M17.5 8l-4 4" /> : <path d="M13.5 7.5a3.5 3.5 0 0 1 0 5M15.5 5a7 7 0 0 1 0 10" />}
-    </svg>
+    <div className="cinema" style={{ "--glow": TINT_VAR[glowTint] } as CSSProperties}>
+      <TopLine
+        roomId={roomId}
+        demo={demo}
+        status={room.status}
+        people={room.participants.length}
+        inviteCopied={inviteCopied}
+        onInvite={onCopyInvite}
+        onLeave={room.leave}
+        readAloud={tts ? { muted: readAloud.muted, toggle: readAloud.toggleMute } : undefined}
+      />
+
+      <section aria-label="People" className="relative z-10 px-3 pb-2 pt-1 sm:pt-3">
+        <PeopleRow
+          participants={room.participants}
+          selfId={selfId}
+          speakingIds={speaking}
+          subscribeLevel={mic.subscribeLevel}
+        />
+      </section>
+
+      <main className="relative flex min-h-0 flex-1 flex-col">
+        <CaptionStage lines={room.lines} size={captionSize} marks={marks} showOriginal={showOriginal}>
+          <EmptyStage
+            alone={room.participants.length <= 1}
+            onInvite={onCopyInvite}
+            copied={inviteCopied}
+          />
+        </CaptionStage>
+      </main>
+
+      <div className="absolute inset-x-0 bottom-0 z-20 flex flex-col items-center gap-2.5 px-3 pb-[max(1rem,env(safe-area-inset-bottom))] sm:pb-6">
+        <div className="flex w-full max-w-xl flex-col gap-2">
+          <ErrorBanner
+            error={room.error}
+            status={room.status}
+            onDismiss={room.clearError}
+            onReconnect={room.reconnect}
+          />
+          {readAloud.unavailable ? (
+            <p
+              role="status"
+              className="glass rounded-lg border-l-4 border-l-amber px-4 py-2 text-base text-fg"
+            >
+              Read aloud unavailable
+            </p>
+          ) : null}
+        </div>
+        <ControlDock
+          mic={<MicControl mic={mic} disabled={!open} />}
+          captionSize={captionSize}
+          onCaptionSize={chooseCaptionSize}
+          transcriptOpen={transcriptOpen}
+          onTranscript={() => setTranscriptOpen((o) => !o)}
+          linesCount={room.lines.length}
+          showOriginal={showOriginal}
+          onShowOriginal={() => setShowOriginal((v) => !v)}
+          onEnd={() => setEndOpen(true)}
+          endDisabled={!open}
+        />
+        <MicStatus mic={mic} disabled={!open} />
+      </div>
+
+      {transcriptOpen ? (
+        <TranscriptDrawer
+          lines={room.lines}
+          marks={marks}
+          highlights={highlights}
+          selfName={selfName}
+          transcriptUrl={transcriptUrl}
+          onClose={() => setTranscriptOpen(false)}
+        />
+      ) : null}
+      {endOpen ? (
+        <EndDialog
+          onLeave={leaveRoom}
+          onEndAll={() => {
+            setEndOpen(false);
+            room.endMeeting();
+          }}
+          onCancel={() => setEndOpen(false)}
+        />
+      ) : null}
+    </div>
   );
 }

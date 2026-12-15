@@ -2,14 +2,7 @@
 
 import { useEffect, useRef } from "react";
 import { recorderMessage } from "@/lib/errorMessages";
-import { useHandsFreeMic } from "@/lib/useHandsFreeMic";
-import type { RecordedAudio } from "@/lib/useRecorder";
-
-type Props = {
-  /** Called once per finished segment; the returned promise keeps "Sending" on screen. */
-  onRecorded: (audio: RecordedAudio) => Promise<void> | void;
-  disabled?: boolean;
-};
+import type { HandsFreeMic } from "@/lib/useHandsFreeMic";
 
 /** Typing in a field or pressing a real button must keep their own Space. */
 function spaceIsFree(target: EventTarget | null): boolean {
@@ -17,30 +10,40 @@ function spaceIsFree(target: EventTarget | null): boolean {
   return !target.closest("input, textarea, select, button, a, summary, [contenteditable='true']");
 }
 
-/**
- * The microphone toggle. All the logic is in `useHandsFreeMic` and `lib/segmenter`; this file is
- * markup only, so it can be restyled freely. Keep: a real button with `aria-pressed`, the
- * live status text (`aria-live`), and the level meter reading from `subscribeLevel`.
- */
-export function MicControl({ onRecorded, disabled = false }: Props) {
-  const mic = useHandsFreeMic(onRecorded, disabled);
-  const { phase, speaking, sending, manual, toggle, subscribeLevel } = mic;
-  const on = phase === "listening";
-  const unavailable = phase === "unsupported";
-  const off = (disabled && !on) || unavailable;
-  const meterRef = useRef<HTMLSpanElement>(null);
+/** The words for what the mic is doing, so the state never depends on colour alone. */
+export function micStatusText(mic: HandsFreeMic, disabled: boolean): string {
+  const on = mic.phase === "listening";
+  const off = (disabled && !on) || mic.phase === "unsupported";
+  if (off && mic.phase !== "unsupported") return "Waiting for the connection";
+  if (mic.phase === "starting") return "Waiting for the microphone";
+  if (on && mic.manual) return "Recording. Tap to send";
+  if (on) return mic.sending ? "Listening. Sending" : "Listening";
+  if (mic.sending) return "Sending";
+  return mic.manual ? "Tap to record a sentence" : "Tap to start listening";
+}
 
-  // The level goes straight to the bar's style: a re-render every 50 ms would be wasteful.
+/**
+ * The microphone toggle, the centrepiece of the control dock. All the logic is in
+ * `useHandsFreeMic` and `lib/segmenter`; this file is markup only. Keep: a real button with
+ * `aria-pressed`, the live status text (`MicStatus`, `aria-live`), and the level halo reading
+ * from `subscribeLevel`. Space toggles the mic from anywhere on the page.
+ */
+export function MicControl({ mic, disabled = false }: { mic: HandsFreeMic; disabled?: boolean }) {
+  const { phase, speaking, toggle, subscribeLevel } = mic;
+  const on = phase === "listening";
+  const off = (disabled && !on) || phase === "unsupported";
+  const haloRef = useRef<HTMLSpanElement>(null);
+
+  // The level goes straight to the halo's style: a re-render every 50 ms would be wasteful.
   useEffect(() => {
     let shown = 0;
     return subscribeLevel((level) => {
       const target = Math.min(1, Math.sqrt(level) * 1.6);
       shown = Math.max(target, shown * 0.8);
-      meterRef.current?.style.setProperty("transform", `scaleX(${shown.toFixed(3)})`);
+      haloRef.current?.style.setProperty("--lvl", shown.toFixed(3));
     });
   }, [subscribeLevel]);
 
-  // Space toggles the mic from anywhere on the page (a focused button handles its own Space).
   const toggleRef = useRef(toggle);
   useEffect(() => {
     toggleRef.current = toggle;
@@ -56,76 +59,61 @@ export function MicControl({ onRecorded, disabled = false }: Props) {
     return () => window.removeEventListener("keydown", onKey);
   }, []);
 
-  const problem = recorderMessage(phase);
-  let status: string;
-  if (off && !unavailable) status = "Waiting for the connection";
-  else if (phase === "starting") status = "Waiting for the microphone";
-  else if (on && manual) status = "Recording. Tap to send";
-  else if (on) status = sending ? "Listening. Sending" : "Listening";
-  else if (sending) status = "Sending";
-  else status = manual ? "Tap to record a sentence" : "Tap to start listening";
-
   return (
-    <div className="flex w-full max-w-[8.75rem] flex-col items-center gap-2">
-      <span
+    <span className="relative flex items-center justify-center" data-mic={on ? "on" : "off"}>
+      <span ref={haloRef} aria-hidden="true" className="mic-halo" />
+      <span aria-hidden="true" className="mic-ring" />
+      <button
+        type="button"
+        disabled={off}
+        aria-pressed={on}
+        aria-label="Microphone"
+        aria-describedby="mic-status"
+        aria-keyshortcuts="Space"
+        onClick={toggle}
         className={
-          "relative flex items-center justify-center rounded-full p-2 transition-colors duration-300 " +
-          (on ? "bg-amber/15 ring-2 ring-amber" : off ? "ring-1 ring-line" : "ring-1 ring-amber/35")
+          "relative flex size-[4.75rem] select-none items-center justify-center rounded-full sm:size-[5.25rem] " +
+          "transition-[background-color,color,transform] duration-200 active:scale-[0.95] " +
+          "disabled:cursor-not-allowed disabled:bg-white/5 disabled:text-muted " +
+          (on
+            ? "bg-amber text-page hover:bg-[#f5b752] " + (speaking ? "scale-[1.05]" : "")
+            : "bg-fg text-page hover:bg-white")
         }
       >
-        <button
-          type="button"
-          disabled={off}
-          aria-pressed={on}
-          aria-describedby="mic-status"
-          aria-keyshortcuts="Space"
-          onClick={toggle}
-          className={
-            // 104 px (120 px from sm up): far above the 44 px minimum, easy to hit on a phone.
-            "flex size-26 select-none flex-col items-center justify-center gap-1 rounded-full " +
-            "bg-amber text-page text-base font-bold leading-tight sm:size-30 " +
-            "shadow-[inset_0_-6px_0_rgb(0_0_0/0.14),inset_0_2px_0_rgb(255_255_255/0.25)] " +
-            "transition-[background-color,color,transform,box-shadow] duration-200 " +
-            "hover:bg-[#f5b752] active:scale-[0.95] " +
-            "disabled:cursor-not-allowed disabled:border-2 disabled:border-dashed disabled:border-line " +
-            "disabled:bg-surface disabled:text-muted disabled:shadow-none " +
-            (on && speaking ? "talk-live scale-[1.04]" : "")
-          }
-        >
-          <MicIcon />
-          <span className="max-w-[5.5rem] text-center">Microphone</span>
-        </button>
-      </span>
-      {/* The level, only while the mic is open. It is decoration: the words below carry the state. */}
-      <span
-        aria-hidden="true"
-        data-testid="mic-meter"
-        className={
-          "h-2 w-28 overflow-hidden rounded-full bg-raised transition-opacity duration-200 " +
-          (on && !manual ? "opacity-100" : "opacity-0")
-        }
-      >
-        <span
-          ref={meterRef}
-          className={
-            "block h-full origin-left rounded-full " + (speaking ? "bg-amber" : "bg-muted")
-          }
-          style={{ transform: "scaleX(0)" }}
-        />
-      </span>
-      {/* The state in words too, so it never depends on colour alone; screen readers hear changes. */}
-      <p id="mic-status" role="status" aria-live="polite" className="min-h-6 text-center text-base leading-snug">
+        <MicIcon />
+      </button>
+    </span>
+  );
+}
+
+/** What the mic is doing, in words, under the dock. Also names the Space shortcut when it is off. */
+export function MicStatus({ mic, disabled = false }: { mic: HandsFreeMic; disabled?: boolean }) {
+  const on = mic.phase === "listening";
+  const problem = recorderMessage(mic.phase);
+  const text = micStatusText(mic, disabled);
+  return (
+    <div className="flex min-h-6 flex-col items-center gap-1">
+      <p id="mic-status" role="status" aria-live="polite" className="text-center text-[0.9375rem] leading-snug">
         {on ? (
           <span className="flex items-center justify-center gap-2 font-bold text-amber">
-            <span aria-hidden="true" className="live-dot size-2.5 rounded-full bg-amber" />
-            {status}
+            <span aria-hidden="true" className="live-dot size-2 rounded-full bg-amber" />
+            {text}
           </span>
         ) : (
-          <span className="text-muted">{status}</span>
+          <span className="text-soft">
+            {text}
+            {!mic.manual && mic.phase === "off" && !disabled ? (
+              <span className="max-sm:hidden">
+                {" "}
+                <span aria-hidden="true">&middot;</span>{" "}
+                <kbd className="rounded border border-white/20 px-1.5 py-px font-sans text-[0.8125rem]">Space</kbd>
+              </span>
+            ) : null}
+          </span>
         )}
       </p>
       {problem ? (
-        <p role="alert" className="max-w-xs text-center text-base text-danger">
+        <p role="alert" className="max-w-xs text-center text-[0.9375rem] text-danger">
           {problem}
         </p>
       ) : null}
@@ -137,8 +125,8 @@ function MicIcon() {
   return (
     <svg
       aria-hidden="true"
-      width="26"
-      height="26"
+      width="30"
+      height="30"
       viewBox="0 0 24 24"
       fill="none"
       stroke="currentColor"
