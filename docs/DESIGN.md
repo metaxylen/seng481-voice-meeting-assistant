@@ -206,7 +206,9 @@ Transcript line format: `[HH:MM:SS] Speaker: text` (time is local time of the ba
 
 ## 9. Latency target
 
-Target (not yet measured): for an utterance of 3 to 5 seconds of speech, the time from the server receiving `utterance` to the last `translation` sent is at most about 3 seconds on a laptop CPU with Whisper `small` (int8) and NLLB-600M, with `MODEL_CONCURRENCY=1`. The fields `timings_ms.stt`, `timings_ms.translate` and `timings_ms.total` exist so task T-28 can measure it. If the target is missed, the fallback order is: use Whisper `base`, then use `MAX_UTTERANCE_SECONDS=15`. The target is a goal, the measured number goes into the evaluation report.
+Target: for an utterance of 3 to 5 seconds of speech, the time from the server receiving `utterance` to the last `translation` sent is at most about 3 seconds on a laptop CPU with Whisper `small` and NLLB-600M, with `MODEL_CONCURRENCY=1`. The fields `timings_ms.stt`, `timings_ms.translate` and `timings_ms.total` exist so task T-28 can measure it. If the target is missed, the fallback order is: use Whisper `base`, then use `MAX_UTTERANCE_SECONDS=15`. The numbers are in `docs/EVALUATION.md`.
+
+Speed set-up (T-32): NLLB runs through CTranslate2 (int8 on CPU, beam size 2, 4 threads) instead of plain transformers, Whisper decodes greedily (`WHISPER_BEAM_SIZE=1`) and, on Apple Silicon only, in float32 (faster than int8 there), and both models are loaded and run once at startup (`WARM_UP_MODELS=1`), so the first utterance is as fast as the rest. On the author's MacBook Pro M4 Pro the median for a 2 to 3 s sentence went from 2061 ms to 740 ms (details in `docs/EVALUATION.md`, "Latency after T-32"). The old transformers translator stays available with `NLLB_ENGINE=transformers`.
 
 ## 10. Configuration (environment variables)
 
@@ -227,10 +229,18 @@ Backend variables are read in `backend/app/config.py` (`Settings`) from the proc
 | `WHISPER_BACKEND` | `faster-whisper` | `faster-whisper` or `mock` |
 | `WHISPER_MODEL` | `small` | Whisper size: `tiny`, `base`, `small`, `medium` |
 | `WHISPER_DEVICE` | `cpu` | `cpu` or `cuda` |
-| `WHISPER_COMPUTE_TYPE` | `int8` | CTranslate2 compute type |
+| `WHISPER_COMPUTE_TYPE` | `float32` on Apple Silicon, `int8` elsewhere | CTranslate2 compute type |
+| `WHISPER_BEAM_SIZE` | `1` | Whisper beam size; 1 is greedy decoding (fastest), 5 was the old value |
+| `WHISPER_CPU_THREADS` | `0` | CPU threads for Whisper; 0 = faster-whisper default |
 | `TRANSLATOR_BACKEND` | `nllb` | `nllb` or `mock` |
 | `NLLB_MODEL` | `facebook/nllb-200-distilled-600M` | Hugging Face model id |
 | `NLLB_DEVICE` | `cpu` | `cpu`, `cuda` or `mps` |
+| `NLLB_ENGINE` | `ctranslate2` | `ctranslate2` (fast; converts the model once, falls back to `transformers` if it cannot load) or `transformers` (plain Hugging Face, slower) |
+| `NLLB_CT2_DIR` | `~/.cache/meeting-translate/nllb-200-distilled-600M-ct2-int8` | Where the converted CTranslate2 model is stored (about 600 MB, created on first start, never in git) |
+| `NLLB_COMPUTE_TYPE` | `int8` | CTranslate2 quantization of the converted model |
+| `NLLB_BEAM_SIZE` | `2` | Translation beam size (CTranslate2 engine) |
+| `NLLB_THREADS` | `4` | CPU threads for one translation (CTranslate2 engine); 0 = CTranslate2 default |
+| `WARM_UP_MODELS` | `1` | `1` loads both models and runs one tiny call at startup (ignored when `MOCK_MODELS=1`) |
 | `SUMMARY_BACKEND` | `auto` | `auto` (Gemini if `GEMINI_API_KEY` set, else extractive), `gemini`, `extractive` |
 | `GEMINI_API_KEY` | empty | Google AI Studio key, optional |
 | `GEMINI_MODEL` | `gemini-4-hydrogen` | Model with a free tier (listed on the Gemini models and pricing pages, checked 2026-12-05) |
