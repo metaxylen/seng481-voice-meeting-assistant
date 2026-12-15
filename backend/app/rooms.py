@@ -1,6 +1,8 @@
 """In-memory rooms, participants and transcript entries (plain Python, no networking)."""
 
+import asyncio
 import time
+from collections import deque
 from collections.abc import Awaitable, Callable
 from dataclasses import dataclass, field
 
@@ -16,6 +18,9 @@ class Participant:
     language: str
     tts: bool
     send: Send
+    viewer: bool = False  # reads captions only (audience phone or the stage)
+    stage: bool = False  # the projector page: a viewer that is not counted in the audience
+    reaction_times: deque[float] = field(default_factory=deque)  # monotonic, for rate limiting
 
 
 @dataclass
@@ -44,16 +49,37 @@ class Room:
     ended: bool = False
     last_activity: float = field(default_factory=time.time)
     _next_id: int = 1
+    # Audience counter throttle and reaction batching state (see app/audience.py).
+    audience_last_sent: float = 0.0
+    audience_task: asyncio.Task | None = None
+    reaction_counts: dict[str, int] = field(default_factory=dict)
+    reaction_task: asyncio.Task | None = None
 
     def add_participant(
-        self, name: str, language: str, tts: bool, send: Send, max_participants: int
+        self,
+        name: str,
+        language: str,
+        tts: bool,
+        send: Send,
+        max_participants: int,
+        viewer: bool = False,
+        stage: bool = False,
     ) -> Participant:
-        wanted = name.strip().casefold()
-        if any(p.name.strip().casefold() == wanted for p in self.participants.values()):
-            raise RoomError(ErrorCode.NAME_TAKEN, "That name is already used in this room.")
-        if len(self.participants) >= max_participants:
-            raise RoomError(ErrorCode.ROOM_FULL, "This room is full.")
-        participant = Participant(f"p_{self._next_id}", name.strip(), language, tts, send)
+        viewer = viewer or stage
+        if not viewer:
+            # Viewers (80 phones and the stage) share names like "Guest" and never take a seat.
+            wanted = name.strip().casefold()
+            if any(
+                p.name.strip().casefold() == wanted
+                for p in self.participants.values()
+                if not p.viewer
+            ):
+                raise RoomError(ErrorCode.NAME_TAKEN, "That name is already used in this room.")
+            if sum(1 for p in self.participants.values() if not p.viewer) >= max_participants:
+                raise RoomError(ErrorCode.ROOM_FULL, "This room is full.")
+        participant = Participant(
+            f"p_{self._next_id}", name.strip(), language, tts and not viewer, send, viewer, stage
+        )
         self._next_id += 1
         self.participants[participant.participant_id] = participant
         return participant
@@ -62,13 +88,38 @@ class Room:
         self.participants.pop(participant_id, None)
 
     def participant_infos(self) -> list[ParticipantInfo]:
+        """The people in the meeting. Viewers are not listed: the audience message counts them."""
         return [
             ParticipantInfo(participant_id=p.participant_id, name=p.name, language=p.language)
             for p in self.participants.values()
+            if not p.viewer
         ]
 
+    def has_stage(self) -> bool:
+        return any(p.stage for p in self.participants.values())
+
+    def stage_languages(self) -> set[str]:
+        """Every language the people in this room read: what the stage can show side by side."""
+        return {p.language for p in self.participants.values() if not p.stage}
+
     def target_languages(self, exclude_id: str) -> set[str]:
-        return {p.language for pid, p in self.participants.items() if pid != exclude_id}
+        """Languages a new utterance must be translated into (once per language)."""
+        languages = {
+            p.language
+            for pid, p in self.participants.items()
+            if pid != exclude_id and not p.stage
+        }
+        if self.has_stage():
+            languages |= self.stage_languages()
+        return languages
+
+    def audience_counts(self) -> tuple[int, dict[str, int]]:
+        """Viewers (not the stage) in total and per language."""
+        by_language: dict[str, int] = {}
+        for p in self.participants.values():
+            if p.viewer and not p.stage:
+                by_language[p.language] = by_language.get(p.language, 0) + 1
+        return sum(by_language.values()), by_language
 
     async def broadcast(self, message: dict, exclude: set[str] | None = None) -> None:
         skip = exclude or set()

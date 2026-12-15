@@ -5,7 +5,10 @@ import re
 from enum import StrEnum
 from typing import Annotated, Literal
 
-from pydantic import BaseModel, Field, TypeAdapter, ValidationError
+from pydantic import BaseModel, Field, TypeAdapter, ValidationError, field_validator
+
+# The fixed reaction set (T-44). The same list lives in frontend/lib/reactions.ts.
+REACTION_EMOJIS: tuple[str, ...] = ("👏", "😂", "😮", "❤️", "🔥")
 
 
 class ErrorCode(StrEnum):
@@ -41,6 +44,11 @@ class JoinMessage(BaseModel):
     name: str
     language: str
     tts: bool = False
+    # An audience viewer reads captions in `language`: no microphone, not a speaker, not
+    # listed in `participants`, not limited by MAX_PARTICIPANTS, counted in `audience`.
+    viewer: bool = False
+    # The projector page: a viewer that gets every language the room uses and is not counted.
+    stage: bool = False
 
 
 class UtteranceMessage(BaseModel):
@@ -59,7 +67,19 @@ class LeaveMessage(BaseModel):
     type: Literal["leave"]
 
 
-ClientMessage = JoinMessage | UtteranceMessage | EndMeetingMessage | LeaveMessage
+class ReactMessage(BaseModel):
+    type: Literal["react"]
+    emoji: str
+
+    @field_validator("emoji")
+    @classmethod
+    def _known_emoji(cls, value: str) -> str:
+        if value not in REACTION_EMOJIS:
+            raise ValueError("unknown emoji")
+        return value
+
+
+ClientMessage = JoinMessage | UtteranceMessage | EndMeetingMessage | LeaveMessage | ReactMessage
 
 _client_adapter: TypeAdapter[ClientMessage] = TypeAdapter(
     Annotated[ClientMessage, Field(discriminator="type")]
@@ -131,6 +151,17 @@ class SummaryMessage(BaseModel):
     action_items: list[str]
     backend: Literal["gemini", "extractive"]
     fallback_reason: Literal["ai_off", "ai_failed"] | None = None
+
+
+class AudienceMessage(BaseModel):
+    type: Literal["audience"] = "audience"
+    total: int
+    by_language: dict[str, int]
+
+
+class ReactionMessage(BaseModel):
+    type: Literal["reaction"] = "reaction"
+    counts: dict[str, int]
 
 
 class MeetingEndedMessage(BaseModel):

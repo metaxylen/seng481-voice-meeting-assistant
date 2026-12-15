@@ -194,35 +194,41 @@ async def process_utterance(
 
     timings = Timings(stt=stt_ms, translate=translate_ms, total=_ms_since(total_start))
     tts_recipients: list[tuple[Participant, str, str]] = []
-    # One failing send never stops the others (and a left participant is simply skipped).
+    deliveries: list[tuple[Participant, dict]] = []
+
+    def caption(participant: Participant, target_language: str) -> dict:
+        # A peer who joined while the models ran has no translation: send the
+        # source text, honestly marked as not translated.
+        translated = target_language != speaker.language and target_language in translations
+        return to_json(
+            TranslationMessage(
+                utterance_id=utterance_id,
+                speaker_id=speaker.participant_id,
+                speaker_name=speaker.name,
+                source_language=speaker.language,
+                target_language=target_language,
+                source_text=text,
+                text=translations.get(target_language, text),
+                translated=translated,
+                ts=ts,
+                timings_ms=timings,
+            )
+        )
+
+    stage_languages = room.stage_languages() - {speaker.language} or {speaker.language}
     for participant in list(room.participants.values()):
         if participant.participant_id == speaker.participant_id:
             continue
-        # A peer who joined while the models ran has no translation: send the
-        # source text, honestly marked as not translated.
-        translated = (
-            participant.language != speaker.language and participant.language in translations
-        )
-        target_text = translations.get(participant.language, text)
-        if participant.tts and translated:
-            tts_recipients.append((participant, participant.language, target_text))
-        await _send_quietly(
-            participant,
-            to_json(
-                TranslationMessage(
-                    utterance_id=utterance_id,
-                    speaker_id=speaker.participant_id,
-                    speaker_name=speaker.name,
-                    source_language=speaker.language,
-                    target_language=participant.language,
-                    source_text=text,
-                    text=target_text,
-                    translated=translated,
-                    ts=ts,
-                    timings_ms=timings,
-                )
-            ),
-        )
+        if participant.stage:
+            # The projector shows two languages side by side: one caption per room language.
+            deliveries += [(participant, caption(participant, lang)) for lang in sorted(stage_languages)]
+            continue
+        message = caption(participant, participant.language)
+        if participant.tts and message["translated"]:
+            tts_recipients.append((participant, participant.language, message["text"]))
+        deliveries.append((participant, message))
+    # All at once, so 80 phones do not wait for each other; one failing send never stops the others.
+    await asyncio.gather(*(_send_quietly(p, m) for p, m in deliveries))
 
     room.entries.append(
         TranscriptEntry(
