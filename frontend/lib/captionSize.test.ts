@@ -60,8 +60,8 @@ describe("loadCaptionSize and saveCaptionSize", () => {
 
 describe("captionTextClass", () => {
   it("keeps the original look for medium", () => {
-    expect(captionTextClass("medium", true)).toContain("sm:text-[2.625rem]");
-    expect(captionTextClass("medium", false)).toContain("sm:text-[1.75rem]");
+    expect(captionTextClass("medium", true)).toContain("sm:text-[2.75rem]");
+    expect(captionTextClass("medium", false)).toContain("sm:text-[1.625rem]");
   });
 
   it("makes large bigger and small smaller than medium", () => {

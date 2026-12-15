@@ -45,8 +45,8 @@ const TEXT_CLASSES: Record<CaptionSize, { newest: string; older: string }> = {
     older: "text-lg leading-snug sm:text-[1.375rem] sm:leading-[1.3]",
   },
   medium: {
-    newest: "text-[1.625rem] leading-[1.22] sm:text-[2.625rem] sm:leading-[1.12] sm:tracking-[-0.01em]",
-    older: "text-xl leading-snug sm:text-[1.75rem] sm:leading-[1.25]",
+    newest: "text-[1.75rem] leading-[1.2] sm:text-[2.75rem] sm:leading-[1.12] sm:tracking-[-0.01em]",
+    older: "text-xl leading-snug sm:text-[1.625rem] sm:leading-[1.25]",
   },
   large: {
     newest: "text-[2rem] leading-[1.18] sm:text-[3.25rem] sm:leading-[1.08] sm:tracking-[-0.01em]",
