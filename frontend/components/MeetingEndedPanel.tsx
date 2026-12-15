@@ -3,13 +3,13 @@
 import { Fragment, useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
 import { Wordmark } from "@/components/BrandMark";
 import { HighlightGroups } from "@/components/Highlights";
-import { SpeakerChip, speakerTint, TINT_BG, TINT_TEXT } from "@/components/SpeakerChip";
+import { MeetingAnalytics } from "@/components/MeetingAnalytics";
+import { SpeakerChip, speakerTint, TINT_TEXT } from "@/components/SpeakerChip";
 import { languageLabel } from "@/lib/languages";
 import { collectHighlights } from "@/lib/highlights";
 import type { ParticipantInfo, SummaryMessage } from "@/lib/protocol";
 import {
   computeMeetingStats,
-  countWords,
   durationParts,
   formatDuration,
   formatLanguages,
@@ -256,19 +256,6 @@ export function MeetingEndedPanel({
   const time = stats ? durationParts(stats.durationSec) : null;
   // Your own lines carry own: true; that name gets your amber chip in the action items.
   const selfName = lines?.find((l) => l.own)?.speakerName;
-  const speakers = useMemo(() => {
-    if (!lines || lines.length === 0) return [];
-    const words = new Map<string, { words: number; own: boolean }>();
-    for (const l of lines) {
-      const entry = words.get(l.speakerName) ?? { words: 0, own: l.own };
-      entry.words += countWords(l.sourceText ?? l.text);
-      words.set(l.speakerName, entry);
-    }
-    const total = [...words.values()].reduce((sum, e) => sum + e.words, 0) || 1;
-    return [...words.entries()]
-      .map(([name, e]) => ({ name, own: e.own, words: e.words, share: e.words / total }))
-      .sort((a, b) => b.words - a.words);
-  }, [lines]);
 
   const recapMarkdown = useMemo(
     () => formatRecapMarkdown({ roomId, summary, lines, stats }),
@@ -397,39 +384,6 @@ export function MeetingEndedPanel({
               </dl>
             </section>
           ) : null}
-
-          {speakers.length > 0 ? (
-            <section aria-labelledby="speakers-title" className="recap-in flex flex-col gap-4 rounded-2xl border border-line px-5 py-5" style={step(7)}>
-              <h2 id="speakers-title" className={sectionTitle}>
-                Who spoke
-              </h2>
-              <ul className="flex flex-col gap-4">
-                {speakers.map((sp) => {
-                  const tint = speakerTint(sp.name, sp.own);
-                  return (
-                    <li key={sp.name} className="flex flex-col gap-2">
-                      <span className="flex items-center gap-2.5">
-                        <SpeakerChip name={sp.name} own={sp.own} size="sm" />
-                        <span className={`font-bold ${TINT_TEXT[tint]}`}>
-                          {sp.name}
-                          {sp.own ? " (you)" : ""}
-                        </span>
-                        <span className="ml-auto text-sm tabular-nums text-muted">
-                          {sp.words} {sp.words === 1 ? "word" : "words"}
-                        </span>
-                      </span>
-                      <span aria-hidden="true" className="h-1.5 overflow-hidden rounded-full bg-raised">
-                        <span
-                          className={`bridge-line block h-full rounded-full ${TINT_BG[tint]}`}
-                          style={{ ...step(8), width: `${Math.max(4, Math.round(sp.share * 100))}%` }}
-                        />
-                      </span>
-                    </li>
-                  );
-                })}
-              </ul>
-            </section>
-          ) : null}
         </div>
 
         <div
@@ -470,6 +424,10 @@ export function MeetingEndedPanel({
             Leave
           </button>
         </div>
+
+        {lines && lines.length > 0 ? (
+          <MeetingAnalytics lines={lines} className="max-lg:order-5 lg:col-span-2 lg:row-start-3 lg:mt-6" />
+        ) : null}
       </main>
     </div>
   );

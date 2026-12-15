@@ -3,6 +3,7 @@ import type {
   ParticipantInfo,
   ServerMessage,
   SummaryMessage,
+  Timings,
   TtsAudioMessage,
 } from "@/lib/protocol";
 
@@ -17,6 +18,8 @@ export type SubtitleLine = {
   /** What the speaker actually said, when `text` is a translation. */
   sourceText?: string;
   sourceLanguage?: string;
+  /** Milliseconds the backend spent on this line (speech to text, translation, total). Only on lines heard from others. */
+  timings?: Timings;
 };
 
 export type SocketStatus = "connecting" | "open" | "closed";
@@ -105,6 +108,7 @@ export function roomReducer(state: RoomState, action: RoomAction): RoomState {
             language: msg.target_language,
             sourceText: msg.translated ? msg.source_text : undefined,
             sourceLanguage: msg.source_language,
+            timings: msg.timings_ms,
           },
         ],
       };
