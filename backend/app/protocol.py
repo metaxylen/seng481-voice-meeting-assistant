@@ -51,6 +51,20 @@ class UtteranceMessage(BaseModel):
     duration_ms: int
 
 
+class TestUtteranceMessage(BaseModel):
+    """The pre-join check: a sentence run through the real pipeline, answered to the sender only."""
+
+    __test__ = False  # pytest: the name starts with "Test" but this is not a test class
+
+    type: Literal["test_utterance"]
+    utterance_id: str
+    mime_type: str
+    audio_b64: str
+    duration_ms: int
+    language: str
+    target_languages: list[str] = Field(default_factory=list, max_length=4)
+
+
 class EndMeetingMessage(BaseModel):
     type: Literal["end_meeting"]
 
@@ -59,7 +73,9 @@ class LeaveMessage(BaseModel):
     type: Literal["leave"]
 
 
-ClientMessage = JoinMessage | UtteranceMessage | EndMeetingMessage | LeaveMessage
+ClientMessage = (
+    JoinMessage | UtteranceMessage | TestUtteranceMessage | EndMeetingMessage | LeaveMessage
+)
 
 _client_adapter: TypeAdapter[ClientMessage] = TypeAdapter(
     Annotated[ClientMessage, Field(discriminator="type")]
@@ -114,6 +130,19 @@ class TranslationMessage(BaseModel):
     text: str
     translated: bool
     ts: float
+    timings_ms: Timings
+
+
+class TestResultMessage(BaseModel):
+    """Answer to `test_utterance`: what was heard and how it reads in each requested language."""
+
+    __test__ = False
+
+    type: Literal["test_result"] = "test_result"
+    utterance_id: str
+    language: str
+    text: str
+    translations: dict[str, str]
     timings_ms: Timings
 
 

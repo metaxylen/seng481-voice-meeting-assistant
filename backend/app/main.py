@@ -7,7 +7,9 @@ from fastapi.middleware.cors import CORSMiddleware
 
 from app.config import Settings, get_settings
 from app.pipeline import process_utterance
+from app.precheck import process_test_utterance
 from app.protocol import (
+    _ROOM_ID_RE,
     EndMeetingMessage,
     ErrorCode,
     ErrorMessage,
@@ -18,6 +20,7 @@ from app.protocol import (
     ParticipantsMessage,
     ProtocolError,
     SummaryMessage,
+    TestUtteranceMessage,
     UtteranceMessage,
     parse_client_message,
     to_json,
@@ -42,6 +45,12 @@ def _task_done(tasks: set[asyncio.Task]):
             logger.error("background task failed", exc_info=task.exception())
 
     return callback
+
+
+def _spawn(tasks: set[asyncio.Task], coro) -> None:
+    task = asyncio.create_task(coro)
+    tasks.add(task)
+    task.add_done_callback(_task_done(tasks))
 
 
 async def send_json(websocket: WebSocket, message: dict) -> None:
@@ -186,8 +195,13 @@ async def websocket_loop(websocket: WebSocket, services: Services) -> None:
             else:
                 error = None
 
+            if error is None and isinstance(msg, TestUtteranceMessage):
+                # The pre-join check works before and after joining and never touches a room.
+                _spawn(tasks, process_test_utterance(websocket.send_json, msg, services))
+                continue
+
             if room is None:
-                # Not joined yet: only a valid join gets through.
+                # Not joined yet: only a valid join (or the test above) gets through.
                 if error is None and isinstance(msg, JoinMessage):
                     result = await _handle_join(websocket, services, msg)
                     if result is not None:
@@ -267,6 +281,22 @@ def create_app(settings: Settings | None = None, services: Services | None = Non
             media_type="text/plain; charset=utf-8",
             headers={"Content-Disposition": f'attachment; filename="{filename}"'},
         )
+
+    @app.get("/rooms/{room_id}/peek")
+    def peek(room_id: str) -> dict:
+        """Who is in a room, for the ready screen. Names and languages only; creates nothing."""
+        if not _ROOM_ID_RE.fullmatch(room_id):
+            raise HTTPException(status_code=400, detail="room id is not valid")
+        room = services.rooms.get(room_id)
+        return {
+            "room_id": room_id,
+            "exists": room is not None,
+            "ended": room.ended if room is not None else False,
+            "participants": [
+                {"name": p.name, "language": p.language}
+                for p in (room.participants.values() if room is not None else [])
+            ],
+        }
 
     @app.websocket("/ws")
     async def ws_endpoint(websocket: WebSocket) -> None:
