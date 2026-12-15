@@ -5,7 +5,7 @@ import re
 from enum import StrEnum
 from typing import Annotated, Literal
 
-from pydantic import BaseModel, Field, TypeAdapter, ValidationError
+from pydantic import BaseModel, Field, StrictBool, TypeAdapter, ValidationError
 
 
 class ErrorCode(StrEnum):
@@ -76,8 +76,20 @@ class LeaveMessage(BaseModel):
     type: Literal["leave"]
 
 
+class SpeakingMessage(BaseModel):
+    """The sender's microphone heard speech start (active) or stop (T-42)."""
+
+    type: Literal["speaking"]
+    active: StrictBool
+
+
 ClientMessage = (
-    JoinMessage | UtteranceMessage | TestUtteranceMessage | EndMeetingMessage | LeaveMessage
+    JoinMessage
+    | UtteranceMessage
+    | TestUtteranceMessage
+    | EndMeetingMessage
+    | LeaveMessage
+    | SpeakingMessage
 )
 
 _client_adapter: TypeAdapter[ClientMessage] = TypeAdapter(
@@ -154,6 +166,9 @@ class TtsAudioMessage(BaseModel):
     utterance_id: str
     mime_type: str = "audio/mpeg"
     audio_b64: str
+    # Dubbing (T-45): whose words these are and which of the dubbing voices reads them.
+    speaker_id: str | None = None
+    voice: int | None = None
 
 
 class SummaryMessage(BaseModel):
@@ -163,6 +178,15 @@ class SummaryMessage(BaseModel):
     action_items: list[str]
     backend: Literal["gemini", "extractive"]
     fallback_reason: Literal["ai_off", "ai_failed"] | None = None
+
+
+class SpeakingStatusMessage(BaseModel):
+    """Relayed to everyone else in the room so they see who is talking before the caption."""
+
+    type: Literal["speaking"] = "speaking"
+    participant_id: str
+    name: str
+    active: bool
 
 
 class MeetingEndedMessage(BaseModel):

@@ -20,6 +20,7 @@ from app.protocol import (
 from app.rooms import Participant, Room, TranscriptEntry
 from app.services import Services
 from app.stt import AudioDecodeError
+from app.tts import voice_for_speaker
 
 logger = logging.getLogger(__name__)
 
@@ -72,7 +73,10 @@ def _ms_since(start: float) -> int:
 
 
 async def _send_tts(
-    services: Services, utterance_id: str, recipients: list[tuple[Participant, str, str]]
+    services: Services,
+    utterance_id: str,
+    recipients: list[tuple[Participant, str, str]],
+    speaker: Participant | None = None,
 ) -> None:
     """Read translations aloud for the participants who asked for it (T-24).
 
@@ -83,12 +87,16 @@ async def _send_tts(
     synthesizer = services.synthesizer
     if synthesizer is None or not recipients:
         return
+    # Dubbing (T-45): each speaker keeps one voice for the whole meeting.
+    voices = services.settings.dub_voice_list
+    voice_id = voice_for_speaker(speaker.participant_id, voices) if speaker else None
+    voice_index = voices.index(voice_id) if voice_id in voices else None
     audio_by_language: dict[str, str | None] = {}
     for participant, language, text in recipients:
         if language not in audio_by_language:
             try:
                 # a network call, not a model: it does not need the model semaphore
-                audio = await asyncio.to_thread(synthesizer.synthesize, text, language)
+                audio = await asyncio.to_thread(synthesizer.synthesize, text, language, voice_id)
                 audio_by_language[language] = base64.b64encode(audio).decode() if audio else None
             except Exception:  # TtsError or anything else: no audio
                 logger.exception("text-to-speech failed for utterance %s", utterance_id)
@@ -99,7 +107,11 @@ async def _send_tts(
                 participant,
                 to_json(
                     TtsAudioMessage(
-                        utterance_id=utterance_id, mime_type="audio/mpeg", audio_b64=audio_b64
+                        utterance_id=utterance_id,
+                        mime_type="audio/mpeg",
+                        audio_b64=audio_b64,
+                        speaker_id=speaker.participant_id if speaker else None,
+                        voice=voice_index,
                     )
                 ),
             )
@@ -236,4 +248,4 @@ async def process_utterance(
         )
     )
     room.touch()
-    await _send_tts(services, utterance_id, tts_recipients)
+    await _send_tts(services, utterance_id, tts_recipients, speaker)

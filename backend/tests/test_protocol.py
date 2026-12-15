@@ -143,3 +143,22 @@ def test_parse_test_utterance_needs_a_language():
             )
         )
     assert exc.value.code == ErrorCode.BAD_MESSAGE
+
+
+def test_parse_speaking_ok():
+    from app.protocol import SpeakingMessage
+
+    msg = parse_client_message(json.dumps({"type": "speaking", "active": True}))
+    assert isinstance(msg, SpeakingMessage)
+    assert msg.active is True
+
+
+def test_speaking_status_serialises():
+    from app.protocol import SpeakingStatusMessage
+
+    assert to_json(SpeakingStatusMessage(participant_id="p_1", name="Ayse", active=False)) == {
+        "type": "speaking",
+        "participant_id": "p_1",
+        "name": "Ayse",
+        "active": False,
+    }

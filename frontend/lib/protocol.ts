@@ -50,6 +50,9 @@ export type TtsAudioMessage = {
   utterance_id: string;
   mime_type: string;
   audio_b64: string;
+  /** Dubbing (T-45): whose words these are, and which dubbing voice reads them. */
+  speaker_id?: string | null;
+  voice?: number | null;
 };
 
 export type SummaryMessage = {
@@ -72,6 +75,14 @@ export type TestResultMessage = {
   timings_ms: Timings;
 };
 
+/** Someone else's microphone heard speech start or stop (T-42). Never about yourself. */
+export type SpeakingMessage = {
+  type: "speaking";
+  participant_id: string;
+  name: string;
+  active: boolean;
+};
+
 export type MeetingEndedMessage = { type: "meeting_ended" };
 
 export type ErrorMessage = {
@@ -89,6 +100,7 @@ export type ServerMessage =
   | TestResultMessage
   | TtsAudioMessage
   | SummaryMessage
+  | SpeakingMessage
   | MeetingEndedMessage
   | ErrorMessage;
 
@@ -134,6 +146,7 @@ const FIELD_CHECKS: Record<string, Record<string, (v: unknown) => boolean>> = {
   },
   tts_audio: { utterance_id: isStr, mime_type: isStr, audio_b64: isStr },
   summary: { language: isStr, text: isStr, action_items: isStrArray },
+  speaking: { participant_id: isStr, name: isStr, active: isBool },
   meeting_ended: {},
   error: { code: isStr, message: isStr, utterance_id: isStrOrNull },
 };
@@ -208,6 +221,10 @@ export function buildTestUtteranceMessage(
 
 export function buildEndMeetingMessage(): string {
   return JSON.stringify({ type: "end_meeting" });
+}
+
+export function buildSpeakingMessage(active: boolean): string {
+  return JSON.stringify({ type: "speaking", active });
 }
 
 export function buildLeaveMessage(): string {

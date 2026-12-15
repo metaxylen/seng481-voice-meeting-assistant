@@ -135,6 +135,7 @@ Language codes are lower-case two-letter codes from `languages.py`: `tr`, `en`, 
 | `test_utterance` | `utterance_id: str`, `mime_type: str`, `audio_b64: str`, `duration_ms: int`, `language: str`, `target_languages: str[]` (default `[]`, at most 4) | The pre-join check (section 12, "Ready screen"). Allowed before `join` only, never counts as a bad attempt. Limited per socket so one person cannot fill the shared model queue for a whole room: one test at a time (`test_busy`), five tests in total (`test_limit`, failed tests count, refusals do not), none once the socket has joined (`test_after_join`). Runs the same limits, Whisper and NLLB as `utterance`, but `language` says what the person speaks and `target_languages` what to translate into (the speaker's own language is skipped). Answered only to the sender with `test_result`; no room is created or touched and nothing is stored, so a test never reaches a transcript, a highlight or a summary. Errors are the `utterance` ones (`audio_empty`, `audio_too_large`, `no_speech`, `stt_failed`, `translation_failed`) plus `unsupported_language`, `test_busy`, `test_limit` and `test_after_join`, each with the `utterance_id`. |
 | `end_meeting` | none | Any participant can end the meeting; the server replies with `summary` to everyone. |
 | `leave` | none | Clean exit; the server also treats a socket close as `leave`. |
+| `speaking` | `active: bool` | Your microphone heard speech start (`true`) or stop (`false`). Only changes are relayed; a new `true` within 0.3 s of the last one is dropped (T-42). |
 
 ### Server to client
 
@@ -145,8 +146,9 @@ Language codes are lower-case two-letter codes from `languages.py`: `tr`, `en`, 
 | `transcript` | `utterance_id`, `speaker_id`, `speaker_name`, `language`, `text`, `ts` | the speaker only |
 | `translation` | `utterance_id`, `speaker_id`, `speaker_name`, `source_language`, `target_language`, `source_text`, `text`, `translated: bool`, `ts`, `timings_ms: {stt: int, translate: int, total: int}` | every participant except the speaker |
 | `test_result` | `utterance_id`, `language` (spoken), `text` (what Whisper heard), `translations: {lang: text}` (one entry per requested target), `timings_ms: {stt, translate, total}` | the sender of the `test_utterance` only |
-| `tts_audio` | `utterance_id`, `mime_type` (`audio/mpeg`), `audio_b64` | participants who joined with `tts: true` (Phase 3) |
+| `tts_audio` | `utterance_id`, `mime_type` (`audio/mpeg`), `audio_b64`, `speaker_id`, `voice` (index of the dubbing voice, T-45) | participants who joined with `tts: true` (Phase 3) |
 | `summary` | `language`, `text`, `action_items: str[]`, `backend` (`gemini` or `extractive`), `fallback_reason` (`ai_off`, `ai_failed` or null: why the summary is extractive) | each participant, in their own language, after `end_meeting` |
+| `speaking` | `participant_id`, `name`, `active` | everyone except the speaker, when someone's speech starts or stops, and `active: false` when a speaker leaves mid-sentence (T-42). The UI shows "Name is speaking" until that person's next `translation` arrives. |
 | `meeting_ended` | none | everyone, right after `end_meeting` is accepted and before `summary` |
 | `error` | `code: str`, `message: str`, `utterance_id: str or null` | the client that caused it |
 
@@ -259,6 +261,7 @@ Backend variables are read in `backend/app/config.py` (`Settings`) from the proc
 | `TTS_BACKEND` | `off` | `off`, `elevenlabs`, `mock` |
 | `ELEVENLABS_API_KEY` | empty | ElevenLabs key, optional, local `.env` only |
 | `ELEVENLABS_VOICE_ID` | `JBFqnCBsd6RMkjVDRZzb` | The one pre-made voice ("George" in the ElevenLabs quickstart) |
+| `ELEVENLABS_DUB_VOICE_IDS` | George, Sarah, Brian, Charlotte (default voices) | Dubbing (T-45): one voice per speaker in join order, kept for the meeting; empty means everyone gets `ELEVENLABS_VOICE_ID` |
 | `ELEVENLABS_MODEL_ID` | `eleven_flash_v2_5` | Low-latency model that covers Turkish and English |
 | `HF_HOME` | Hugging Face default | Optional: where models are cached |
 

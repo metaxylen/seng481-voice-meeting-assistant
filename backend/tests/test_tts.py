@@ -81,3 +81,30 @@ def test_empty_text_makes_no_request(fake_elevenlabs):
     assert synth.synthesize("", "en") == b""
     assert synth.synthesize("   ", "en") == b""
     assert fake_elevenlabs.tts.calls == []
+
+
+def test_voice_for_speaker_follows_join_order_and_wraps():
+    from app.tts import voice_for_speaker
+
+    voices = ["a", "b", "c"]
+    assert voice_for_speaker("p_1", voices) == "a"
+    assert voice_for_speaker("p_3", voices) == "c"
+    assert voice_for_speaker("p_4", voices) == "a"
+    assert voice_for_speaker("p_2", voices) == voice_for_speaker("p_2", voices)
+    assert voice_for_speaker("p_1", []) is None
+    assert voice_for_speaker("guest", voices) in voices
+
+
+def test_dub_voice_list_falls_back_to_the_single_voice():
+    s = Settings(_env_file=None, ELEVENLABS_DUB_VOICE_IDS="", ELEVENLABS_VOICE_ID="solo")
+    assert s.dub_voice_list == ["solo"]
+    s = Settings(_env_file=None, ELEVENLABS_DUB_VOICE_IDS=" x, y ,")
+    assert s.dub_voice_list == ["x", "y"]
+    assert len(Settings(_env_file=None).dub_voice_list) == 4
+
+
+def test_elevenlabs_synthesizer_uses_the_requested_voice(fake_elevenlabs):
+    synth = ElevenLabsSynthesizer("key", "default-voice", "model")
+    synth.synthesize("hi", "en", "other-voice")
+    synth.synthesize("hi", "en")
+    assert [c["voice_id"] for c in fake_elevenlabs.tts.calls] == ["other-voice", "default-voice"]

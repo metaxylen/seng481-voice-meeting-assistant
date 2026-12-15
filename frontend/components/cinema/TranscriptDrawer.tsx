@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useRef, useState } from "react";
+import { DubbedBadge } from "@/components/DubbedBadge";
 import { HighlightList, KIND_LABEL, KindIcon, KindTally } from "@/components/Highlights";
 import { initials, speakerTint, TINT_TEXT } from "@/components/SpeakerChip";
 import { CloseIcon, CopyIcon, DownloadIcon, SearchIcon } from "@/components/cinema/icons";
@@ -44,6 +45,7 @@ type Tab = "transcript" | "highlights";
 export function TranscriptDrawer({
   lines,
   marks,
+  dubbing,
   highlights,
   selfName,
   transcriptUrl,
@@ -51,6 +53,8 @@ export function TranscriptDrawer({
 }: {
   lines: SubtitleLine[];
   marks: ReadonlyMap<string, HighlightKind>;
+  /** The caption being read aloud now (T-45). */
+  dubbing?: { lineId: string; label: string | null } | null;
   highlights: Highlight[];
   selfName?: string;
   transcriptUrl: string;
@@ -284,6 +288,7 @@ export function TranscriptDrawer({
                           {KIND_LABEL[mark]}
                         </span>
                       ) : null}
+                      {dubbing && dubbing.lineId === line.id ? <DubbedBadge label={dubbing.label} /> : null}
                       <button
                         type="button"
                         onClick={() => void copyLine(line)}

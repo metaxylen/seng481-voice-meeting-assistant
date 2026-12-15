@@ -6,12 +6,19 @@ export type PlayFn = (src: string) => Promise<void>;
  * One <audio> element at a time. `play` resolves when the clip ends or is stopped and
  * rejects when the browser cannot play it (for example the mock backend's fake bytes).
  */
-export function createAudioPlayer(): { play: PlayFn; stop: () => void } {
+export function createAudioPlayer(): {
+  play: PlayFn;
+  stop: () => void;
+  /** Volume 0..1 for the clip playing now and the ones after it (ducking, T-45). */
+  duck: (level: number) => void;
+} {
   let current: HTMLAudioElement | null = null;
+  let volume = 1;
 
   function play(src: string): Promise<void> {
     return new Promise((resolve, reject) => {
       const audio = new Audio(src);
+      audio.volume = volume;
       current = audio;
       const finish = (failed: boolean) => {
         if (current === audio) current = null;
@@ -29,7 +36,12 @@ export function createAudioPlayer(): { play: PlayFn; stop: () => void } {
     current?.pause();
   }
 
-  return { play, stop };
+  function duck(level: number): void {
+    volume = Math.min(1, Math.max(0, level));
+    if (current) current.volume = volume;
+  }
+
+  return { play, stop, duck };
 }
 
 const defaultPlayer = typeof window === "undefined" ? null : createAudioPlayer();
@@ -40,13 +52,20 @@ function defaultPlay(src: string): Promise<void> {
 
 /** Plays clips in arrival order, one at a time, so two close sentences never overlap. */
 export class AudioQueue {
-  private waiting: string[] = [];
+  private waiting: Array<{ src: string; id: string | null }> = [];
   private playing = false;
 
-  constructor(private readonly play: PlayFn = defaultPlay) {}
+  /**
+   * `onNowPlaying` hears the id of the clip that starts (given to `enqueue`) and null when the
+   * queue goes quiet; the room uses it to badge the caption being dubbed (T-45).
+   */
+  constructor(
+    private readonly play: PlayFn = defaultPlay,
+    private readonly onNowPlaying?: (id: string | null) => void,
+  ) {}
 
-  enqueue(src: string): void {
-    this.waiting.push(src);
+  enqueue(src: string, id: string | null = null): void {
+    this.waiting.push({ src, id });
     this.next();
   }
 
@@ -62,11 +81,15 @@ export class AudioQueue {
 
   private next(): void {
     if (this.playing) return;
-    const src = this.waiting.shift();
-    if (src === undefined) return;
+    const clip = this.waiting.shift();
+    if (clip === undefined) {
+      this.onNowPlaying?.(null);
+      return;
+    }
     this.playing = true;
+    this.onNowPlaying?.(clip.id);
     // A clip that fails to play must not block the ones after it.
-    this.play(src)
+    this.play(clip.src)
       .catch(() => undefined)
       .finally(() => {
         this.playing = false;

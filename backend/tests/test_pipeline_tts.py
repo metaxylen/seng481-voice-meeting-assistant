@@ -22,7 +22,7 @@ def services_with(synthesizer):
 
 
 class BoomSynthesizer:
-    def synthesize(self, text, language):
+    def synthesize(self, text, language, voice_id=None):
         raise TtsError("quota exceeded")
 
 
@@ -79,3 +79,26 @@ def test_no_tts_for_untranslated_same_language_peer():
     run(room, speaker, make_msg(), services_with(MockSynthesizer()))
     assert types(peer_msgs) == ["translation"]
     assert peer_msgs[0]["translated"] is False
+
+
+def test_each_speaker_gets_their_own_voice():
+    room = Room("demo")
+    ayse, _ = add(room, "Ayse", "tr")
+    _, bob_msgs = add(room, "Bob", "en", tts=True)
+    cem, _ = add(room, "Cem", "tr")
+    synth = MockSynthesizer()
+    services = services_with(synth)
+    voices = services.settings.dub_voice_list
+
+    run(room, ayse, make_msg(utterance_id="u1"), services)
+    run(room, cem, make_msg(utterance_id="u2"), services)
+    run(room, ayse, make_msg(utterance_id="u3"), services)
+
+    # Ayse joined first and Cem third: voices 0 and 2, and Ayse keeps hers.
+    assert synth.voices == [voices[0], voices[2], voices[0]]
+    audio = [m for m in bob_msgs if m["type"] == "tts_audio"]
+    assert [(m["speaker_id"], m["voice"]) for m in audio] == [
+        (ayse.participant_id, 0),
+        (cem.participant_id, 2),
+        (ayse.participant_id, 0),
+    ]

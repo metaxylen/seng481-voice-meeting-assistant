@@ -46,10 +46,20 @@ class Settings(BaseSettings):
     elevenlabs_api_key: str = ""
     elevenlabs_voice_id: str = "JBFqnCBsd6RMkjVDRZzb"
     elevenlabs_model_id: str = "eleven_flash_v2_5"
+    # Dubbing (T-45): one voice per speaker, in join order. Default voices George, Sarah,
+    # Brian and Charlotte (male, female, male, female). Empty: everyone gets ELEVENLABS_VOICE_ID.
+    elevenlabs_dub_voice_ids: str = (
+        "JBFqnCBsd6RMkjVDRZzb,EXAVITQu4vr4xnSDxMaL,nPczCjzI2devNBz1zQrb,XB0fDUnXU5powFXDhCwa"
+    )
 
     @property
     def allowed_origins_list(self) -> list[str]:
         return [o.strip() for o in self.allowed_origins.split(",") if o.strip()]
+
+    @property
+    def dub_voice_list(self) -> list[str]:
+        voices = [v.strip() for v in self.elevenlabs_dub_voice_ids.split(",") if v.strip()]
+        return voices or [self.elevenlabs_voice_id]
 
     @property
     def supported_language_codes(self) -> list[str]:

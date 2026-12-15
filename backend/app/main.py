@@ -20,6 +20,8 @@ from app.protocol import (
     MeetingEndedMessage,
     ParticipantsMessage,
     ProtocolError,
+    SpeakingMessage,
+    SpeakingStatusMessage,
     SummaryMessage,
     TestUtteranceMessage,
     UtteranceMessage,
@@ -33,6 +35,9 @@ from app.summary import summarize_meeting
 from app.transcript_export import render_transcript_txt
 
 MAX_BAD_ATTEMPTS = 5
+# A new "speaking: true" from the same person is relayed at most this often (T-42), so a
+# microphone that flickers between speech and silence cannot flood the room.
+SPEAKING_MIN_INTERVAL_S = 0.3
 
 logger = logging.getLogger(__name__)
 
@@ -138,6 +143,31 @@ async def _end_meeting(room: Room, requester: Participant, services: Services) -
             logger.debug("summary send to %s failed", participant.participant_id)
 
 
+class _SpeakingRelay:
+    """Per-connection state for T-42: relay only real changes, and throttle repeated starts."""
+
+    def __init__(self) -> None:
+        self.active = False
+        self.last_start = float("-inf")
+
+    def accept(self, active: bool, now: float) -> bool:
+        if active == self.active:
+            return False
+        if active and now - self.last_start < SPEAKING_MIN_INTERVAL_S:
+            return False
+        self.active = active
+        if active:
+            self.last_start = now
+        return True
+
+
+async def _relay_speaking(room: Room, speaker: Participant, active: bool) -> None:
+    message = SpeakingStatusMessage(
+        participant_id=speaker.participant_id, name=speaker.name, active=active
+    )
+    await room.broadcast(to_json(message), exclude={speaker.participant_id})
+
+
 async def _handle_join(websocket: WebSocket, services: Services, msg: JoinMessage):
     """Try to join. Returns (room, participant) on success, or None after sending an error."""
     settings = services.settings
@@ -205,6 +235,7 @@ async def websocket_loop(websocket: WebSocket, services: Services) -> None:
     room: Room | None = None
     participant_id: str | None = None
     bad_attempts = 0
+    speaking = _SpeakingRelay()
     tasks: set[asyncio.Task] = set()  # keeps utterance tasks referenced until they finish
     test_task: asyncio.Task | None = None  # the pre-join check in flight on this socket
     tests_started = 0
@@ -275,6 +306,12 @@ async def websocket_loop(websocket: WebSocket, services: Services) -> None:
                 task = asyncio.create_task(process_utterance(room, speaker, msg, services))
                 tasks.add(task)
                 task.add_done_callback(_task_done(tasks))
+            elif isinstance(msg, SpeakingMessage):
+                speaker = room.participants.get(participant_id)
+                if speaker is None:
+                    return
+                if not room.ended and speaking.accept(msg.active, time.monotonic()):
+                    await _relay_speaking(room, speaker, msg.active)
             elif isinstance(msg, EndMeetingMessage):
                 speaker = room.participants.get(participant_id)
                 if speaker is None:
@@ -286,6 +323,11 @@ async def websocket_loop(websocket: WebSocket, services: Services) -> None:
         pass
     finally:
         if room is not None and participant_id is not None:
+            speaker = room.participants.get(participant_id)
+            if speaking.active and speaker is not None and not room.ended:
+                # Someone who leaves mid-sentence must not stay "speaking" on other screens.
+                speaking.active = False
+                await _relay_speaking(room, speaker, False)
             room.remove_participant(participant_id)
             room.touch()
             await _announce_participants(room)

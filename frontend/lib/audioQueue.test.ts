@@ -66,3 +66,27 @@ describe("toDataUrl", () => {
     ).toBe("data:audio/mpeg;base64,QUJD");
   });
 });
+
+describe("AudioQueue now playing (T-45)", () => {
+  it("reports the id of each clip as it starts and null when the queue is done", async () => {
+    const player = fakePlayer();
+    const seen: Array<string | null> = [];
+    const queue = new AudioQueue(player.play, (id) => seen.push(id));
+    queue.enqueue("a", "u1");
+    queue.enqueue("b", "u2");
+    expect(seen).toEqual(["u1"]);
+    await player.finish();
+    expect(seen).toEqual(["u1", "u2"]);
+    await player.finish();
+    expect(seen).toEqual(["u1", "u2", null]);
+  });
+
+  it("works without ids", async () => {
+    const player = fakePlayer();
+    const seen: Array<string | null> = [];
+    const queue = new AudioQueue(player.play, (id) => seen.push(id));
+    queue.enqueue("a");
+    expect(seen).toEqual([null]);
+    expect(player.calls).toEqual(["a"]);
+  });
+});

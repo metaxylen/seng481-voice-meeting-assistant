@@ -1,6 +1,7 @@
 "use client";
 
 import { Fragment, type CSSProperties } from "react";
+import { DubbedBadge } from "@/components/DubbedBadge";
 import { speakerTint, TINT_TEXT } from "@/components/SpeakerChip";
 import { KIND_LABEL, KindIcon } from "@/components/Highlights";
 import { TINT_VAR } from "@/components/cinema/tint";
@@ -46,6 +47,7 @@ export function CaptionStage({
   size,
   marks,
   showOriginal = true,
+  dubbing,
   children,
 }: {
   lines: SubtitleLine[];
@@ -53,6 +55,8 @@ export function CaptionStage({
   marks?: ReadonlyMap<string, HighlightKind>;
   /** Show the speaker's own words under the translation. */
   showOriginal?: boolean;
+  /** The caption being read aloud now (T-45): its line id and the voice label for the badge. */
+  dubbing?: { lineId: string; label: string | null } | null;
   /** The empty state, shown while nobody has spoken. */
   children?: React.ReactNode;
 }) {
@@ -104,6 +108,7 @@ export function CaptionStage({
                         {KIND_LABEL[mark]}
                       </span>
                     ) : null}
+                    {dubbing && dubbing.lineId === line.id ? <DubbedBadge label={dubbing.label} /> : null}
                   </p>
                   <p className="cap-text">
                     <Words text={line.text} />

@@ -70,6 +70,8 @@ export function useDemoRoom(): RoomApi {
     ended: state.ended,
     error: state.error,
     ttsQueue: state.ttsQueue,
+    speakers: state.speakers,
+    setSpeaking: noop,
     sendUtterance,
     endMeeting,
     leave: noop,

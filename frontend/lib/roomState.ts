@@ -24,6 +24,18 @@ export type SubtitleLine = {
 
 export type SocketStatus = "connecting" | "open" | "closed";
 
+/**
+ * Someone else who is talking right now (T-42). `speaking`: their microphone hears them;
+ * `finishing`: they stopped and their caption is on its way. Removed when the caption arrives.
+ */
+export type SpeakerActivity = {
+  participantId: string;
+  name: string;
+  phase: "speaking" | "finishing";
+  /** Milliseconds (Date.now) when this phase began; lets the UI drop stale entries. */
+  since: number;
+};
+
 export type RoomState = {
   status: SocketStatus;
   selfId: string | null;
@@ -33,6 +45,7 @@ export type RoomState = {
   ended: boolean;
   error: ErrorMessage | null;
   ttsQueue: TtsAudioMessage[];
+  speakers: SpeakerActivity[];
 };
 
 export type RoomAction =
@@ -50,11 +63,25 @@ export const initialRoomState: RoomState = {
   ended: false,
   error: null,
   ttsQueue: [],
+  speakers: [],
 };
+
+const keepPresent = (speakers: SpeakerActivity[], participants: ParticipantInfo[]) =>
+  speakers.filter((s) => participants.some((p) => p.participant_id === s.participantId));
+
+const without = (speakers: SpeakerActivity[], participantId: string) =>
+  speakers.filter((s) => s.participantId !== participantId);
 
 /** One place that turns server messages into UI state (live socket and demo mode). */
 export function roomReducer(state: RoomState, action: RoomAction): RoomState {
-  if (action.type === "status") return { ...state, status: action.status };
+  if (action.type === "status") {
+    // A dropped connection hears nothing more, so nobody can still be shown as talking.
+    return {
+      ...state,
+      status: action.status,
+      speakers: action.status === "open" ? state.speakers : [],
+    };
+  }
   if (action.type === "clearError") return { ...state, error: null };
   if (action.type === "localError") {
     return {
@@ -75,10 +102,37 @@ export function roomReducer(state: RoomState, action: RoomAction): RoomState {
         ...state,
         selfId: msg.participant_id,
         participants: msg.participants,
+        speakers: keepPresent(state.speakers, msg.participants),
         error: null,
       };
     case "participants":
-      return { ...state, participants: msg.participants };
+      return {
+        ...state,
+        participants: msg.participants,
+        speakers: keepPresent(state.speakers, msg.participants),
+      };
+    case "speaking": {
+      if (state.ended) return state;
+      const rest = without(state.speakers, msg.participant_id);
+      const known = rest.length !== state.speakers.length;
+      if (msg.active) {
+        const entry: SpeakerActivity = {
+          participantId: msg.participant_id,
+          name: msg.name,
+          phase: "speaking",
+          since: Date.now(),
+        };
+        return { ...state, speakers: [...rest, entry] };
+      }
+      if (!known) return state;
+      const entry: SpeakerActivity = {
+        participantId: msg.participant_id,
+        name: msg.name,
+        phase: "finishing",
+        since: Date.now(),
+      };
+      return { ...state, speakers: [...rest, entry] };
+    }
     case "transcript":
       return {
         ...state,
@@ -97,6 +151,8 @@ export function roomReducer(state: RoomState, action: RoomAction): RoomState {
     case "translation":
       return {
         ...state,
+        // Their caption has landed: the "is speaking" line makes way for it.
+        speakers: without(state.speakers, msg.speaker_id),
         lines: [
           ...state.lines,
           {
@@ -119,7 +175,7 @@ export function roomReducer(state: RoomState, action: RoomAction): RoomState {
     case "summary":
       return { ...state, summary: msg };
     case "meeting_ended":
-      return { ...state, ended: true };
+      return { ...state, ended: true, speakers: [] };
     case "error":
       return { ...state, error: msg };
   }
