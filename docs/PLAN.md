@@ -101,17 +101,14 @@ Priority: **Must** = core pipeline, rooms, subtitles, transcript, CI, evaluation
 | T-36 | Home and join screen redesign | 6 | Must | T-21 | IN PROGRESS | Alparslan | fix/join-redesign | 2026-12-15 |
 | T-37 | Room screen redesign from real products | 6 | Must | T-21 | IN PROGRESS | Alparslan | fix/room-design | 2026-12-15 |
 | T-38 | Faster translation (target under 2 s per sentence) | 6 | Must | T-10 | IN PROGRESS | Alparslan | fix/faster-translation | 2026-12-15 |
-| T-39 | Stage mode: projector screen with giant live captions | 6 | Should | T-37 | TODO | - | - | - |
-| T-40 | Join from a phone with a QR code | 6 | Should | T-33 | TODO | - | - | - |
+| T-39 | Stage mode: projector screen with giant live captions and live audience counter | 6 | Must | T-37 | TODO | - | - | - |
+| T-40 | The whole audience joins from their phones (QR, 80 people) | 6 | Must | T-33 | TODO | - | - | - |
 | T-41 | Live AI meeting assistant panel | 6 | Should | T-18 | TODO | - | - | - |
 | T-42 | "Who is talking" live indicators | 6 | Should | T-35 | TODO | - | - | - |
 | T-43 | Meeting analytics on the recap (talk time, languages, pace) | 6 | Should | T-19 | TODO | - | - | - |
-| T-44 | Meeting minutes as a designed PDF | 6 | Could | T-18 | TODO | - | - | - |
+| T-44 | Live emoji reactions from phones on the stage | 6 | Should | T-39, T-40 | TODO | - | - | - |
 | T-45 | Dubbing mode: each speaker heard in a distinct translated voice | 6 | Could | T-25 | TODO | - | - | - |
-| T-46 | Subtitle files: SRT and WebVTT, bilingual | 6 | Could | T-16 | TODO | - | - | - |
-| T-47 | Installable phone app (PWA) | 6 | Could | T-36 | TODO | - | - | - |
-| T-48 | Launch trailer video for the demo opening | 6 | Should | T-36, T-37 | TODO | - | - | - |
-| T-49 | End-to-end browser test with a fake microphone in CI | 6 | Should | T-35 | TODO | - | - | - |
+| T-46 | Launch trailer video for the demo opening | 6 | Should | T-36, T-37 | TODO | - | - | - |
 
 ## Phases and parallel work
 
@@ -123,7 +120,7 @@ Priority: **Must** = core pipeline, rooms, subtitles, transcript, CI, evaluation
 | 3 Text-to-speech | ElevenLabs read-aloud | T-23 can start right after T-02, even during Phase 1; T-24 after T-10; T-25 after T-24 |
 | 4 Evaluation | WER, BLEU, latency, report | T-26, T-27 start as soon as T-05 and T-06 are DONE; T-28 after T-10 and T-26; T-29 last |
 | 5 Demo | Integration test, script, checklist, rehearsal | T-30, then T-31 |
-| 6 Wow | Features and polish that make the demo memorable | T-35 to T-38 run now; T-40, T-41, T-43, T-44, T-46 start any time (new files, plug-in notes); T-39, T-42, T-45, T-47, T-49 after their dependency; T-48 last |
+| 6 Wow | What the 80 people in the room see and use: the audience joins on their phones, giant captions on the projector, live reactions, an AI assistant | T-35 to T-38 run now; T-39, T-40, T-41, T-43 start any time (new files, plug-in notes); T-42 after T-35; T-44 after T-39 and T-40; T-45 any time; T-46 last |
 
 Interface summary used by many tasks (details in each task):
 
@@ -1428,9 +1425,9 @@ The first plan is done, but the plan was only a draft: the product is judged by 
 
 **Files:** `backend/app/translate.py`, `stt.py`, `config.py`, `services.py`, requirements, `docs/EVALUATION.md`, `docs/TECH-NOTES.md`.
 
-### T-39: Stage mode: projector screen with giant live captions
+### T-39: Stage mode: projector screen with giant live captions and live audience counter
 
-**Goal:** a page made for the projector. The class watches the meeting on the big screen: huge captions, the speaker's name and colour, the original and its translation side by side (two languages at once), new lines sliding in, a soft "listening" pulse when someone talks, the room's QR code (T-40) in a corner. It joins the room as a silent viewer: no microphone, it does not appear as a speaker.
+**Goal:** a page made for the projector. A live counter shows the audience reading along by language ("52 reading in Türkçe · 23 in English · 5 in Deutsch"), updating as phones join (T-40). The class watches the meeting on the big screen: huge captions, the speaker's name and colour, the original and its translation side by side (two languages at once), new lines sliding in, a soft "listening" pulse when someone talks, the room's QR code (T-40) in a corner. It joins the room as a silent viewer: no microphone, it does not appear as a speaker.
 
 **Depends on:** T-37 (styling), works on main today. **Workstream:** D.
 
@@ -1448,9 +1445,9 @@ The first plan is done, but the plan was only a draft: the product is judged by 
 
 **Definition of done:** stage page works live; the viewer is not counted as a speaker; screenshots and GIF in the PR; row set to `DONE` after merge.
 
-### T-40: Join from a phone with a QR code
+### T-40: The whole audience joins from their phones (QR, 80 people)
 
-**Goal:** during the demo the professor scans a QR code on the projector, the join page opens on their phone with the room filled in, they pick their language and read the meeting live on their own phone.
+**Goal:** during the presentation the whole room (about 80 people) scans a QR code on the projector; a light "audience" join page opens on each phone (room filled in, pick a language, optional name, no microphone), and everyone reads the meeting live on their own phone in their own language. This is the moment the audience experiences the product instead of watching it.
 
 **Depends on:** T-33 (HTTPS tunnel for phones). **Workstream:** D.
 
@@ -1460,6 +1457,8 @@ The first plan is done, but the plan was only a draft: the product is judged by 
 
 **Steps:**
 - [ ] The QR encodes the public tunnel URL when the page runs behind the T-33 tunnel and the local network address otherwise; show the URL as text under it.
+- [ ] Audience members join as viewers (no microphone, not listed as speakers; `join` gains `viewer: bool`, shared with T-39), and `max_participants` no longer limits viewers.
+- [ ] Load test before the demo: a script opens 80 viewer WebSockets across three languages against the real backend and measures that every viewer gets each translation within 1 s of the first one (translation runs once per language, so 80 viewers must not slow the pipeline); put the numbers in the PR.
 - [ ] Test on two real phones (one iPhone, one Android) through the tunnel: scan, join, read captions in a different language than the speaker.
 
 **Verify:** lint, test, build; a phone photo or screen recording of the scan and the live captions on the phone in the PR.
@@ -1508,15 +1507,15 @@ The first plan is done, but the plan was only a draft: the product is judged by 
 
 **Verify:** lint, test, build; recap screenshots at 390 px and 1440 px after a demo meeting.
 
-### T-44: Meeting minutes as a designed PDF
+### T-44: Live emoji reactions from phones on the stage
 
-**Goal:** one click on the recap gives a designed, printable meeting record: title, date, participants and their languages, the AI summary, decisions, action items, highlights, the full bilingual transcript. It should look like a document a company would send, not a printout of a web page.
+**Goal:** audience phones (T-40) get a row of reaction buttons (👏 😂 😮 ❤️ 🔥); every tap floats up on the projector stage (T-39) like a live stream, with a burst when many people react at once. Eighty people reacting together makes the room part of the demo.
 
-**Depends on:** T-18. **Workstream:** C or D.
+**Depends on:** T-39, T-40. **Workstream:** B and D.
 
-**Files:** Create `frontend/app/room/[roomId]/minutes/page.tsx` styled for print (`@media print`, A4) or a backend endpoint `GET /rooms/{id}/minutes.pdf` (name the library and why); tests for the content builder.
+**Files:** backend: a `react` client message (`emoji` from a fixed list) relayed to stage viewers as `reaction` (`emoji`, `count` batched every 250 ms per room, rate-limited per sender), tests; frontend: `frontend/components/Reactions.tsx` (phone buttons) and `ReactionLayer.tsx` (stage overlay, CSS animation, `prefers-reduced-motion` shows a counter instead), tests for the batching logic; `docs/DESIGN.md` section 6.
 
-**Verify:** checks pass; the PDF from a demo meeting attached to the PR.
+**Verify:** checks pass; a load script sends 80 reactions per second for 10 s without lag on the stage; a GIF of the stage with reactions in the PR.
 
 ### T-45: Dubbing mode: each speaker heard in a distinct translated voice
 
@@ -1528,27 +1527,7 @@ The first plan is done, but the plan was only a draft: the product is judged by 
 
 **Verify:** checks pass; a short video with two speakers and two distinct dubbed voices.
 
-### T-46: Subtitle files: SRT and WebVTT, bilingual
-
-**Goal:** the transcript downloads as real subtitle files (`.srt`, `.vtt`), optionally bilingual (original above, translation below), so a recording of the meeting can carry them.
-
-**Depends on:** T-16. **Workstream:** C.
-
-**Files:** `backend/app/transcript_export.py`, `backend/app/main.py` (`?format=txt|srt|vtt&bilingual=1`), tests; a format menu next to "Download transcript" (plug-in note if T-37 is still running).
-
-**Verify:** checks pass; the files open in VLC over a screen recording of a demo meeting (screenshot in the PR).
-
-### T-47: Installable phone app (PWA)
-
-**Goal:** on a phone, "Add to Home Screen" installs Meeting Translate with its own icon and splash, opens full screen without the browser bar, and keeps the screen awake during a meeting (Wake Lock API).
-
-**Depends on:** T-36. **Workstream:** D.
-
-**Files:** `frontend/app/manifest.ts`, icons in `frontend/public/`, a small wake-lock hook with tests.
-
-**Verify:** checks pass; screenshots of the installed app on a real phone (home screen icon and the full-screen room).
-
-### T-48: Launch trailer video for the demo opening
+### T-46: Launch trailer video for the demo opening
 
 **Goal:** a 30 to 45 s product trailer shown before the live demo: the problem (people who do not share a language), the product in motion (real screen recordings of the new screens), the numbers from `docs/EVALUATION.md`, the team. Make it feel like a product launch.
 
@@ -1558,15 +1537,6 @@ The first plan is done, but the plan was only a draft: the product is judged by 
 
 **Verify:** the video plays on the demo laptop and the projector; linked from `docs/DEMO.md`.
 
-### T-49: End-to-end browser test with a fake microphone in CI
-
-**Goal:** a real test of the whole product: two Playwright browsers join one room, a WAV is fed as the microphone, the caption and its translation must appear in the other browser, End meeting must show the recap. Runs in CI with mock models.
-
-**Depends on:** T-35. **Workstream:** All.
-
-**Files:** Create `frontend/e2e/` (Playwright config and tests, `--use-fake-device-for-media-stream --use-file-for-fake-audio-capture`), a CI job in `.github/workflows/ci.yml`.
-
-**Verify:** the CI job is green on a PR and fails when the caption does not arrive (show one red run in the PR).
 
 ---
 
