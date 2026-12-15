@@ -1,6 +1,7 @@
 import asyncio
 import logging
 import time
+from contextlib import asynccontextmanager
 
 from fastapi import FastAPI, HTTPException, Response, WebSocket, WebSocketDisconnect
 from fastapi.middleware.cors import CORSMiddleware
@@ -236,11 +237,36 @@ async def websocket_loop(websocket: WebSocket, services: Services) -> None:
             services.rooms.delete_if_empty(room.room_id)
 
 
+async def _warm_up_models(services: Services) -> None:
+    """Load both models and run one tiny call each, so the first utterance is not slow.
+
+    Runs before the server accepts connections. A failure is logged, not fatal: the models
+    still load lazily on the first utterance, as before.
+    """
+    for model in (services.transcriber, services.translator):
+        warm_up = getattr(model, "warm_up", None)
+        if warm_up is None:
+            continue
+        start = time.perf_counter()
+        try:
+            await asyncio.to_thread(warm_up)
+        except Exception:
+            logger.exception("warm-up of %s failed", type(model).__name__)
+        else:
+            logger.info("%s ready in %.1f s", type(model).__name__, time.perf_counter() - start)
+
+
 def create_app(settings: Settings | None = None, services: Services | None = None) -> FastAPI:
     settings = settings or get_settings()
     services = services or build_services(settings)
 
-    app = FastAPI(title="Meeting Translate")
+    @asynccontextmanager
+    async def lifespan(_app: FastAPI):
+        if settings.warm_up_models and not settings.mock_models:
+            await _warm_up_models(services)
+        yield
+
+    app = FastAPI(title="Meeting Translate", lifespan=lifespan)
     app.state.services = services
     app.add_middleware(
         CORSMiddleware,

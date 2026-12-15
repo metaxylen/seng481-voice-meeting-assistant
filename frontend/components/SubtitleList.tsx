@@ -11,6 +11,8 @@ import {
   type SubtitleViewMode,
 } from "@/lib/subtitles";
 import type { SubtitleLine } from "@/lib/roomState";
+import { CAPTION_SIZES, captionTextClass } from "@/lib/captionSize";
+import { useCaptionSize } from "@/lib/useCaptionSize";
 
 const VIEW_MODES: ReadonlyArray<{ id: SubtitleViewMode; label: string }> = [
   { id: "both", label: "All" },
@@ -33,6 +35,7 @@ export function SubtitleList({
   const [viewMode, setViewMode] = useState<SubtitleViewMode>("both");
   const [searchOpen, setSearchOpen] = useState(false);
   const [copiedId, setCopiedId] = useState<string | null>(null);
+  const [captionSize, chooseCaptionSize] = useCaptionSize();
 
   const visibleLines = useMemo(() => filterSubtitleLines(lines, query), [lines, query]);
   const isFiltering = query.trim().length > 0;
@@ -133,6 +136,31 @@ export function SubtitleList({
                     }
                   >
                     {mode.label}
+                  </button>
+                );
+              })}
+            </div>
+            <div
+              role="group"
+              aria-label="Caption size"
+              className="flex items-center rounded-full border border-line bg-surface p-1"
+            >
+              {CAPTION_SIZES.map((size) => {
+                const active = captionSize === size.id;
+                return (
+                  <button
+                    key={size.id}
+                    type="button"
+                    aria-pressed={active}
+                    aria-label={size.name}
+                    title={size.name}
+                    onClick={() => chooseCaptionSize(size.id)}
+                    className={
+                      "min-h-11 min-w-11 rounded-full px-2 text-base font-bold transition-colors " +
+                      (active ? "bg-fg text-page" : "text-soft hover:text-fg")
+                    }
+                  >
+                    {size.label}
                   </button>
                 );
               })}
@@ -274,9 +302,7 @@ export function SubtitleList({
                     "col-start-2 mt-1 font-bold [overflow-wrap:anywhere] transition-[color,font-size] duration-500 " +
                     tone +
                     " " +
-                    (newest
-                      ? "text-[1.75rem] leading-[1.2] sm:text-[2.75rem] sm:leading-[1.12] sm:tracking-[-0.01em]"
-                      : "text-xl leading-snug sm:text-[1.625rem] sm:leading-[1.25]")
+                    captionTextClass(captionSize, newest)
                   }
                 >
                   {primaryText}
