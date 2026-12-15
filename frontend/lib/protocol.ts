@@ -64,6 +64,19 @@ export type SummaryMessage = {
 
 export type MeetingEndedMessage = { type: "meeting_ended" };
 
+/** Viewers in the room, in total and per language code. Sent when viewers come and go. */
+export type AudienceMessage = {
+  type: "audience";
+  total: number;
+  by_language: Record<string, number>;
+};
+
+/** A batch of audience reactions (every 250 ms), for the stage: how many of each emoji. */
+export type ReactionMessage = {
+  type: "reaction";
+  counts: Record<string, number>;
+};
+
 export type ErrorMessage = {
   type: "error";
   code: string;
@@ -79,6 +92,8 @@ export type ServerMessage =
   | TtsAudioMessage
   | SummaryMessage
   | MeetingEndedMessage
+  | AudienceMessage
+  | ReactionMessage
   | ErrorMessage;
 
 type Rec = Record<string, unknown>;
@@ -88,6 +103,8 @@ const isBool = (v: unknown) => typeof v === "boolean";
 const isArr = (v: unknown) => Array.isArray(v);
 const isObj = (v: unknown) => typeof v === "object" && v !== null;
 const isStrOrNull = (v: unknown) => v === null || isStr(v);
+const isCountMap = (v: unknown) =>
+  isObj(v) && !isArr(v) && Object.values(v as Rec).every((n) => isNum(n) && Number.isFinite(n));
 const isStrArray = (v: unknown) => isArr(v) && (v as unknown[]).every(isStr);
 const isParticipants = (v: unknown) =>
   isArr(v) &&
@@ -113,6 +130,8 @@ const FIELD_CHECKS: Record<string, Record<string, (v: unknown) => boolean>> = {
   tts_audio: { utterance_id: isStr, mime_type: isStr, audio_b64: isStr },
   summary: { language: isStr, text: isStr, action_items: isStrArray },
   meeting_ended: {},
+  audience: { total: isNum, by_language: isCountMap },
+  reaction: { counts: isCountMap },
   error: { code: isStr, message: isStr, utterance_id: isStrOrNull },
 };
 
@@ -134,11 +153,15 @@ export function parseServerMessage(raw: string): ServerMessage | null {
   return data as ServerMessage;
 }
 
+/** How a client joins: a speaker (default), an audience viewer, or the projector stage. */
+export type JoinRole = "speaker" | "viewer" | "stage";
+
 export function buildJoinMessage(
   roomId: string,
   name: string,
   language: string,
   tts: boolean,
+  role: JoinRole = "speaker",
 ): string {
   return JSON.stringify({
     type: "join",
@@ -146,7 +169,14 @@ export function buildJoinMessage(
     name,
     language,
     tts,
+    // Only sent when set, so the speaker message stays exactly as before.
+    ...(role === "viewer" ? { viewer: true } : {}),
+    ...(role === "stage" ? { stage: true } : {}),
   });
+}
+
+export function buildReactMessage(emoji: string): string {
+  return JSON.stringify({ type: "react", emoji });
 }
 
 export function buildUtteranceMessage(

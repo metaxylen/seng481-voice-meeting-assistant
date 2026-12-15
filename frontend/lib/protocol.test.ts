@@ -3,6 +3,7 @@ import {
   buildEndMeetingMessage,
   buildJoinMessage,
   buildLeaveMessage,
+  buildReactMessage,
   buildUtteranceMessage,
   parseServerMessage,
 } from "@/lib/protocol";
@@ -99,5 +100,41 @@ describe("message builders", () => {
   it("builds end_meeting and leave", () => {
     expect(JSON.parse(buildEndMeetingMessage())).toEqual({ type: "end_meeting" });
     expect(JSON.parse(buildLeaveMessage())).toEqual({ type: "leave" });
+  });
+});
+
+describe("audience and reaction messages", () => {
+  it("parses audience counts", () => {
+    const msg = parseServerMessage(
+      JSON.stringify({ type: "audience", total: 80, by_language: { tr: 52, en: 23, de: 5 } }),
+    );
+    expect(msg).toMatchObject({ type: "audience", total: 80 });
+  });
+
+  it("rejects an audience message with a bad count map", () => {
+    expect(parseServerMessage('{"type":"audience","total":1,"by_language":{"tr":"x"}}')).toBeNull();
+    expect(parseServerMessage('{"type":"audience","total":1,"by_language":[1]}')).toBeNull();
+    expect(parseServerMessage('{"type":"audience","by_language":{}}')).toBeNull();
+  });
+
+  it("parses reaction batches", () => {
+    expect(parseServerMessage('{"type":"reaction","counts":{"🔥":4,"👏":1}}')).toMatchObject({
+      type: "reaction",
+      counts: { "🔥": 4, "👏": 1 },
+    });
+    expect(parseServerMessage('{"type":"reaction"}')).toBeNull();
+  });
+
+  it("builds viewer and stage joins, and leaves the speaker join unchanged", () => {
+    expect(JSON.parse(buildJoinMessage("hall", "Guest", "de", false, "viewer"))).toMatchObject({
+      viewer: true,
+    });
+    const stage = JSON.parse(buildJoinMessage("hall", "Stage", "tr", false, "stage"));
+    expect(stage.stage).toBe(true);
+    expect("viewer" in JSON.parse(buildJoinMessage("hall", "Ayse", "tr", false))).toBe(false);
+  });
+
+  it("builds a react message", () => {
+    expect(JSON.parse(buildReactMessage("🔥"))).toEqual({ type: "react", emoji: "🔥" });
   });
 });
