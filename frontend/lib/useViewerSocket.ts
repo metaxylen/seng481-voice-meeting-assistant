@@ -84,6 +84,9 @@ export function useViewerSocket({
       if (msg.type === "meeting_ended") fatal = true;
       if (msg.type === "error" && isFatalJoinError(msg.code)) fatal = true;
       dispatch({ type: "server", msg, at: Date.now() });
+      // The server keeps a refused socket open: close it so the page shows the problem
+      // (and the Try again button) instead of waiting for captions that will never come.
+      if (fatal && msg.type === "error") ws.close();
     };
     ws.onclose = () => {
       if (disposed || leavingRef.current) return;
