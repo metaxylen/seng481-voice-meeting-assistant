@@ -16,8 +16,8 @@ Whisper), so start the backend as
 
     MOCK_MODELS=1 SUPPORTED_LANGUAGES=tr,en,de uvicorn app.main:app --port 8000
 
-and run ``python -m eval.run_load --url ws://localhost:8000/ws --viewers 80``. Pass ``--wav`` to
-send a real recording when the backend runs real models. Exit code 0 means every check passed.
+and run ``python -m eval.run_load --url ws://localhost:8000/ws --viewers 80``. Pass ``--wav-tr`` and
+``--wav-en`` to send real recordings when the backend runs real models. Exit code 0 means every check passed.
 """
 
 import argparse
@@ -157,8 +157,12 @@ async def open_speaker(url: str, room: str, name: str, language: str):
 async def run(args: argparse.Namespace) -> dict:
     room = f"load-{uuid.uuid4().hex[:8]}"
     viewers = [Viewer(i, lang) for i, lang in enumerate(language_plan(args.viewers))]
-    audio = Path(args.wav).read_bytes() if args.wav else b"hello"
-    mime = "audio/wav" if args.wav else "audio/webm"
+    # Real recordings for a backend with real models; otherwise mock audio bytes.
+    audio = {
+        "tr": Path(args.wav_tr).read_bytes() if args.wav_tr else b"hello",
+        "en": Path(args.wav_en).read_bytes() if args.wav_en else b"hello",
+    }
+    mime = "audio/wav" if (args.wav_tr or args.wav_en) else "audio/webm"
 
     stage = Stage()
     stage_joined = asyncio.Event()
@@ -183,7 +187,8 @@ async def run(args: argparse.Namespace) -> dict:
     # 2. captions: the two speakers take turns
     sent: dict[str, float] = {}
     for n in range(args.utterances):
-        ws = speakers["tr" if n % 2 == 0 else "en"][0]
+        speaker_language = "tr" if n % 2 == 0 else "en"
+        ws = speakers[speaker_language][0]
         utterance_id = str(uuid.uuid4())
         sent[utterance_id] = time.perf_counter()
         await ws.send(
@@ -192,7 +197,7 @@ async def run(args: argparse.Namespace) -> dict:
                     "type": "utterance",
                     "utterance_id": utterance_id,
                     "mime_type": mime,
-                    "audio_b64": base64.b64encode(audio).decode(),
+                    "audio_b64": base64.b64encode(audio[speaker_language]).decode(),
                     "duration_ms": 3000,
                 }
             )
@@ -357,7 +362,8 @@ def main() -> int:
     parser.add_argument("--reactions-per-second", type=float, default=80.0)
     parser.add_argument("--reaction-seconds", type=float, default=10.0)
     parser.add_argument("--timeout", type=float, default=30.0, help="seconds to wait for one caption")
-    parser.add_argument("--wav", help="send this recording instead of mock audio (real models)")
+    parser.add_argument("--wav-tr", help="Turkish recording for the tr speaker (real models)")
+    parser.add_argument("--wav-en", help="English recording for the en speaker (real models)")
     parser.add_argument("--output", help="write the numbers as JSON to this file")
     args = parser.parse_args()
 

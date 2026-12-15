@@ -75,3 +75,20 @@ Open items:
 - Small test: 20 synthetic clips (one Turkish voice) and 30 sentences, M4 Pro on a busy CPU, no browser, network or text-to-speech; human recordings are still to come.
 
 **Takeaway:** On a laptop CPU the pipeline is fast enough for live subtitles with Whisper `small`, and Turkish speech recognition is the weakest part.
+
+## Audience load test (80 phones, 2026-12-15)
+
+`backend/eval/run_load.py` opens a stage, two speakers (tr and en) and 80 viewer WebSockets (52 tr, 23 en, 5 de, the split of the stage counter example) against a running backend. Viewers join over 5 s, six captions are sent (speakers take turns), then every viewer taps a reaction every second for 10 s (80 per second in total), then one phone sends 40 taps at once. Run: `python -m eval.run_load --url ws://localhost:8000/ws --viewers 80` (exit code 0 = all checks passed). Same Apple M4 Pro machine, client and server on one laptop, so network time is not included.
+
+| Check | Mock models (`MOCK_MODELS=1`) | Real models (Whisper small + NLLB, 4 captions) |
+| --- | --- | --- |
+| Viewers that missed, doubled or got a wrong-language caption | 0 | 0 |
+| Spread between first and last viewer receiving one caption (median / max) | 4.4 ms / 5.2 ms | 1.3 ms / 1.5 ms |
+| Send to last viewer (median / max) | 7.8 ms / 8.5 ms | 1804 ms / 1931 ms (the pipeline itself: STT and translation) |
+| `audience` messages to the stage while 80 joined over 5 s | 11 broadcasts, smallest gap 499 ms, last says 80 = 52 / 23 / 5 | 11 broadcasts, smallest gap 500 ms, last says 80 |
+| Reactions sent / received by the stage | 798 / 798 (79.8 and 78.9 per second) | 400 / 400 (80.0 and 76.8 per second) |
+| Reaction batches, gap between them (median / min) | 261 ms / 250 ms | 263 ms / 251 ms |
+| One phone sending 40 taps at once | 5 accepted | 5 accepted |
+| Errors | 0 | 0 |
+
+Reading: the 80 viewers add a few milliseconds, not seconds: translation runs once per language (two translations per caption here, not 80), and the delivery to 80 sockets is concurrent, so every viewer has the caption within 5 ms of the first one (the target was 1 s). The real-model latency is the model time of one caption and does not depend on the number of viewers. Limit of this test: all clients are on the same machine; over a tunnel to real phones the spread will include each phone's network, which this script cannot measure.
