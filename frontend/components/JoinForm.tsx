@@ -91,7 +91,7 @@ export function JoinForm() {
     if (found.name) return nameRef.current?.focus();
 
     saveJoinInfo({ roomId, name, language, tts });
-    router.push("/room/" + encodeURIComponent(roomId));
+    router.push("/ready/" + encodeURIComponent(roomId));
   }
 
   return (

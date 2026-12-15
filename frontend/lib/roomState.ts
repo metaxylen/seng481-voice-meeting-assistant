@@ -108,6 +108,8 @@ export function roomReducer(state: RoomState, action: RoomAction): RoomState {
           },
         ],
       };
+    case "test_result": // only the ready screen reads it, on its own socket
+      return state;
     case "tts_audio":
       return { ...state, ttsQueue: [...state.ttsQueue, msg] };
     case "summary":

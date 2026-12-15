@@ -3,6 +3,7 @@ import {
   buildEndMeetingMessage,
   buildJoinMessage,
   buildLeaveMessage,
+  buildTestUtteranceMessage,
   buildUtteranceMessage,
   parseServerMessage,
 } from "@/lib/protocol";
@@ -99,5 +100,42 @@ describe("message builders", () => {
   it("builds end_meeting and leave", () => {
     expect(JSON.parse(buildEndMeetingMessage())).toEqual({ type: "end_meeting" });
     expect(JSON.parse(buildLeaveMessage())).toEqual({ type: "leave" });
+  });
+});
+
+describe("test_result and test_utterance", () => {
+  const result = {
+    type: "test_result",
+    utterance_id: "t1",
+    language: "tr",
+    text: "Merhaba",
+    translations: { en: "Hello" },
+    timings_ms: { stt: 900, translate: 300, total: 1200 },
+  };
+
+  it("parses a test_result", () => {
+    const msg = parseServerMessage(JSON.stringify(result));
+    expect(msg?.type).toBe("test_result");
+  });
+
+  it("rejects a test_result with a non-string translation or missing timings", () => {
+    expect(
+      parseServerMessage(JSON.stringify({ ...result, translations: { en: 3 } })),
+    ).toBeNull();
+    expect(parseServerMessage(JSON.stringify({ ...result, translations: ["en"] }))).toBeNull();
+    expect(parseServerMessage(JSON.stringify({ ...result, timings_ms: { stt: 1 } }))).toBeNull();
+  });
+
+  it("builds a test_utterance with the same audio fields as an utterance", () => {
+    const msg = JSON.parse(buildTestUtteranceMessage("t1", "audio/webm", "AAAA", 900, "tr", ["en"]));
+    expect(msg).toEqual({
+      type: "test_utterance",
+      utterance_id: "t1",
+      mime_type: "audio/webm",
+      audio_b64: "AAAA",
+      duration_ms: 900,
+      language: "tr",
+      target_languages: ["en"],
+    });
   });
 });
