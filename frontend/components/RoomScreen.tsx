@@ -8,7 +8,7 @@ import { ErrorBanner } from "@/components/ErrorBanner";
 import { HighlightsRail, HighlightsStrip } from "@/components/Highlights";
 import { MeetingEndedPanel } from "@/components/MeetingEndedPanel";
 import { ParticipantList } from "@/components/ParticipantList";
-import { PushToTalkButton } from "@/components/PushToTalkButton";
+import { MicControl } from "@/components/MicControl";
 import { SubtitleList } from "@/components/SubtitleList";
 import { blobToBase64 } from "@/lib/audio";
 import { AudioQueue, createAudioPlayer, toDataUrl } from "@/lib/audioQueue";
@@ -32,7 +32,7 @@ const STATUS_TEXT = {
   closed: "Offline",
 } as const;
 
-// Quiet secondary actions in the top bar; the talk button is the only loud control.
+// Quiet secondary actions in the top bar; the mic button is the only loud control.
 const quietButton =
   "flex min-h-11 min-w-11 items-center justify-center gap-2 rounded-lg border border-line px-3 text-base " +
   "font-bold text-soft transition-colors hover:border-muted hover:bg-raised hover:text-fg md:px-4";
@@ -177,7 +177,7 @@ export function RoomScreen({
     }
   }
 
-  async function onRecorded(audio: RecordedAudio) {
+  async function onRecorded(audio: RecordedAudio): Promise<void> {
     const b64 = await blobToBase64(audio.blob);
     room.sendUtterance(b64, audio.mimeType, audio.durationMs);
   }
@@ -310,7 +310,7 @@ export function RoomScreen({
               <div className="lg:hidden">
                 <HighlightsStrip highlights={highlights} onSelect={showCaption} selfName={selfName} />
               </div>
-              {/* Talk button in the centre (thumb reach on phones), End meeting out of the way. */}
+              {/* Mic button in the centre (thumb reach on phones), End meeting out of the way. */}
               <div className="grid grid-cols-[1fr_auto_1fr] items-center gap-3">
                 <p className="hidden text-base text-muted md:block">
                   You speak <span className="font-bold text-soft">{languageLabel(language)}</span>.
@@ -318,7 +318,7 @@ export function RoomScreen({
                   Everyone reads you in theirs.
                 </p>
                 <span aria-hidden="true" className="md:hidden" />
-                <PushToTalkButton onRecorded={onRecorded} disabled={room.status !== "open"} />
+                <MicControl onRecorded={onRecorded} disabled={room.status !== "open"} />
                 <button
                   type="button"
                   onClick={onEndClick}

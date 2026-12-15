@@ -21,4 +21,4 @@ Open `http://localhost:3000/room/demo?demo=1`. A scripted conversation (`lib/dem
 - `lib/protocol.ts`: message types and builders (wire format is snake_case).
 - `lib/roomState.ts`: the reducer that turns server messages into UI state.
 - `lib/useRoomSocket.ts`: owns the WebSocket; `lib/useDemoRoom.ts` is its scripted twin.
-- `components/`: `JoinForm`, `RoomScreen`, `SubtitleList`, `PushToTalkButton`, `ParticipantList`, `ErrorBanner`.
+- `components/`: `JoinForm`, `RoomScreen`, `SubtitleList`, `MicControl`, `ParticipantList`, `ErrorBanner`.

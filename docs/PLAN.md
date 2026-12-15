@@ -97,6 +97,18 @@ Priority: **Must** = core pipeline, rooms, subtitles, transcript, CI, evaluation
 | T-29 | Evaluation report: table and slide | 4 | Must | T-26, T-27, T-28 | DONE | Alparslan | task/T-29-evaluation-report | 2026-12-13 |
 | T-30 | Final integration test with real models | 5 | Must | T-15, T-19 | DONE | Alparslan | task/T-30-final-check | 2026-12-13 |
 | T-31 | Demo script, slides outline, demo-day checklist | 5 | Must | T-30, T-29 | DONE | Alparslan | task/T-31-demo | 2026-12-13 |
+| T-35 | Hands-free microphone (tap to listen, auto sentence cut) | 6 | Must | T-14 | DONE | Alparslan | fix/hands-free-room | 2026-12-15 |
+| T-36 | Home and join screen redesign | 6 | Must | T-21 | IN PROGRESS | Alparslan | fix/join-redesign | 2026-12-15 |
+| T-37 | Room screen redesign from real products | 6 | Must | T-21 | IN PROGRESS | Alparslan | fix/room-design | 2026-12-15 |
+| T-38 | Faster translation (target under 2 s per sentence) | 6 | Must | T-10 | IN PROGRESS | Alparslan | fix/faster-translation | 2026-12-15 |
+| T-39 | Stage mode: projector screen with giant live captions and live audience counter | 6 | Must | T-37 | TODO | - | - | - |
+| T-40 | The whole audience joins from their phones (QR, 80 people) | 6 | Must | T-33 | TODO | - | - | - |
+| T-41 | Live AI meeting assistant panel | 6 | Should | T-18 | TODO | - | - | - |
+| T-42 | "Who is talking" live indicators | 6 | Should | T-35 | TODO | - | - | - |
+| T-43 | Meeting analytics on the recap (talk time, languages, pace) | 6 | Should | T-19 | TODO | - | - | - |
+| T-44 | Live emoji reactions from phones on the stage | 6 | Should | T-39, T-40 | TODO | - | - | - |
+| T-45 | Dubbing mode: each speaker heard in a distinct translated voice | 6 | Could | T-25 | TODO | - | - | - |
+| T-46 | Launch trailer video for the demo opening | 6 | Should | T-36, T-37 | TODO | - | - | - |
 
 ## Phases and parallel work
 
@@ -108,6 +120,7 @@ Priority: **Must** = core pipeline, rooms, subtitles, transcript, CI, evaluation
 | 3 Text-to-speech | ElevenLabs read-aloud | T-23 can start right after T-02, even during Phase 1; T-24 after T-10; T-25 after T-24 |
 | 4 Evaluation | WER, BLEU, latency, report | T-26, T-27 start as soon as T-05 and T-06 are DONE; T-28 after T-10 and T-26; T-29 last |
 | 5 Demo | Integration test, script, checklist, rehearsal | T-30, then T-31 |
+| 6 Wow | What the 80 people in the room see and use: the audience joins on their phones, giant captions on the projector, live reactions, an AI assistant | T-35 to T-38 run now; T-39, T-40, T-41, T-43 start any time (new files, plug-in notes); T-42 after T-35; T-44 after T-39 and T-40; T-45 any time; T-46 last |
 
 Interface summary used by many tasks (details in each task):
 
@@ -1368,6 +1381,165 @@ Expected: at least `5`, then at least `10`.
 - [ ] After the PR is merged, the row is set to `DONE` by a direct one-row push to `main` (`AGENTS.md` section 3, step 11).
 
 **Common mistakes:** a demo script that depends on the network; slides full of text; skipping the backup recording; first-time model downloads on the presentation Wi-Fi (download everything beforehand); forgetting the models load on the first utterance (warm up); reusing a room name after End meeting.
+
+## Phase 6: Make the professor say "wow"
+
+The first plan is done, but the plan was only a draft: the product is judged by how it looks and works in the live demo, not by ticked rows. Phase 6 adds the features people remember. Anyone can take any `TODO` task (claim it as in `AGENTS.md` section 2). Rules for every task here:
+
+- **Look at real products first.** Before building, open the closest real products in a browser (Google Meet, Zoom, Microsoft Teams, Jitsi Meet, Whereby, Wordly, Otter) and note in the PR what you took from them. The bar is "looks like a funded product", not "it works".
+- **Show it.** Every PR has screenshots at 390 px and 1440 px and, for anything that moves, a short GIF or video.
+- **Stay out of the files a running task owns.** T-35, T-36, T-37 and T-38 are rewriting the microphone, the home screen, the room screen and the translation speed right now. Until they are `DONE`, build new features as new components and new files, and leave a one-line note in the PR where they plug into `RoomScreen.tsx`; whoever merges last wires them in.
+- **Keep the stack.** No database, no authentication. WebRTC is still out. Gemini and ElevenLabs keys stay in your own `backend/.env`.
+
+### T-35: Hands-free microphone (tap to listen, auto sentence cut)
+
+**Goal:** nobody holds a button. One tap turns the microphone on; speech is cut into sentences automatically when the speaker pauses (voice activity detection in the browser); each sentence goes out as one `utterance`; a second tap (or Space) turns it off. A live level meter shows the mic is hearing you.
+
+**Depends on:** T-14. **Workstream:** D. **Owner:** Alparslan (in progress).
+
+**Files:** `frontend/lib/useRecorder.ts`, a new `frontend/lib/` segmenter module with tests, `frontend/components/PushToTalkButton.tsx`, `docs/DESIGN.md` (push-to-talk sections).
+
+**Verify:** `cd frontend && npm run lint && npm test && npm run build`; two tabs, one tap, two spoken sentences arrive as two translated captions.
+
+### T-36: Home and join screen redesign
+
+**Goal:** one focal point: a live, looping demo of captions flowing between two languages is the hero; one short headline; a compact join form. Built after studying the landing pages of Meet, Jitsi, Whereby, Zoom and Wordly.
+
+**Depends on:** T-21. **Workstream:** D. **Owner:** Alparslan (in progress).
+
+**Files:** `frontend/app/page.tsx`, `frontend/components/JoinForm.tsx`, `CaptionSample.tsx`, `frontend/app/home.css`.
+
+### T-37: Room screen redesign from real products
+
+**Goal:** the room looks like a real meeting product: captions as the hero, clear speaker labels, original and translation distinguished at a glance, the microphone as the centrepiece, all teammates' features (invite, search, highlights, read-aloud, download) kept.
+
+**Depends on:** T-21. **Workstream:** D. **Owner:** Alparslan (in progress).
+
+**Files:** `frontend/components/RoomScreen.tsx`, `SubtitleList.tsx`, `Highlights.tsx`, `ParticipantList.tsx`, `SpeakerChip.tsx`, `MeetingEndedPanel.tsx`, `frontend/app/globals.css`.
+
+### T-38: Faster translation (target under 2 s per sentence)
+
+**Goal:** today a short sentence takes 9 to 12 s on a laptop (translation is about 80% of it). Bring it under 2 s, ideally about 1 s, with no visible loss in quality (CTranslate2 NLLB, greedy decoding, threads, warm models at startup; measured, before/after table).
+
+**Depends on:** T-10. **Workstream:** B. **Owner:** Alparslan (in progress).
+
+**Files:** `backend/app/translate.py`, `stt.py`, `config.py`, `services.py`, requirements, `docs/EVALUATION.md`, `docs/TECH-NOTES.md`.
+
+### T-39: Stage mode: projector screen with giant live captions and live audience counter
+
+**Goal:** a page made for the projector. A live counter shows the audience reading along by language ("52 reading in Türkçe · 23 in English · 5 in Deutsch"), updating as phones join (T-40). The class watches the meeting on the big screen: huge captions, the speaker's name and colour, the original and its translation side by side (two languages at once), new lines sliding in, a soft "listening" pulse when someone talks, the room's QR code (T-40) in a corner. It joins the room as a silent viewer: no microphone, it does not appear as a speaker.
+
+**Depends on:** T-37 (styling), works on main today. **Workstream:** D.
+
+**Files:**
+- Create: `frontend/app/room/[roomId]/stage/page.tsx`, `frontend/components/StageScreen.tsx`, `frontend/lib/stage.ts` and `stage.test.ts` (layout logic: which lines show, how many fit, two-language pairing).
+- Modify: backend only if a viewer flag is needed: `join` gains optional `viewer: bool` (default `false`); a viewer receives every `translation` and `transcript` broadcast in the language pair the stage shows and is listed apart in `participants` (document it in `docs/DESIGN.md` section 6, add tests).
+
+**Steps:**
+- [ ] Study how Google Meet, Zoom and Teams show captions full screen and how live-caption products (Wordly, Otter) show a "viewer" page; note it in the PR.
+- [ ] Build the page with the demo data first (`?demo=1`), then wire the live socket.
+- [ ] Two languages side by side at 1920x1080 and readable from the back of a classroom (caption at least 48 px).
+- [ ] `prefers-reduced-motion`: no slide, lines appear in place.
+
+**Verify:** `cd frontend && npm run lint && npm test && npm run build`; open `/room/<name>/stage` on a second screen during a two-person meeting; screenshots at 1920x1080 and 1440x900 plus a GIF.
+
+**Definition of done:** stage page works live; the viewer is not counted as a speaker; screenshots and GIF in the PR; row set to `DONE` after merge.
+
+### T-40: The whole audience joins from their phones (QR, 80 people)
+
+**Goal:** during the presentation the whole room (about 80 people) scans a QR code on the projector; a light "audience" join page opens on each phone (room filled in, pick a language, optional name, no microphone), and everyone reads the meeting live on their own phone in their own language. This is the moment the audience experiences the product instead of watching it.
+
+**Depends on:** T-33 (HTTPS tunnel for phones). **Workstream:** D.
+
+**Files:**
+- Create: `frontend/components/JoinQr.tsx`, `frontend/lib/qr.ts` (or a small, well-maintained QR library: name it and its licence in the PR), tests for the URL it encodes (uses the invite link builder in `frontend/lib/invite.ts`).
+- Modify: nothing owned by T-36/T-37; leave the plug-in point note for `RoomScreen.tsx` and the stage page.
+
+**Steps:**
+- [ ] The QR encodes the public tunnel URL when the page runs behind the T-33 tunnel and the local network address otherwise; show the URL as text under it.
+- [ ] Audience members join as viewers (no microphone, not listed as speakers; `join` gains `viewer: bool`, shared with T-39), and `max_participants` no longer limits viewers.
+- [ ] Load test before the demo: a script opens 80 viewer WebSockets across three languages against the real backend and measures that every viewer gets each translation within 1 s of the first one (translation runs once per language, so 80 viewers must not slow the pipeline); put the numbers in the PR.
+- [ ] Test on two real phones (one iPhone, one Android) through the tunnel: scan, join, read captions in a different language than the speaker.
+
+**Verify:** lint, test, build; a phone photo or screen recording of the scan and the live captions on the phone in the PR.
+
+### T-41: Live AI meeting assistant panel
+
+**Goal:** an assistant panel beside the captions that works during the meeting, not only at the end:
+1. **Live summary** that refreshes every 30 to 60 s, shown to each person in their own language.
+2. **Decisions and action items** with owners ("Doruk: send the slides by Friday"), collected as people talk.
+3. **Ask the meeting:** anyone types a question ("what did we decide about the budget?") and gets an answer from what was said so far, in their language.
+
+**Depends on:** T-18. **Workstream:** E.
+
+**Files:**
+- Create: `backend/app/assistant.py`, `backend/tests/test_assistant.py`, `frontend/components/AssistantPanel.tsx`, `frontend/lib/assistant.ts` with tests.
+- Modify: `backend/app/main.py` (new messages), `backend/app/protocol.py`, `frontend/lib/protocol.ts`, `frontend/lib/roomState.ts`, `docs/DESIGN.md` section 6.
+
+**Interfaces:** client `ask` (`question: str`, `question_id: str`); server `live_summary` (`language`, `text`, `decisions: str[]`, `action_items: {owner: str|null, task: str, due: str|null}[]`, `ts`), `answer` (`question_id`, `language`, `text`). Gemini when a key exists; without a key the panel says "AI assistant needs a Gemini key" and the rest of the app works.
+
+**Steps:**
+- [ ] Mock Gemini in every test; one live Gemini check by hand with your own free key.
+- [ ] Rate-limit the live summary (at most one Gemini call per room per 30 s) and run it off the event loop.
+- [ ] Panel design: study how Otter, Fireflies and Zoom AI Companion show live notes; note it in the PR.
+
+**Verify:** `cd backend && python -m pytest -q && ruff check .`; `cd frontend && npm run lint && npm test && npm run build`; a GIF of the panel updating during a meeting and an answered question.
+
+### T-42: "Who is talking" live indicators
+
+**Goal:** the moment someone starts speaking, everyone sees it: their avatar and name glow with a live level ring, and a "Serenay is speaking…" line with three moving dots appears where their caption will land, so the 1-2 s wait for the translation feels alive instead of empty.
+
+**Depends on:** T-35 (the microphone already knows when speech starts and stops). **Workstream:** B and D.
+
+**Files:**
+- Modify: `backend/app/protocol.py`, `backend/app/main.py` (relay a new client message `speaking` with `active: bool` to everyone else in the room as `speaking` with `participant_id`, `name`, `active`; rate-limited; tests), `frontend/lib/protocol.ts`, `roomState.ts`, `docs/DESIGN.md` section 6.
+- Create: `frontend/components/SpeakingIndicator.tsx` with tests for the state logic.
+
+**Verify:** backend and frontend checks; a GIF with two tabs showing the indicator before the caption arrives.
+
+### T-43: Meeting analytics on the recap
+
+**Goal:** the end screen tells the story of the meeting with charts: talk time per person (bar or donut), language split, sentences per minute over time, longest monologue, number of translations made, average translation latency (from `timings_ms`). Animated in, readable in a screenshot.
+
+**Depends on:** T-19. **Workstream:** D.
+
+**Files:** Create `frontend/lib/analytics.ts` with tests and `frontend/components/MeetingAnalytics.tsx` (SVG, no chart library unless you name it and its size in the PR); plug-in note for `MeetingEndedPanel.tsx`.
+
+**Verify:** lint, test, build; recap screenshots at 390 px and 1440 px after a demo meeting.
+
+### T-44: Live emoji reactions from phones on the stage
+
+**Goal:** audience phones (T-40) get a row of reaction buttons (👏 😂 😮 ❤️ 🔥); every tap floats up on the projector stage (T-39) like a live stream, with a burst when many people react at once. Eighty people reacting together makes the room part of the demo.
+
+**Depends on:** T-39, T-40. **Workstream:** B and D.
+
+**Files:** backend: a `react` client message (`emoji` from a fixed list) relayed to stage viewers as `reaction` (`emoji`, `count` batched every 250 ms per room, rate-limited per sender), tests; frontend: `frontend/components/Reactions.tsx` (phone buttons) and `ReactionLayer.tsx` (stage overlay, CSS animation, `prefers-reduced-motion` shows a counter instead), tests for the batching logic; `docs/DESIGN.md` section 6.
+
+**Verify:** checks pass; a load script sends 80 reactions per second for 10 s without lag on the stage; a GIF of the stage with reactions in the PR.
+
+### T-45: Dubbing mode: each speaker heard in a distinct translated voice
+
+**Goal:** turn read-aloud (T-25) into a "dubbing" experience: each speaker gets their own consistent ElevenLabs voice (male/female, distinct timbres) in the listener's language, a small "dubbed" badge on the caption being spoken, and a volume ducking so voices do not overlap.
+
+**Depends on:** T-25. **Workstream:** E.
+
+**Files:** `backend/app/tts.py` (voice per speaker, stable for the meeting), `frontend/lib/audioQueue.ts`, a new badge component; tests with the mock synthesizer.
+
+**Verify:** checks pass; a short video with two speakers and two distinct dubbed voices.
+
+### T-46: Launch trailer video for the demo opening
+
+**Goal:** a 30 to 45 s product trailer shown before the live demo: the problem (people who do not share a language), the product in motion (real screen recordings of the new screens), the numbers from `docs/EVALUATION.md`, the team. Make it feel like a product launch.
+
+**Depends on:** T-36, T-37 (record the final screens). **Workstream:** All.
+
+**Files:** none in the app; put the source project and the exported MP4 in the team drive, and link them from `docs/DEMO.md`.
+
+**Verify:** the video plays on the demo laptop and the projector; linked from `docs/DEMO.md`.
+
+
+---
+
 
 ## Open items
 

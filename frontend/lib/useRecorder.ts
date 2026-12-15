@@ -16,8 +16,9 @@ const canRecord = () =>
   pickMimeType() !== null;
 
 /**
- * One press-and-hold = one recording. `onAutoStop` receives the audio when the
- * 30 second limit ends the recording (the caller never called stop()).
+ * One start/stop pair = one recording. Used by `useHandsFreeMic` only as the fallback for
+ * browsers without `AudioContext` (tap to start, tap to send). `onAutoStop` receives the audio
+ * when the 30 second limit ends the recording (the caller never called stop()).
  */
 export function useRecorder(onAutoStop?: (audio: RecordedAudio | null) => void): {
   state: RecorderState;
@@ -45,7 +46,7 @@ export function useRecorder(onAutoStop?: (audio: RecordedAudio | null) => void):
   }, []);
 
   const stop = useCallback(async (): Promise<RecordedAudio | null> => {
-    // The button can be released while the permission prompt is still open.
+    // stop() can arrive while the permission prompt is still open.
     await startingRef.current;
     const recorder = recorderRef.current;
     if (!recorder) return null;
@@ -105,7 +106,7 @@ export function useRecorder(onAutoStop?: (audio: RecordedAudio | null) => void):
       streamRef.current = stream;
       recorderRef.current = recorder;
       startedAtRef.current = Date.now();
-      recorder.start(); // no timeslice: one complete blob per hold
+      recorder.start(); // no timeslice: one complete blob per recording
       setInner("recording");
       timerRef.current = setTimeout(() => {
         void stop().then((audio) => autoStopRef.current?.(audio));
