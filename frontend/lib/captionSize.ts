@@ -59,3 +59,26 @@ export function captionTextClass(size: CaptionSize, newest: boolean): string {
   const classes = TEXT_CLASSES[size];
   return newest ? classes.newest : classes.older;
 }
+
+const STAGE_CLASSES: Record<CaptionSize, { line: string; original: string; previous: string }> = {
+  small: {
+    line: "text-xl leading-snug sm:text-[1.625rem] sm:leading-[1.25]",
+    original: "text-sm sm:text-base",
+    previous: "text-sm sm:text-base",
+  },
+  medium: {
+    line: "text-[1.375rem] leading-[1.22] sm:text-[2.125rem] sm:leading-[1.16] sm:tracking-[-0.005em]",
+    original: "text-base sm:text-lg",
+    previous: "text-base sm:text-lg",
+  },
+  large: {
+    line: "text-[1.625rem] leading-[1.2] sm:text-[2.75rem] sm:leading-[1.12] sm:tracking-[-0.01em]",
+    original: "text-lg sm:text-xl",
+    previous: "text-lg sm:text-xl",
+  },
+};
+
+/** Tailwind classes for the lower-third caption on the meeting stage: the line, the original, the line before. */
+export function stageCaptionClasses(size: CaptionSize) {
+  return STAGE_CLASSES[size];
+}

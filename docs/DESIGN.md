@@ -100,7 +100,7 @@ backend/
 frontend/
   app/page.tsx                 # join screen
   app/room/[roomId]/page.tsx   # thin wrapper around RoomClient
-  components/                  # JoinForm, CaptionSample, RoomClient, RoomScreen (room and end-of-meeting screens), SubtitleList, MicControl, ParticipantList, MeetingEndedPanel, ErrorBanner
+  components/                  # JoinForm, CaptionSample, RoomClient, RoomScreen (room and end-of-meeting screens), Stage, LiveCaption, ControlBar, TranscriptDrawer, MicControl, MeetingEndedPanel, ErrorBanner
   lib/                         # protocol.ts, roomState.ts, languages.ts, audio.ts, config.ts, session.ts, useRoomSocket.ts, useRecorder.ts, demo.ts, useDemoRoom.ts
 docs/  .github/  .env.example  AGENTS.md  CLAUDE.md  README.md
 ```
@@ -399,6 +399,6 @@ Frontend (`frontend/lib/` and `frontend/components/`):
 | `lib/summaryLabel.ts` | `summaryLabel` |
 | `lib/errorMessages.ts` | `friendlyError`, `recorderMessage`, `isJoinErrorCode` |
 | `lib/audioQueue.ts` | `AudioQueue`, `toDataUrl` |
-| `components/` | `JoinForm`, `CaptionSample`, `RoomClient`, `RoomScreen`, `SubtitleList`, `ParticipantList`, `MicControl` (markup only; logic in `lib/useHandsFreeMic.ts` and `lib/segmenter.ts`), `ErrorBanner`, `MeetingEndedPanel` (T-19) |
+| `components/` | `JoinForm`, `CaptionSample`, `RoomClient`, `RoomScreen`, `Stage` (tiles, who is talking: `lib/speaking.ts`), `LiveCaption` (lower third), `ControlBar`, `TranscriptDrawer`, `MicControl` (markup only; logic in `lib/useHandsFreeMic.ts` and `lib/segmenter.ts`), `ErrorBanner`, `MeetingEndedPanel` (T-19) |
 
 Evaluation (`backend/eval/`): `metrics.py` (`normalize_text`, `compute_wer`, `compute_bleu`, `summarize_latencies`), `run_wer.py`, `run_bleu.py`, `run_latency.py`.

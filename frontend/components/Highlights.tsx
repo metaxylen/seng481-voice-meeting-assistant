@@ -1,6 +1,5 @@
 "use client";
 
-import { useId, useState } from "react";
 import { SpeakerChip, speakerTint, TINT_TEXT } from "@/components/SpeakerChip";
 import type { Highlight, HighlightKind } from "@/lib/highlights";
 import { formatTime } from "@/lib/subtitles";
@@ -168,112 +167,6 @@ export function HighlightList({
         );
       })}
     </ul>
-  );
-}
-
-const railTitle =
-  "flex items-baseline justify-between font-display text-sm font-semibold uppercase tracking-[0.16em] text-muted";
-
-/** Wide screens: a section of the right rail. */
-export function HighlightsRail({
-  highlights,
-  onSelect,
-  selfName,
-}: {
-  highlights: Highlight[];
-  onSelect: (lineId: string) => void;
-  selfName?: string;
-}) {
-  const newest = highlights.at(-1)?.id ?? null;
-  return (
-    <section aria-labelledby="highlights-rail-title" className="flex flex-col gap-3">
-      <h2 id="highlights-rail-title" className={railTitle}>
-        <span>
-          Highlights{" "}
-          <span className="font-sans text-xs font-normal normal-case tracking-normal">(auto-detected)</span>
-        </span>
-        <span className="tabular-nums">{highlights.length}</span>
-      </h2>
-      <KindTally highlights={highlights} />
-      {highlights.length > 0 ? (
-        <HighlightList highlights={highlights} onSelect={onSelect} selfName={selfName} newestId={newest} />
-      ) : (
-        <p className="rounded-xl border border-dashed border-line px-4 py-4 text-sm leading-relaxed text-muted">
-          Decisions, action items, questions and dates appear here as people say them.
-        </p>
-      )}
-    </section>
-  );
-}
-
-/**
- * Phones and tablets: one quiet row above the talk controls ("Highlights · 3" and the newest
- * one), which opens into the list. Hidden until there is something to show.
- */
-export function HighlightsStrip({
-  highlights,
-  onSelect,
-  selfName,
-}: {
-  highlights: Highlight[];
-  onSelect: (lineId: string) => void;
-  selfName?: string;
-}) {
-  const [open, setOpen] = useState(false);
-  const panelId = useId();
-  const newest = highlights.at(-1);
-  if (!newest) return null;
-
-  return (
-    // The list opens upwards, into the caption area; the row stays next to the talk button.
-    <div className="flex flex-col-reverse gap-2">
-      <button
-        type="button"
-        aria-expanded={open}
-        aria-controls={panelId}
-        onClick={() => setOpen(!open)}
-        className="relative flex min-h-11 w-full items-center gap-3 overflow-hidden rounded-lg border border-line bg-page/60 pl-3 pr-2 text-left transition-colors hover:border-muted"
-      >
-        {/* Re-keyed per highlight, so each new one flashes the edge once. */}
-        <span key={newest.id} aria-hidden="true" className="hl-fresh absolute inset-y-0 left-0 w-[3px] bg-amber" />
-        <span className="shrink-0 font-display text-xs font-semibold uppercase tracking-[0.16em] text-soft">
-          Highlights <span className="text-muted">·</span>{" "}
-          <span className="tabular-nums text-fg">{highlights.length}</span>
-          <span className="sr-only"> (auto-detected)</span>
-        </span>
-        <span key={`q-${newest.id}`} className="hl-in flex min-w-0 flex-1 items-center gap-1.5 text-sm text-muted">
-          <KindIcon kind={newest.kind} className="size-3.5 text-soft" />
-          <span className="truncate">{newest.quote}</span>
-        </span>
-        <svg
-          aria-hidden="true"
-          viewBox="0 0 20 20"
-          className={`size-5 shrink-0 text-muted transition-transform ${open ? "rotate-180" : ""}`}
-          fill="none"
-          stroke="currentColor"
-          strokeWidth="2"
-          strokeLinecap="round"
-          strokeLinejoin="round"
-        >
-          <path d="M5.5 12.5 10 8l4.5 4.5" />
-        </svg>
-      </button>
-      {open ? (
-        <div id={panelId} className="flex max-h-[38dvh] flex-col gap-2.5 overflow-y-auto overscroll-contain">
-          <p className="font-display text-xs font-semibold uppercase tracking-[0.16em] text-muted">
-            Highlights (auto-detected) &middot; tap one to find it
-          </p>
-          <HighlightList
-            highlights={highlights}
-            selfName={selfName}
-            onSelect={(lineId) => {
-              setOpen(false);
-              onSelect(lineId);
-            }}
-          />
-        </div>
-      ) : null}
-    </div>
   );
 }
 

@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   CAPTION_SIZE_KEY,
   captionTextClass,
+  stageCaptionClasses,
   loadCaptionSize,
   parseCaptionSize,
   saveCaptionSize,
@@ -69,5 +70,15 @@ describe("captionTextClass", () => {
     expect(captionTextClass("small", true)).toContain("sm:text-[2rem]");
     expect(captionTextClass("large", false)).not.toBe(captionTextClass("medium", false));
     expect(captionTextClass("small", false)).not.toBe(captionTextClass("medium", false));
+  });
+});
+
+describe("stageCaptionClasses", () => {
+  it("steps up in size, and the original stays smaller than the line", () => {
+    const small = stageCaptionClasses("small");
+    const large = stageCaptionClasses("large");
+    expect(small.line).not.toBe(large.line);
+    expect(large.line).toContain("text-[2.75rem]");
+    expect(stageCaptionClasses("medium").original).not.toBe(stageCaptionClasses("medium").line);
   });
 });

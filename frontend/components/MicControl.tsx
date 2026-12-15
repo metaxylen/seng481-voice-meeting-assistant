@@ -1,13 +1,13 @@
 "use client";
 
 import { useEffect, useRef } from "react";
+import { MicIcon, MicOffIcon } from "@/components/icons";
 import { recorderMessage } from "@/lib/errorMessages";
-import { useHandsFreeMic } from "@/lib/useHandsFreeMic";
-import type { RecordedAudio } from "@/lib/useRecorder";
+import type { HandsFreeMic } from "@/lib/useHandsFreeMic";
 
 type Props = {
-  /** Called once per finished segment; the returned promise keeps "Sending" on screen. */
-  onRecorded: (audio: RecordedAudio) => Promise<void> | void;
+  /** The hands-free mic from `useHandsFreeMic`, called by the room so the stage can read it too. */
+  mic: HandsFreeMic;
   disabled?: boolean;
 };
 
@@ -18,25 +18,24 @@ function spaceIsFree(target: EventTarget | null): boolean {
 }
 
 /**
- * The microphone toggle. All the logic is in `useHandsFreeMic` and `lib/segmenter`; this file is
- * markup only, so it can be restyled freely. Keep: a real button with `aria-pressed`, the
- * live status text (`aria-live`), and the level meter reading from `subscribeLevel`.
+ * The mic button of the control pill. All the logic is in `useHandsFreeMic` and `lib/segmenter`;
+ * this file is markup only. Keep: a real button with `aria-pressed`, the live status text
+ * (`aria-live`), the level ring reading from `subscribeLevel`, and Space as the shortcut.
  */
-export function MicControl({ onRecorded, disabled = false }: Props) {
-  const mic = useHandsFreeMic(onRecorded, disabled);
+export function MicControl({ mic, disabled = false }: Props) {
   const { phase, speaking, sending, manual, toggle, subscribeLevel } = mic;
   const on = phase === "listening";
   const unavailable = phase === "unsupported";
   const off = (disabled && !on) || unavailable;
-  const meterRef = useRef<HTMLSpanElement>(null);
+  const ringRef = useRef<HTMLSpanElement>(null);
 
-  // The level goes straight to the bar's style: a re-render every 50 ms would be wasteful.
+  // The level goes straight to the ring's style: a re-render every 50 ms would be wasteful.
   useEffect(() => {
     let shown = 0;
     return subscribeLevel((level) => {
       const target = Math.min(1, Math.sqrt(level) * 1.6);
       shown = Math.max(target, shown * 0.8);
-      meterRef.current?.style.setProperty("transform", `scaleX(${shown.toFixed(3)})`);
+      ringRef.current?.style.setProperty("transform", `scale(${(1 + shown * 0.24).toFixed(3)})`);
     });
   }, [subscribeLevel]);
 
@@ -57,97 +56,85 @@ export function MicControl({ onRecorded, disabled = false }: Props) {
   }, []);
 
   const problem = recorderMessage(phase);
+  // The long version is for screen readers; the pill shows the short one next to the button.
   let status: string;
-  if (off && !unavailable) status = "Waiting for the connection";
-  else if (phase === "starting") status = "Waiting for the microphone";
-  else if (on && manual) status = "Recording. Tap to send";
-  else if (on) status = sending ? "Listening. Sending" : "Listening";
-  else if (sending) status = "Sending";
-  else status = manual ? "Tap to record a sentence" : "Tap to start listening";
+  let title: string;
+  let hint: string;
+  if (off && !unavailable) {
+    status = "Waiting for the connection";
+    title = "Connecting";
+    hint = "Mic is not ready yet";
+  } else if (phase === "starting") {
+    status = "Waiting for the microphone";
+    title = "Starting";
+    hint = "Allow the microphone";
+  } else if (on && manual) {
+    status = "Recording. Tap to send";
+    title = "Recording";
+    hint = "Tap to send";
+  } else if (on) {
+    status = sending ? "Listening. Sending" : "Listening";
+    title = sending ? "Sending" : "Listening";
+    hint = speaking ? "Hearing you" : "Tap or Space to mute";
+  } else if (sending) {
+    status = "Sending";
+    title = "Sending";
+    hint = "Almost there";
+  } else {
+    status = manual ? "Tap to record a sentence" : "Tap to start listening";
+    title = "Mic off";
+    hint = "Tap or Space to talk";
+  }
 
   return (
-    <div className="flex w-full max-w-[8.75rem] flex-col items-center gap-2">
-      <span
-        className={
-          "relative flex items-center justify-center rounded-full p-2 transition-colors duration-300 " +
-          (on ? "bg-amber/15 ring-2 ring-amber" : off ? "ring-1 ring-line" : "ring-1 ring-amber/35")
-        }
-      >
+    <div className="relative flex items-center gap-3">
+      <span className="relative flex size-14 shrink-0 items-center justify-center sm:size-16">
+        <span
+          ref={ringRef}
+          aria-hidden="true"
+          data-testid="mic-meter"
+          data-on={on && !manual}
+          className="mic-ring"
+        />
         <button
           type="button"
           disabled={off}
           aria-pressed={on}
+          aria-label="Microphone"
           aria-describedby="mic-status"
           aria-keyshortcuts="Space"
           onClick={toggle}
           className={
-            // 104 px (120 px from sm up): far above the 44 px minimum, easy to hit on a phone.
-            "flex size-26 select-none flex-col items-center justify-center gap-1 rounded-full " +
-            "bg-amber text-page text-base font-bold leading-tight sm:size-30 " +
-            "shadow-[inset_0_-6px_0_rgb(0_0_0/0.14),inset_0_2px_0_rgb(255_255_255/0.25)] " +
-            "transition-[background-color,color,transform,box-shadow] duration-200 " +
-            "hover:bg-[#f5b752] active:scale-[0.95] " +
-            "disabled:cursor-not-allowed disabled:border-2 disabled:border-dashed disabled:border-line " +
-            "disabled:bg-surface disabled:text-muted disabled:shadow-none " +
-            (on && speaking ? "talk-live scale-[1.04]" : "")
+            "relative flex size-full select-none items-center justify-center rounded-full " +
+            "transition-[background-color,color,transform] duration-200 active:scale-[0.94] " +
+            "disabled:cursor-not-allowed disabled:opacity-45 " +
+            (on
+              ? "bg-amber text-page hover:bg-[#f5b752] " + (speaking ? "talk-live" : "")
+              : "bg-raised text-fg ring-1 ring-inset ring-line hover:bg-[#33363a]")
           }
         >
-          <MicIcon />
-          <span className="max-w-[5.5rem] text-center">Microphone</span>
+          {on ? <MicIcon className="size-7" /> : <MicOffIcon className="size-7" />}
         </button>
       </span>
-      {/* The level, only while the mic is open. It is decoration: the words below carry the state. */}
-      <span
-        aria-hidden="true"
-        data-testid="mic-meter"
-        className={
-          "h-2 w-28 overflow-hidden rounded-full bg-raised transition-opacity duration-200 " +
-          (on && !manual ? "opacity-100" : "opacity-0")
-        }
-      >
-        <span
-          ref={meterRef}
-          className={
-            "block h-full origin-left rounded-full " + (speaking ? "bg-amber" : "bg-muted")
-          }
-          style={{ transform: "scaleX(0)" }}
-        />
-      </span>
       {/* The state in words too, so it never depends on colour alone; screen readers hear changes. */}
-      <p id="mic-status" role="status" aria-live="polite" className="min-h-6 text-center text-base leading-snug">
-        {on ? (
-          <span className="flex items-center justify-center gap-2 font-bold text-amber">
-            <span aria-hidden="true" className="live-dot size-2.5 rounded-full bg-amber" />
-            {status}
-          </span>
-        ) : (
-          <span className="text-muted">{status}</span>
-        )}
+      <p id="mic-status" role="status" aria-live="polite" className="sr-only">
+        {status}
+      </p>
+      <p aria-hidden="true" className="hidden min-w-[8.25rem] flex-col leading-tight xl:flex">
+        <span className={"flex items-center gap-2 text-base font-bold " + (on ? "text-amber" : "text-fg")}>
+          {on ? <span className="live-dot size-2 rounded-full bg-amber" /> : null}
+          {title}
+        </span>
+        <span className="text-sm text-muted">{hint}</span>
       </p>
       {problem ? (
-        <p role="alert" className="max-w-xs text-center text-base text-danger">
+        <p
+          role="alert"
+          className="pop-in absolute bottom-full left-0 mb-4 w-max max-w-[min(20rem,80vw)] rounded-xl border border-line border-l-4 border-l-danger bg-raised px-4 py-2.5 text-base text-fg shadow-xl"
+        >
           {problem}
         </p>
       ) : null}
     </div>
-  );
-}
-
-function MicIcon() {
-  return (
-    <svg
-      aria-hidden="true"
-      width="26"
-      height="26"
-      viewBox="0 0 24 24"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth="2"
-      strokeLinecap="round"
-      strokeLinejoin="round"
-    >
-      <rect x="9" y="3" width="6" height="11" rx="3" />
-      <path d="M5 11a7 7 0 0 0 14 0M12 18v3" />
-    </svg>
   );
 }
