@@ -88,7 +88,7 @@ export function SubtitleList({
             </button>
             <label
               className={
-                "min-h-11 min-w-[11rem] flex-1 items-center gap-2 rounded-full border border-line bg-surface px-4 focus-within:border-amber max-sm:order-last max-sm:basis-full sm:flex " +
+                "min-h-11 min-w-[11rem] flex-1 items-center gap-2 rounded-full border border-line bg-surface px-4 focus-within:border-amber max-sm:order-[11] max-sm:basis-full sm:flex " +
                 (searchOpen || isFiltering ? "flex" : "hidden")
               }
             >
@@ -120,7 +120,7 @@ export function SubtitleList({
             <div
               role="group"
               aria-label="Subtitle language view"
-              className="flex items-center rounded-full border border-line bg-surface p-1 max-sm:ml-auto"
+              className="flex items-center rounded-full border border-line bg-surface p-1 max-sm:order-10 max-sm:w-full"
             >
               {VIEW_MODES.map((mode) => {
                 const active = viewMode === mode.id;
@@ -131,7 +131,7 @@ export function SubtitleList({
                     aria-pressed={active}
                     onClick={() => setViewMode(mode.id)}
                     className={
-                      "min-h-11 rounded-full px-3 text-base font-bold transition-colors sm:px-4 " +
+                      "min-h-11 rounded-full px-3 text-base font-bold transition-colors max-sm:flex-1 sm:px-4 " +
                       (active ? "bg-fg text-page" : "text-soft hover:text-fg")
                     }
                   >
@@ -143,7 +143,7 @@ export function SubtitleList({
             <div
               role="group"
               aria-label="Caption size"
-              className="flex items-center rounded-full border border-line bg-surface p-1"
+              className="flex items-center rounded-full border border-line bg-surface p-1 max-sm:ml-auto"
             >
               {CAPTION_SIZES.map((size) => {
                 const active = captionSize === size.id;
