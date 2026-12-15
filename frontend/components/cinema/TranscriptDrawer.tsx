@@ -277,7 +277,7 @@ export function TranscriptDrawer({
                     >
                       {initials(line.speakerName) || "?"}
                     </span>
-                    <div className="flex min-w-0 items-center gap-2 text-[0.9375rem]">
+                    <div className="flex min-w-0 flex-wrap items-center gap-x-2 text-[0.9375rem]">
                       <span className={`truncate font-bold ${TINT_TEXT[tint]}`}>
                         {line.own ? "You" : line.speakerName}
                       </span>
@@ -288,7 +288,8 @@ export function TranscriptDrawer({
                           {KIND_LABEL[mark]}
                         </span>
                       ) : null}
-                      {dubbing && dubbing.lineId === line.id ? <DubbedBadge label={dubbing.label} /> : null}
+                      {/* No voice label here: the row is narrow, and the stage already names the voice. */}
+                      {dubbing && dubbing.lineId === line.id ? <DubbedBadge label={null} /> : null}
                       <button
                         type="button"
                         onClick={() => void copyLine(line)}
