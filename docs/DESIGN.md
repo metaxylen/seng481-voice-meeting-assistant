@@ -11,7 +11,7 @@ External facts (install commands, model sizes, limits) live in `docs/TECH-NOTES.
 A browser "meeting room" that shows live subtitles in each participant's own language.
 
 1. Each participant joins a room with a display name and a language (Turkish `tr` and English `en` required; a third language is a bonus).
-2. A participant holds a push-to-talk button and speaks. When they release it, the recorded audio goes to the server.
+2. A participant taps the microphone once and speaks. The browser cuts their speech into sentences when they pause, and each sentence goes to the server as one recording.
 3. The server turns the audio into text with Whisper, then translates the text into the language of every other participant with Meta NLLB-200.
 4. Everyone sees the subtitle in their own language with the speaker's name.
 5. At the end, the room offers a downloadable transcript and a short summary with action items.
@@ -26,7 +26,7 @@ Demo scenario (3 minutes, one laptop with 2 or 3 browser windows: a normal windo
 
 1. Serenay opens the app, creates room `demo` (use a new name such as `demo-2` for every rehearsal: a room whose meeting ended takes no new joins), name "Serenay", language Turkish.
 2. Doruk joins `demo` as "Doruk", language English.
-3. Serenay holds the button and says "Merhaba, toplantıyı başlatalım." Doruk's screen shows `Serenay: Hello, let's start the meeting.` Serenay's screen shows her own Turkish line.
+3. Serenay taps the microphone and says "Merhaba, toplantıyı başlatalım." Doruk's screen shows `Serenay: Hello, let's start the meeting.` Serenay's screen shows her own Turkish line.
 4. Doruk answers in English. Serenay sees it in Turkish.
 5. Someone presses "End meeting". Both screens show the transcript download and the summary with action items.
 6. Optional last step: Doruk turns on "Read aloud" and hears the Turkish speech translated and spoken (ElevenLabs, one fixed voice).
@@ -35,7 +35,7 @@ Demo scenario (3 minutes, one laptop with 2 or 3 browser windows: a normal windo
 
 Goals:
 
-- Push-to-talk speech to subtitles in at most about 3 seconds for a short utterance on a laptop CPU (a target to measure, see section 9).
+- Spoken sentence to subtitles in at most about 3 seconds for a short utterance on a laptop CPU (a target to measure, see section 9).
 - Rooms with 2 to `MAX_PARTICIPANTS` people, each with their own language.
 - Transcript download and an LLM (or extractive) summary.
 - A small evaluation: WER for two Whisper sizes, BLEU for NLLB, end-to-end latency.
@@ -46,7 +46,7 @@ Non-goals (each one is a decision, not an omission):
 - No voice cloning. The optional text-to-speech uses one pre-made ElevenLabs voice.
 - No database. Room state lives in memory and disappears when the backend restarts.
 - No accounts, no login, no authentication. A room is joined by knowing its name.
-- No live "while you speak" streaming recognition. One button hold equals one utterance.
+- No live "while you speak" streaming recognition. One spoken sentence (cut at a pause by the browser) equals one utterance.
 - No cloud deployment. The demo runs on one laptop (`localhost`); other devices need HTTPS (optional task T-33).
 
 ## 4. Architecture
@@ -54,7 +54,7 @@ Non-goals (each one is a decision, not an omission):
 ```mermaid
 flowchart LR
     subgraph Browser["Browser (Next.js, one per participant)"]
-        MIC["Microphone"] --> REC["MediaRecorder<br/>(push-to-talk)"]
+        MIC["Microphone"] --> REC["MediaRecorder<br/>(one recording per sentence, cut by a voice-activity detector)"]
         REC -->|"utterance (JSON, base64 audio)"| WSC["WebSocket client"]
         WSC -->|"translation / transcript / summary / tts_audio"| UI["Subtitles + controls"]
     end
@@ -100,7 +100,7 @@ backend/
 frontend/
   app/page.tsx                 # join screen
   app/room/[roomId]/page.tsx   # thin wrapper around RoomClient
-  components/                  # JoinForm, CaptionSample, RoomClient, RoomScreen (room and end-of-meeting screens), SubtitleList, PushToTalkButton, ParticipantList, MeetingEndedPanel, ErrorBanner
+  components/                  # JoinForm, CaptionSample, RoomClient, RoomScreen (room and end-of-meeting screens), SubtitleList, MicControl, ParticipantList, MeetingEndedPanel, ErrorBanner
   lib/                         # protocol.ts, roomState.ts, languages.ts, audio.ts, config.ts, session.ts, useRoomSocket.ts, useRecorder.ts, demo.ts, useDemoRoom.ts
 docs/  .github/  .env.example  AGENTS.md  CLAUDE.md  README.md
 ```
@@ -109,8 +109,8 @@ docs/  .github/  .env.example  AGENTS.md  CLAUDE.md  README.md
 
 Example: Serenay (Turkish) and Doruk (English) are in room `demo`.
 
-1. Serenay presses and holds the button. `useRecorder` calls `getUserMedia({audio: true})` (needs `https` or `localhost`) and starts a `MediaRecorder` with the first MIME type from `pickMimeType()` that `MediaRecorder.isTypeSupported()` accepts.
-2. She releases the button (or 30 seconds pass). The recorder stops, the chunks become one `Blob`, and the blob becomes base64.
+1. Serenay taps the microphone once. `useHandsFreeMic` calls `getUserMedia({audio: true})` once (needs `https` or `localhost`; the permission prompt appears only here) and keeps the stream open. An `AnalyserNode` on that stream is read every 50 ms and the pure `segmenter` (`lib/segmenter.ts`) decides when a sentence starts and ends (section 8). `MediaRecorder` takes the first MIME type from `pickMimeType()` that `MediaRecorder.isTypeSupported()` accepts.
+2. She speaks, then pauses for about 0.8 seconds (or the sentence reaches 28 seconds). The recorder for that sentence stops, the chunks become one `Blob`, and the blob becomes base64. A new recorder is already waiting for the next sentence. Tapping the microphone again (or Space) stops listening.
 3. The browser sends an `utterance` message (section 6) over the existing WebSocket.
 4. The backend checks the sender joined, the audio is not empty and not larger than `MAX_AUDIO_BYTES`, then calls `process_utterance(...)`.
 5. `process_utterance` runs `transcriber.transcribe(audio, mime_type, language)` in a worker thread. Result: text in Serenay's language. If the text is empty, it sends an `error` with code `no_speech` to Serenay only and stops.
@@ -131,7 +131,7 @@ Language codes are lower-case two-letter codes from `languages.py`: `tr`, `en`, 
 | `type` | Fields | Notes |
 | --- | --- | --- |
 | `join` | `room_id: str`, `name: str`, `language: str`, `tts: bool` (default `false`) | `room_id` 1-40 chars of `[a-zA-Z0-9_-]`; `name` 1-30 chars; the room is created if absent. Joining a room whose meeting already ended gives `meeting_ended`: use a new room name for a new meeting. |
-| `utterance` | `utterance_id: str`, `mime_type: str`, `audio_b64: str`, `duration_ms: int` | `utterance_id` is a client-generated UUID. `audio_b64` is a complete recording from one button hold. |
+| `utterance` | `utterance_id: str`, `mime_type: str`, `audio_b64: str`, `duration_ms: int` | `utterance_id` is a client-generated UUID. `audio_b64` is one complete recording of one spoken sentence. |
 | `end_meeting` | none | Any participant can end the meeting; the server replies with `summary` to everyone. |
 | `leave` | none | Clean exit; the server also treats a socket close as `leave`. |
 
@@ -199,7 +199,13 @@ Transcript line format: `[HH:MM:SS] Speaker: text` (time is local time of the ba
 ## 8. Audio format decisions
 
 - The browser records with `MediaRecorder`. `pickMimeType()` tries, in order, `audio/webm;codecs=opus`, `audio/webm`, `audio/mp4`, `audio/ogg;codecs=opus` and uses the first one for which `MediaRecorder.isTypeSupported()` is true. Chrome and Firefox normally give WebM/Opus, Safari normally gives MP4 (verify on the demo machines; see TECH-NOTES).
-- One button hold is one complete recording: `recorder.start()` without a timeslice, `stop()` on release, auto-stop at 30 s (`MAX_UTTERANCE_SECONDS` on the server, `MAX_RECORD_SECONDS = 30` in the frontend).
+- One spoken sentence is one complete recording: `recorder.start()` without a timeslice, `stop()` when the segmenter ends the sentence. The server limit is 30 s (`MAX_UTTERANCE_SECONDS`; `MAX_RECORD_SECONDS = 30` in the frontend); a sentence is cut at 28 s, and the pre-roll (below) is at most 1 s, so a recording stays under it.
+- Hands-free cutting (`lib/segmenter.ts`, pure and tested; `lib/useHandsFreeMic.ts` feeds it). The microphone stays open between sentences, so there is no permission prompt per sentence.
+  - Level: RMS of the `AnalyserNode` time-domain samples, every 50 ms.
+  - Calibration: the first 300 ms measure the room noise; the speech threshold is 2.5 times the mean noise level, never below 0.015 and never above 0.08.
+  - A sentence starts when the level reaches the threshold and ends after 800 ms below it. Speech shorter than 400 ms (a cough, a click) is dropped. A sentence never runs longer than 28 s; then a new one starts at once.
+  - Pre-roll: while nobody speaks, a new `MediaRecorder` starts every 500 ms and only the newest two are kept. When speech starts the older one is used, so the recording begins 0.5 to 1 s before the first syllable.
+  - Fallback: a browser without `AudioContext` gets a manual mode: one tap starts one recording, the next tap sends it.
 - The audio travels as base64 inside the JSON `utterance` message. Reason: one message type per step, no binary framing to get wrong; the cost is about 33 percent more bytes, irrelevant for 30 s of Opus on `localhost`.
 - The backend decodes whatever the browser sends with faster-whisper, which decodes through the PyAV library (it bundles FFmpeg, so no system `ffmpeg` is needed). faster-whisper resamples to 16 kHz mono internally. If a browser format fails to decode, task T-05 has a step to record a real sample and prove it.
 - `MAX_AUDIO_BYTES` default 2,000,000 (about 2 MB) protects the server from huge messages.
@@ -307,7 +313,7 @@ Room screen (`/room/[roomId]`):
 |                                          |
 +------------------------------------------+
 | (banner: errors and status)              |
-|   (   Hold to talk   )   [End meeting]   |
+|   (   Microphone   )   [End meeting]    |
 +------------------------------------------+
 ```
 
@@ -335,7 +341,7 @@ Live highlights (T-34): the room shows "Highlights (auto-detected)" (desktop: in
 | Decision | Chosen | Rejected | Why |
 | --- | --- | --- | --- |
 | Voice between people | None (translation screen only) | WebRTC / LiveKit voice rooms | Doubles the project and none of it is generative AI. The owner asked for a boring architecture. |
-| Recognition style | Push-to-talk, one utterance per hold | Continuous streaming recognition | Streaming Whisper needs chunk stitching and is hard to debug. Push-to-talk gives clean sentences, which also translate better. |
+| Recognition style | Hands-free: one tap turns listening on, voice-activity detection cuts one utterance per sentence | Continuous streaming recognition; push-to-talk (hold a button) | Streaming Whisper needs chunk stitching and is hard to debug. Whole sentences translate better. Push-to-talk was built first and dropped: the first press triggers the permission prompt, which steals the release, so short or interrupted holds were discarded without any message. |
 | STT library | faster-whisper (CTranslate2) | openai-whisper on PyTorch | faster-whisper documents up to 4x speed on the same models, lower memory, int8 on CPU, and no system FFmpeg needed (PyAV bundles it). Useful for Windows laptops. openai-whisper stays as a documented alternative since it is the original PyTorch code. Both are MIT licensed. |
 | Translation | NLLB-200 distilled 600M | Whisper's own translate task, Google Translate API | Whisper translation only targets English. NLLB covers TR to EN and EN to TR and any third language with the same code path. License is CC-BY-NC, fine for a course. |
 | Audio transport | base64 in JSON | Binary WebSocket frames, HTTP upload | One message shape, easy to test with `TestClient`. |
@@ -384,6 +390,6 @@ Frontend (`frontend/lib/` and `frontend/components/`):
 | `lib/summaryLabel.ts` | `summaryLabel` |
 | `lib/errorMessages.ts` | `friendlyError`, `recorderMessage`, `isJoinErrorCode` |
 | `lib/audioQueue.ts` | `AudioQueue`, `toDataUrl` |
-| `components/` | `JoinForm`, `CaptionSample`, `RoomClient`, `RoomScreen`, `SubtitleList`, `ParticipantList`, `PushToTalkButton`, `ErrorBanner`, `MeetingEndedPanel` (T-19) |
+| `components/` | `JoinForm`, `CaptionSample`, `RoomClient`, `RoomScreen`, `SubtitleList`, `ParticipantList`, `MicControl` (markup only; logic in `lib/useHandsFreeMic.ts` and `lib/segmenter.ts`), `ErrorBanner`, `MeetingEndedPanel` (T-19) |
 
 Evaluation (`backend/eval/`): `metrics.py` (`normalize_text`, `compute_wer`, `compute_bleu`, `summarize_latencies`), `run_wer.py`, `run_bleu.py`, `run_latency.py`.

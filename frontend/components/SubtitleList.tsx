@@ -147,7 +147,7 @@ export function SubtitleList({
                 Standing by
               </span>
               <p className="max-w-lg text-2xl font-bold leading-snug text-soft sm:text-[1.75rem]">
-                Nobody has spoken yet. Hold the button below and say something.
+                Nobody has spoken yet. Tap the microphone below and say something.
               </p>
             </div>
           </div>
