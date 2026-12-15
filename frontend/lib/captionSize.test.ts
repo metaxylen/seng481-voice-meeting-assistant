@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   CAPTION_SIZE_KEY,
+  captionScale,
   captionTextClass,
   loadCaptionSize,
   parseCaptionSize,
@@ -69,5 +70,13 @@ describe("captionTextClass", () => {
     expect(captionTextClass("small", true)).toContain("sm:text-[2rem]");
     expect(captionTextClass("large", false)).not.toBe(captionTextClass("medium", false));
     expect(captionTextClass("small", false)).not.toBe(captionTextClass("medium", false));
+  });
+});
+
+describe("captionScale", () => {
+  it("is 1 for medium, smaller for small and larger for large", () => {
+    expect(captionScale("medium")).toBe(1);
+    expect(captionScale("small")).toBeLessThan(1);
+    expect(captionScale("large")).toBeGreaterThan(1);
   });
 });

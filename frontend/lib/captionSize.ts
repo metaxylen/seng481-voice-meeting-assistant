@@ -59,3 +59,10 @@ export function captionTextClass(size: CaptionSize, newest: boolean): string {
   const classes = TEXT_CLASSES[size];
   return newest ? classes.newest : classes.older;
 }
+
+/** How much the cinema stage multiplies its caption type for each size (medium is 1). */
+export const CAPTION_SCALE: Record<CaptionSize, number> = { small: 0.8, medium: 1, large: 1.25 };
+
+export function captionScale(size: CaptionSize): number {
+  return CAPTION_SCALE[size];
+}
