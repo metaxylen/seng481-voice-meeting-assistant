@@ -132,6 +132,7 @@ Language codes are lower-case two-letter codes from `languages.py`: `tr`, `en`, 
 | --- | --- | --- |
 | `join` | `room_id: str`, `name: str`, `language: str`, `tts: bool` (default `false`) | `room_id` 1-40 chars of `[a-zA-Z0-9_-]`; `name` 1-30 chars; the room is created if absent. Joining a room whose meeting already ended gives `meeting_ended`: use a new room name for a new meeting. |
 | `utterance` | `utterance_id: str`, `mime_type: str`, `audio_b64: str`, `duration_ms: int` | `utterance_id` is a client-generated UUID. `audio_b64` is one complete recording of one spoken sentence. |
+| `test_utterance` | `utterance_id: str`, `mime_type: str`, `audio_b64: str`, `duration_ms: int`, `language: str`, `target_languages: str[]` (default `[]`, at most 4) | The pre-join check (section 12, "Ready screen"). Allowed before `join` only, never counts as a bad attempt. Limited per socket so one person cannot fill the shared model queue for a whole room: one test at a time (`test_busy`), five tests in total (`test_limit`, failed tests count, refusals do not), none once the socket has joined (`test_after_join`). Runs the same limits, Whisper and NLLB as `utterance`, but `language` says what the person speaks and `target_languages` what to translate into (the speaker's own language is skipped). Answered only to the sender with `test_result`; no room is created or touched and nothing is stored, so a test never reaches a transcript, a highlight or a summary. Errors are the `utterance` ones (`audio_empty`, `audio_too_large`, `no_speech`, `stt_failed`, `translation_failed`) plus `unsupported_language`, `test_busy`, `test_limit` and `test_after_join`, each with the `utterance_id`. |
 | `end_meeting` | none | Any participant can end the meeting; the server replies with `summary` to everyone. |
 | `leave` | none | Clean exit; the server also treats a socket close as `leave`. |
 
@@ -143,6 +144,7 @@ Language codes are lower-case two-letter codes from `languages.py`: `tr`, `en`, 
 | `participants` | `participants: Participant[]` | everyone in the room, after each join or leave |
 | `transcript` | `utterance_id`, `speaker_id`, `speaker_name`, `language`, `text`, `ts` | the speaker only |
 | `translation` | `utterance_id`, `speaker_id`, `speaker_name`, `source_language`, `target_language`, `source_text`, `text`, `translated: bool`, `ts`, `timings_ms: {stt: int, translate: int, total: int}` | every participant except the speaker |
+| `test_result` | `utterance_id`, `language` (spoken), `text` (what Whisper heard), `translations: {lang: text}` (one entry per requested target), `timings_ms: {stt, translate, total}` | the sender of the `test_utterance` only |
 | `tts_audio` | `utterance_id`, `mime_type` (`audio/mpeg`), `audio_b64` | participants who joined with `tts: true` (Phase 3) |
 | `summary` | `language`, `text`, `action_items: str[]`, `backend` (`gemini` or `extractive`), `fallback_reason` (`ai_off`, `ai_failed` or null: why the summary is extractive) | each participant, in their own language, after `end_meeting` |
 | `meeting_ended` | none | everyone, right after `end_meeting` is accepted and before `summary` |
@@ -186,6 +188,9 @@ Example `translation` message:
 | `translation_failed` | Translator raised an exception |
 | `meeting_ended` | An `utterance` or a `join` arrived after the meeting ended |
 | `summary_failed` | Gemini and the extractive fallback both raised an exception |
+| `test_busy` | A `test_utterance` arrived while the previous one on this socket was still running |
+| `test_limit` | More than 5 `test_utterance` on one socket; reload the page to test again |
+| `test_after_join` | A `test_utterance` arrived on a socket that already joined a room |
 
 ## 7. HTTP endpoints
 
@@ -193,6 +198,7 @@ Example `translation` message:
 | --- | --- |
 | `GET /health` | `{"status": "ok"}` |
 | `GET /rooms/{room_id}/transcript?lang=tr` | `text/plain; charset=utf-8` transcript in that language, header `Content-Disposition: attachment; filename="transcript-<room_id>-<lang>.txt"`. `404` if the room is unknown. |
+| `GET /rooms/{room_id}/peek` | `{"room_id", "exists": bool, "ended": bool, "participants": [{"name", "language"}]}`. Who is in the room, for the ready screen; no ids, nothing is created (an unknown room is `exists: false` with no participants, status 200). `400` if the room id fails the pattern of section 6. |
 
 Transcript line format: `[HH:MM:SS] Speaker: text` (time is local time of the backend), one line per utterance, in `lang`; if an utterance has no translation into `lang`, the source text is used.
 
@@ -271,6 +277,7 @@ Frontend variables (in `frontend/.env.local`, names start with `NEXT_PUBLIC_` be
 | Browser cannot record (no `MediaRecorder`) | Join screen warning: "This browser cannot record audio. Use Chrome, Edge, Firefox or Safari." |
 | WebSocket cannot connect or drops | Banner "Connection lost. Reconnecting..." with a Reconnect button; on reconnect the client re-sends `join` |
 | `no_speech` | Small toast "Didn't catch that, try again." |
+| `test_busy`, `test_limit`, `test_after_join` (ready screen) | The check card shows the problem sentence under the failed step; the user can still join |
 | `stt_failed`, `translation_failed` | Toast "Something went wrong with that sentence." The room keeps working. |
 | `name_taken`, `room_full`, `unsupported_language`, `invalid_*`, `meeting_ended` (all on join) | Message under the join form field; the user stays on the join screen |
 | Summary falls back to extractive | Summary panel shows a small label "Basic summary (no AI key)" |
@@ -297,6 +304,8 @@ Join screen (`/`):
 |  (error text appears here)               |
 +------------------------------------------+
 ```
+
+Ready screen (`/ready/[roomId]`, between the join form and the room): the join form saves the choices and opens this screen. It asks for the microphone here (so the first press in the room is not a permission dialog), shows a live level meter and, with more than one microphone, a device picker. The person says a test sentence and three steps light up in order: "We hear you" (the level crossed the speech threshold), "We wrote it" (the real Whisper transcript appears), "We translated it" (the same sentence in another language: the first other language in the room from `GET /rooms/{id}/peek`, else `en` for a Turkish or German speaker and `tr` for an English one). The test is one `test_utterance` on its own WebSocket; it is answered to that socket only and never reaches the room. The side panel lists who is already here (names and languages). **Join now** is always enabled (a refused microphone or a failed test never blocks joining: the message says what happened and how to fix it); **Skip test** joins directly. Joining stops the test microphone; the room's mic stays off until tapped.
 
 Room screen (`/room/[roomId]`):
 

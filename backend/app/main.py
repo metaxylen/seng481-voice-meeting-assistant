@@ -8,7 +8,9 @@ from fastapi.middleware.cors import CORSMiddleware
 
 from app.config import Settings, get_settings
 from app.pipeline import process_utterance
+from app.precheck import process_test_utterance
 from app.protocol import (
+    _ROOM_ID_RE,
     EndMeetingMessage,
     ErrorCode,
     ErrorMessage,
@@ -19,6 +21,7 @@ from app.protocol import (
     ParticipantsMessage,
     ProtocolError,
     SummaryMessage,
+    TestUtteranceMessage,
     UtteranceMessage,
     parse_client_message,
     to_json,
@@ -45,8 +48,41 @@ def _task_done(tasks: set[asyncio.Task]):
     return callback
 
 
+def _spawn(tasks: set[asyncio.Task], coro) -> asyncio.Task:
+    task = asyncio.create_task(coro)
+    tasks.add(task)
+    task.add_done_callback(_task_done(tasks))
+    return task
+
+
 async def send_json(websocket: WebSocket, message: dict) -> None:
     await websocket.send_json(message)
+
+
+MAX_TESTS_PER_SOCKET = 5
+
+_TEST_REFUSALS = {
+    ErrorCode.TEST_AFTER_JOIN: "The pre-join check is only available before joining a room.",
+    ErrorCode.TEST_BUSY: "A test is already running. Wait for its answer.",
+    ErrorCode.TEST_LIMIT: "Too many tests on this connection. Reload the page to test again.",
+}
+
+
+def _test_refusal(joined: bool, running: bool, started: int) -> ErrorCode | None:
+    """Why a `test_utterance` must not run now, or None when it may. A refusal costs no slot."""
+    if joined:
+        return ErrorCode.TEST_AFTER_JOIN
+    if running:
+        return ErrorCode.TEST_BUSY
+    if started >= MAX_TESTS_PER_SOCKET:
+        return ErrorCode.TEST_LIMIT
+    return None
+
+
+def _test_error(code: ErrorCode, utterance_id: str) -> dict:
+    return to_json(
+        ErrorMessage(code=str(code), message=_TEST_REFUSALS[code], utterance_id=utterance_id)
+    )
 
 
 def _error(code: ErrorCode | str, message: str) -> dict:
@@ -170,6 +206,8 @@ async def websocket_loop(websocket: WebSocket, services: Services) -> None:
     participant_id: str | None = None
     bad_attempts = 0
     tasks: set[asyncio.Task] = set()  # keeps utterance tasks referenced until they finish
+    test_task: asyncio.Task | None = None  # the pre-join check in flight on this socket
+    tests_started = 0
     try:
         while True:
             frame = await websocket.receive()
@@ -187,8 +225,25 @@ async def websocket_loop(websocket: WebSocket, services: Services) -> None:
             else:
                 error = None
 
+            if error is None and isinstance(msg, TestUtteranceMessage):
+                # The pre-join check never touches a room. It is limited per socket so one
+                # person cannot fill the shared model semaphore for everyone in the room.
+                refusal = _test_refusal(
+                    joined=room is not None,
+                    running=test_task is not None and not test_task.done(),
+                    started=tests_started,
+                )
+                if refusal is not None:
+                    await send_json(websocket, _test_error(refusal, msg.utterance_id))
+                else:
+                    tests_started += 1
+                    test_task = _spawn(
+                        tasks, process_test_utterance(websocket.send_json, msg, services)
+                    )
+                continue
+
             if room is None:
-                # Not joined yet: only a valid join gets through.
+                # Not joined yet: only a valid join (or the test above) gets through.
                 if error is None and isinstance(msg, JoinMessage):
                     result = await _handle_join(websocket, services, msg)
                     if result is not None:
@@ -293,6 +348,22 @@ def create_app(settings: Settings | None = None, services: Services | None = Non
             media_type="text/plain; charset=utf-8",
             headers={"Content-Disposition": f'attachment; filename="{filename}"'},
         )
+
+    @app.get("/rooms/{room_id}/peek")
+    def peek(room_id: str) -> dict:
+        """Who is in a room, for the ready screen. Names and languages only; creates nothing."""
+        if not _ROOM_ID_RE.fullmatch(room_id):
+            raise HTTPException(status_code=400, detail="room id is not valid")
+        room = services.rooms.get(room_id)
+        return {
+            "room_id": room_id,
+            "exists": room is not None,
+            "ended": room.ended if room is not None else False,
+            "participants": [
+                {"name": p.name, "language": p.language}
+                for p in (room.participants.values() if room is not None else [])
+            ],
+        }
 
     @app.websocket("/ws")
     async def ws_endpoint(websocket: WebSocket) -> None:

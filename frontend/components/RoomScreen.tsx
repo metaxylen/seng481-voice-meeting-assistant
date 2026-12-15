@@ -32,9 +32,9 @@ const STATUS_TEXT = {
   closed: "Offline",
 } as const;
 
-// Quiet secondary actions in the top bar; the mic button is the only loud control.
+// Quiet secondary actions in the top bar; the mic is the only loud control.
 const quietButton =
-  "flex min-h-11 min-w-11 items-center justify-center gap-2 rounded-lg border border-line px-3 text-base " +
+  "flex min-h-11 min-w-11 items-center justify-center gap-2 rounded-full border border-line px-3 text-base " +
   "font-bold text-soft transition-colors hover:border-muted hover:bg-raised hover:text-fg md:px-4";
 
 const FLASH_MS = 1800;
@@ -215,12 +215,12 @@ export function RoomScreen({
 
   return (
     <div className="flex h-dvh flex-col">
-      <header className="relative z-10 border-b border-line bg-surface">
+      <header className="relative z-10 border-b border-line/70 bg-page">
         <div className="flex h-14 items-center gap-3 px-4 sm:h-16 sm:gap-4 sm:px-6">
           <Link
             href="/"
             onClick={room.leave}
-            className="flex min-w-0 items-center gap-2.5 rounded-md"
+            className="flex min-h-11 min-w-0 shrink items-center gap-2.5 rounded-md"
           >
             <BrandMark className="size-7 shrink-0 max-sm:hidden" />
             <span className="truncate whitespace-nowrap font-display text-xl font-semibold leading-none tracking-tight sm:text-2xl">
@@ -245,7 +245,7 @@ export function RoomScreen({
             ) : null}
           </span>
           {demo ? (
-            <span className="shrink-0 rounded-md max-[380px]:hidden border border-line px-1.5 py-0.5 font-display text-xs font-semibold uppercase tracking-[0.14em] text-muted sm:text-sm">
+            <span className="shrink-0 rounded-md max-sm:hidden border border-line px-1.5 py-0.5 font-display text-xs font-semibold uppercase tracking-[0.14em] text-muted sm:text-sm">
               demo
             </span>
           ) : null}
@@ -291,8 +291,8 @@ export function RoomScreen({
       <div className="flex min-h-0 flex-1">
         <div className="flex min-w-0 flex-1 flex-col">
           <SubtitleList lines={room.lines} marks={marks} />
-          <footer className="border-t border-line bg-surface px-4 pb-[max(1rem,env(safe-area-inset-bottom))] pt-4 sm:px-6">
-            <div className="mx-auto flex w-full max-w-5xl flex-col gap-3">
+          <footer className="px-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] pt-2 sm:px-6 sm:pb-5">
+            <div className="mx-auto flex w-full max-w-4xl flex-col gap-3">
               <ErrorBanner
                 error={room.error}
                 status={room.status}
@@ -310,23 +310,36 @@ export function RoomScreen({
               <div className="lg:hidden">
                 <HighlightsStrip highlights={highlights} onSelect={showCaption} selfName={selfName} />
               </div>
-              {/* Mic button in the centre (thumb reach on phones), End meeting out of the way. */}
-              <div className="grid grid-cols-[1fr_auto_1fr] items-center gap-3">
-                <p className="hidden text-base text-muted md:block">
-                  You speak <span className="font-bold text-soft">{languageLabel(language)}</span>.
-                  <br />
-                  Everyone reads you in theirs.
-                </p>
-                <span aria-hidden="true" className="md:hidden" />
-                <MicControl onRecorded={onRecorded} disabled={room.status !== "open"} />
+              {/* Control dock, like the bar at the bottom of a video call: who you are, the mic in
+                  the middle (thumb reach on phones), End meeting out of the way on the right. */}
+              <div className="grid grid-cols-[1fr_auto_1fr] items-center gap-2 rounded-[2rem] border border-line bg-surface px-3 py-3 shadow-[0_-1px_0_rgb(255_255_255/0.03)] sm:gap-4 sm:px-6">
+                <div className="flex min-w-0 items-center gap-3">
+                  <span
+                    aria-hidden="true"
+                    className="hidden size-11 shrink-0 items-center justify-center rounded-full bg-raised font-display text-base font-semibold text-fg sm:flex"
+                  >
+                    {language.toUpperCase()}
+                  </span>
+                  <p className="hidden min-w-0 text-base leading-snug text-muted md:block">
+                    <span className="block font-bold text-fg">
+                      You speak {languageLabel(language)}
+                    </span>
+                    Everyone reads you in theirs
+                  </p>
+                </div>
+                {/* MIC SLOT: the hands-free mic toggle renders here (see the contract in the
+                    W3 report). It is centred, 96 px or more, and owns its own status text. */}
+                <div data-slot="mic-control" className="flex justify-center">
+                  <MicControl onRecorded={onRecorded} disabled={room.status !== "open"} />
+                </div>
                 <button
                   type="button"
                   onClick={onEndClick}
                   disabled={room.status !== "open"}
                   className={
-                    // Phones: a round icon with its words underneath. Wider screens: a quiet button.
+                    // Phones: a round icon with its words underneath. Wider screens: a pill.
                     "flex min-h-11 flex-col items-center gap-1 justify-self-end text-center text-sm font-bold leading-tight transition-colors " +
-                    "sm:flex-row sm:gap-2 sm:rounded-lg sm:border sm:px-4 sm:text-left sm:text-base " +
+                    "sm:flex-row sm:gap-2 sm:rounded-full sm:border sm:px-5 sm:text-left sm:text-base " +
                     "disabled:cursor-not-allowed disabled:opacity-50 " +
                     (confirmEnd
                       ? "text-danger sm:border-danger sm:bg-danger/10 sm:py-2"
@@ -354,7 +367,7 @@ export function RoomScreen({
         {/* Wide screens: who is here and what you read, in a slim rail beside the captions. */}
         <aside
           aria-label="Room details"
-          className="hidden w-80 shrink-0 flex-col gap-8 overflow-y-auto border-l border-line bg-surface/40 px-6 py-6 lg:flex"
+          className="hidden w-80 shrink-0 flex-col gap-8 overflow-y-auto border-l border-line/70 bg-surface/50 px-6 py-6 lg:flex xl:w-96"
         >
           <section className="flex flex-col gap-1">
             <h2 className="flex items-baseline justify-between font-display text-sm font-semibold uppercase tracking-[0.16em] text-muted">

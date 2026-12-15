@@ -17,6 +17,9 @@ const MESSAGES: Record<string, string> = {
   translation_failed: "Something went wrong with that sentence.",
   meeting_ended: "This meeting has ended. Use a new room name for a new meeting.",
   summary_failed: "The summary could not be made. You can still download the transcript.",
+  test_busy: "A test is already running. Wait for its answer.",
+  test_limit: "That is the most tests this page allows. Reload the page to test again, or join now.",
+  test_after_join: "The check only works before you join a room.",
   // Client-side code from useRoomSocket: the socket was down when the user spoke.
   not_sent: "Not sent: the connection is down. Reconnect and try again.",
 };

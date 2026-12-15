@@ -62,6 +62,16 @@ export type SummaryMessage = {
   fallback_reason?: "ai_off" | "ai_failed" | null;
 };
 
+/** Answer to `test_utterance` (the ready screen): only the sender gets it, no room sees it. */
+export type TestResultMessage = {
+  type: "test_result";
+  utterance_id: string;
+  language: string;
+  text: string;
+  translations: Record<string, string>;
+  timings_ms: Timings;
+};
+
 export type MeetingEndedMessage = { type: "meeting_ended" };
 
 export type ErrorMessage = {
@@ -76,6 +86,7 @@ export type ServerMessage =
   | ParticipantsMessage
   | TranscriptMessage
   | TranslationMessage
+  | TestResultMessage
   | TtsAudioMessage
   | SummaryMessage
   | MeetingEndedMessage
@@ -89,6 +100,10 @@ const isArr = (v: unknown) => Array.isArray(v);
 const isObj = (v: unknown) => typeof v === "object" && v !== null;
 const isStrOrNull = (v: unknown) => v === null || isStr(v);
 const isStrArray = (v: unknown) => isArr(v) && (v as unknown[]).every(isStr);
+const isStrMap = (v: unknown) =>
+  isObj(v) && !isArr(v) && Object.values(v as Rec).every(isStr);
+const isTimings = (v: unknown) =>
+  isObj(v) && isNum((v as Rec).stt) && isNum((v as Rec).translate) && isNum((v as Rec).total);
 const isParticipants = (v: unknown) =>
   isArr(v) &&
   (v as unknown[]).every(
@@ -109,6 +124,13 @@ const FIELD_CHECKS: Record<string, Record<string, (v: unknown) => boolean>> = {
     text: isStr,
     translated: isBool,
     ts: isNum,
+  },
+  test_result: {
+    utterance_id: isStr,
+    language: isStr,
+    text: isStr,
+    translations: isStrMap,
+    timings_ms: isTimings,
   },
   tts_audio: { utterance_id: isStr, mime_type: isStr, audio_b64: isStr },
   summary: { language: isStr, text: isStr, action_items: isStrArray },
@@ -161,6 +183,26 @@ export function buildUtteranceMessage(
     mime_type: mimeType,
     audio_b64: audioB64,
     duration_ms: durationMs,
+  });
+}
+
+/** The ready screen's test sentence: same audio fields as an utterance, plus what to translate into. */
+export function buildTestUtteranceMessage(
+  utteranceId: string,
+  mimeType: string,
+  audioB64: string,
+  durationMs: number,
+  language: string,
+  targetLanguages: string[],
+): string {
+  return JSON.stringify({
+    type: "test_utterance",
+    utterance_id: utteranceId,
+    mime_type: mimeType,
+    audio_b64: audioB64,
+    duration_ms: durationMs,
+    language,
+    target_languages: targetLanguages,
   });
 }
 

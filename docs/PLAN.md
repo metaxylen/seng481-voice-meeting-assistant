@@ -99,16 +99,16 @@ Priority: **Must** = core pipeline, rooms, subtitles, transcript, CI, evaluation
 | T-31 | Demo script, slides outline, demo-day checklist | 5 | Must | T-30, T-29 | DONE | Alparslan | task/T-31-demo | 2026-12-13 |
 | T-35 | Hands-free microphone (tap to listen, auto sentence cut) | 6 | Must | T-14 | DONE | Alparslan | fix/hands-free-room | 2026-12-15 |
 | T-36 | Home and join screen redesign | 6 | Must | T-21 | DONE | Alparslan | fix/join-redesign | 2026-12-15 |
-| T-37 | Room screen redesign from real products | 6 | Must | T-21 | IN PROGRESS | Alparslan | fix/room-design | 2026-12-15 |
+| T-37 | Room screen redesign from real products | 6 | Must | T-21 | DONE | Alparslan | fix/room-design | 2026-12-15 |
 | T-38 | Faster translation (target under 2 s per sentence) | 6 | Must | T-10 | DONE | Alparslan | fix/faster-translation | 2026-12-15 |
 | T-39 | Stage mode: projector screen with giant live captions and live audience counter | 6 | Must | T-37 | IN PROGRESS | Alparslan | fix/audience-stage | 2026-12-15 |
 | T-40 | The whole audience joins from their phones (QR, 80 people) | 6 | Must | T-33 | IN PROGRESS | Alparslan | fix/audience-stage | 2026-12-15 |
 | T-41 | Live AI meeting assistant panel | 6 | Should | T-18 | TODO | - | - | - |
-| T-42 | "Who is talking" live indicators | 6 | Should | T-35 | TODO | - | - | - |
+| T-42 | "Who is talking" live indicators | 6 | Should | T-35 | IN PROGRESS | Zerda Güngör | task/T-42-speaking-indicator | 2026-12-15 |
 | T-43 | Meeting analytics on the recap (talk time, languages, pace) | 6 | Should | T-19 | IN PROGRESS | Alparslan | fix/recap-analytics | 2026-12-15 |
 | T-44 | Live emoji reactions from phones on the stage | 6 | Should | T-39, T-40 | IN PROGRESS | Alparslan | fix/audience-stage | 2026-12-15 |
 | T-45 | Dubbing mode: each speaker heard in a distinct translated voice | 6 | Could | T-25 | TODO | - | - | - |
-| T-46 | Launch trailer video for the demo opening | 6 | Should | T-36, T-37 | TODO | - | - | - |
+| T-46 | Launch trailer video for the demo opening | 6 | Should | T-36, T-37 | IN PROGRESS | Alparslan | - | 2026-12-15 |
 
 ## Phases and parallel work
 
