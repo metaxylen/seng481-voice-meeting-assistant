@@ -5,7 +5,7 @@ import { BrandMark } from "@/components/BrandMark";
 import { JoinQr } from "@/components/JoinQr";
 import { ReactionLayer, type ReactionLayerHandle } from "@/components/ReactionLayer";
 import { speakerTint, TINT_TEXT } from "@/components/SpeakerChip";
-import { buildListenUrl } from "@/lib/invite";
+import { buildListenUrl, displayUrl } from "@/lib/invite";
 import { languageLabel } from "@/lib/languages";
 import {
   audienceParts,
@@ -36,11 +36,17 @@ export function StageScreen({ roomId }: { roomId: string }) {
     onReaction: (counts) => layer.current?.push(counts),
   });
 
-  // A clock for the "listening" pulse; it only ticks here, never inside a render.
-  const [now, setNow] = useState(() => Date.now());
+  // A clock for the "listening" pulse. It starts at 0 (no clock read while rendering) and
+  // ticks every second; with 0, `isListening` only says "listening" for a room with no captions.
+  const [now, setNow] = useState(0);
   useEffect(() => {
-    const t = window.setInterval(() => setNow(Date.now()), 1000);
-    return () => window.clearInterval(t);
+    const tick = () => setNow(Date.now());
+    const first = window.setTimeout(tick, 0);
+    const t = window.setInterval(tick, 1000);
+    return () => {
+      window.clearTimeout(first);
+      window.clearInterval(t);
+    };
   }, []);
 
   const languages = useMemo(
@@ -152,10 +158,11 @@ export function StageScreen({ roomId }: { roomId: string }) {
       <footer className="st-bottom">
         {listenUrl ? (
           <div className="st-join">
-            <JoinQr url={listenUrl} size={200} />
+            <JoinQr url={listenUrl} size={200} showUrl={false} />
             <p className="st-join-copy">
               <b>Read along on your phone</b>
-              <span>Scan, pick your language. No app, no sign-up.</span>
+              <span>Scan, pick a language, read. No app needed.</span>
+              <code className="st-join-url">{displayUrl(listenUrl)}</code>
             </p>
           </div>
         ) : (

@@ -52,7 +52,7 @@ export const ReactionLayer = forwardRef<ReactionLayerHandle, { reducedMotion: bo
         const made: Floater[] = plan.floaters.map((emoji) => ({
           id: nextId.current++,
           emoji,
-          x: 8 + Math.random() * 84, // percent of the layer width
+          x: 4 + Math.random() * 56, // percent of the layer width (emoji are up to ~70 px wide)
           size: 44 + Math.random() * 30,
           dur: 3200 + Math.random() * 1800,
           drift: (Math.random() - 0.5) * 90,

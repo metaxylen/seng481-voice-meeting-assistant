@@ -20,7 +20,6 @@
     radial-gradient(50% 40% at 12% -6%, rgb(136 196 230 / 0.06), transparent 70%),
     var(--page);
   color: var(--fg);
-  font-feature-settings: "tnum" 1;
 }
 .st-glow {
   position: absolute;
@@ -111,8 +110,11 @@
   flex-direction: column;
   justify-content: flex-end;
   min-height: 0;
-  padding-right: calc(150 * var(--px)); /* the reactions float up in this lane */
+  padding-right: calc(170 * var(--px)); /* the reactions float up in this lane */
   padding-bottom: calc(26 * var(--px));
+  overflow: hidden;
+  /* A long caption pushes the oldest lines up: they fade out instead of covering the top bar. */
+  mask-image: linear-gradient(to bottom, transparent 0, #000 calc(90 * var(--px)));
 }
 .st-stack {
   display: flex;
@@ -301,7 +303,7 @@
 }
 .st-join {
   display: flex;
-  align-items: flex-end;
+  align-items: center;
   gap: calc(28 * var(--px));
   padding: calc(18 * var(--px));
   border: 1px solid var(--line);
@@ -313,8 +315,9 @@
   display: flex;
   flex-direction: column;
   gap: calc(8 * var(--px));
-  max-width: calc(330 * var(--px));
-  padding-bottom: calc(46 * var(--px));
+  max-width: calc(440 * var(--px));
+  padding-bottom: 0;
+  align-self: center;
 }
 .st-join-copy b {
   font-size: calc(32 * var(--px));
@@ -326,6 +329,15 @@
   font-size: calc(22 * var(--px));
   color: var(--muted);
   line-height: 1.3;
+}
+.st-join-url {
+  margin-top: calc(10 * var(--px));
+  font-family: inherit;
+  font-size: calc(23 * var(--px));
+  font-weight: 650;
+  line-height: 1.25;
+  color: var(--amber);
+  word-break: break-all;
 }
 .st-audience {
   display: flex;
@@ -411,7 +423,7 @@
   top: 0;
   right: calc(24 * var(--px));
   bottom: 0;
-  width: calc(190 * var(--px));
+  width: calc(200 * var(--px));
   pointer-events: none;
   overflow: hidden;
 }

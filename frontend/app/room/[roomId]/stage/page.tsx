@@ -1,3 +1,4 @@
+import { Suspense } from "react";
 import type { Metadata } from "next";
 import { Geist } from "next/font/google";
 import { StageScreen } from "@/components/StageScreen";
@@ -12,11 +13,18 @@ const geist = Geist({
 
 export const metadata: Metadata = { title: "Stage · Meeting Translate" };
 
-export default async function StagePage({ params }: { params: Promise<{ roomId: string }> }) {
+// The route param is request data: read it inside Suspense so the page shell can be prerendered.
+async function StageRoom({ params }: { params: Promise<{ roomId: string }> }) {
   const { roomId } = await params;
+  return <StageScreen roomId={decodeURIComponent(roomId)} />;
+}
+
+export default function StagePage({ params }: { params: Promise<{ roomId: string }> }) {
   return (
     <div className={`${geist.className} contents`}>
-      <StageScreen roomId={decodeURIComponent(roomId)} />
+      <Suspense fallback={<main className="min-h-dvh" aria-busy="true" />}>
+        <StageRoom params={params} />
+      </Suspense>
     </div>
   );
 }

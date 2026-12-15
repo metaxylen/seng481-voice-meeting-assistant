@@ -15,11 +15,14 @@ import { makeQrPath } from "@/lib/qr";
 export function JoinQr({
   url,
   size = 176,
+  showUrl = true,
   className = "",
 }: {
   url: string;
   /** Side of the white tile in CSS px. */
   size?: number;
+  /** Show the address as text under the tile (the stage prints it beside the tile instead). */
+  showUrl?: boolean;
   className?: string;
 }) {
   const qr = useMemo(() => (url ? makeQrPath(url) : null), [url]);
@@ -38,7 +41,7 @@ export function JoinQr({
         <rect width={qr.viewSize} height={qr.viewSize} fill="#ffffff" />
         <path d={qr.d} fill="#0e0f10" />
       </svg>
-      <figcaption className="join-qr-url">{displayUrl(url)}</figcaption>
+      {showUrl ? <figcaption className="join-qr-url">{displayUrl(url)}</figcaption> : null}
     </figure>
   );
 }
