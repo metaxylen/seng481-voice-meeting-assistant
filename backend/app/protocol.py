@@ -298,11 +298,20 @@ def parse_client_message(raw: str) -> ClientMessage:
         ) from exc
 
 
+# Control characters (Cc), line and paragraph separators (Zl, Zp) and the bidi override and
+# isolate controls. Everything else is allowed on purpose: NBSP, ZWJ (emoji sequences), ZWNJ
+# (Persian and Arabic names), U+3000 and RLM are part of real names.
+_UNSAFE_NAME_CHAR_RE = re.compile("[\u0000-\u001f\u007f-\u009f\u2028\u2029\u202a-\u202e\u2066-\u2069]")
+
+
 def validate_join(msg: JoinMessage) -> None:
     if not _ROOM_ID_RE.fullmatch(msg.room_id):
         raise ProtocolError(ErrorCode.INVALID_ROOM_ID, "room_id must be 1-40 of A-Z a-z 0-9 _ -")
     if not 1 <= len(msg.name.strip()) <= 30:
         raise ProtocolError(ErrorCode.INVALID_NAME, "name must be 1-30 characters")
+    # A line break or other control character in a name would forge lines in the transcript.
+    if _UNSAFE_NAME_CHAR_RE.search(msg.name):
+        raise ProtocolError(ErrorCode.INVALID_NAME, "name must not contain control characters")
 
 
 def to_json(message: BaseModel) -> dict:
