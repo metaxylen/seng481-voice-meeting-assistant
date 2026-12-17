@@ -40,9 +40,9 @@ export function ControlDock({
     <div
       role="toolbar"
       aria-label="Room controls"
-      className="glass dock grid grid-cols-[1fr_auto_1fr] items-center gap-2 rounded-full px-2.5 py-2 sm:gap-4 sm:px-4 sm:py-2.5"
+      className="glass dock flex items-center justify-center gap-2 rounded-[2.25rem] px-2.5 py-2 sm:gap-4 sm:px-5 sm:py-2.5"
     >
-      <div className="flex items-center justify-end gap-1.5 sm:gap-2.5">
+      <div className="flex items-start justify-end gap-1.5 sm:gap-3 sm:pt-[1.1rem]">
         <CaptionSizeMenu value={captionSize} onChange={onCaptionSize} />
         <button
           type="button"
@@ -50,33 +50,39 @@ export function ControlDock({
           aria-pressed={transcriptOpen}
           aria-label="Transcript"
           title="Transcript"
-          className="dock-btn relative"
+          className="dock-btn"
         >
-          <TranscriptIcon />
-          {linesCount > 0 && !transcriptOpen ? (
-            <span
-              aria-hidden="true"
-              className="absolute -right-0.5 -top-0.5 flex h-5 min-w-5 items-center justify-center rounded-full bg-amber px-1 text-[0.75rem] font-bold leading-none text-page"
-            >
-              {linesCount > 99 ? "99+" : linesCount}
-            </span>
-          ) : null}
+          <span className="dock-ic">
+            <TranscriptIcon />
+            {linesCount > 0 && !transcriptOpen ? (
+              <span
+                aria-hidden="true"
+                className="absolute -right-0.5 -top-0.5 flex h-5 min-w-5 items-center justify-center rounded-full bg-amber px-1 text-[0.75rem] font-bold leading-none text-page"
+              >
+                {linesCount > 99 ? "99+" : linesCount}
+              </span>
+            ) : null}
+          </span>
+          <span className="dock-label" aria-hidden="true">Transcript</span>
         </button>
       </div>
       <div className="px-1">{mic}</div>
-      <div className="flex items-center justify-start gap-1.5 sm:gap-2.5">
+      <div className="flex items-start justify-start gap-1.5 sm:gap-3 sm:pt-[1.1rem]">
         <button
           type="button"
           onClick={onAssistant}
           aria-pressed={assistantOpen}
           aria-label={assistantFresh ? "AI assistant (new notes)" : "AI assistant"}
           title="AI assistant"
-          className="dock-btn relative"
+          className="dock-btn"
         >
-          <AssistantIcon />
-          {assistantFresh && !assistantOpen ? (
-            <span aria-hidden="true" className="live-dot absolute right-1 top-1 size-2.5 rounded-full bg-amber" />
-          ) : null}
+          <span className="dock-ic">
+            <AssistantIcon />
+            {assistantFresh && !assistantOpen ? (
+              <span aria-hidden="true" className="live-dot absolute right-1 top-1 size-2.5 rounded-full bg-amber" />
+            ) : null}
+          </span>
+          <span className="dock-label" aria-hidden="true">AI notes</span>
         </button>
         <button
           type="button"
@@ -86,17 +92,22 @@ export function ControlDock({
           title="Show original words"
           className="dock-btn"
         >
-          <OriginalIcon />
+          <span className="dock-ic">
+            <OriginalIcon />
+          </span>
+          <span className="dock-label" aria-hidden="true">Original</span>
         </button>
+        <span aria-hidden="true" className="dock-sep" />
         <button
           type="button"
           onClick={onEnd}
           disabled={endDisabled}
           aria-label="Leave or end the meeting"
           title="Leave or end the meeting"
-          className="flex size-12 items-center justify-center rounded-full bg-danger text-page transition-[transform,filter] hover:brightness-110 active:scale-[0.94] disabled:cursor-not-allowed disabled:opacity-40 max-[480px]:size-11"
+          className="leave-btn"
         >
           <EndIcon />
+          <span>Leave</span>
         </button>
       </div>
     </div>
@@ -142,7 +153,10 @@ function CaptionSizeMenu({
         onClick={() => setOpen((o) => !o)}
         className="dock-btn"
       >
-        <TextSizeIcon />
+        <span className="dock-ic">
+          <TextSizeIcon />
+        </span>
+        <span className="dock-label" aria-hidden="true">Size</span>
       </button>
       {open ? (
         <div

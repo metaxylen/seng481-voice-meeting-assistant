@@ -31,7 +31,7 @@ export function PeopleRow({
 
   return (
     <div>
-      <ul aria-label="People in the room" className="flex items-start justify-center gap-0.5 sm:gap-2">
+      <ul aria-label="People in the room" className="people-strip">
         {shown.map((p, i) => (
           <Person
             key={p.participant_id}
@@ -43,7 +43,7 @@ export function PeopleRow({
           />
         ))}
         {hidden > 0 ? (
-          <li className="flex h-11 w-11 items-center justify-center self-start rounded-full border border-white/15 font-display text-sm font-semibold text-soft sm:h-[3.75rem] sm:w-[3.75rem]">
+          <li className="people-more">
             +{hidden}
             <span className="sr-only"> more people</span>
           </li>
@@ -94,6 +94,11 @@ function Person({
         <span ref={glow} className="p-glow" />
         <span className="p-line" />
         <span className="avatar">{initials(person.name) || "?"}</span>
+        <span className="p-eq" aria-hidden="true">
+          <i />
+          <i />
+          <i />
+        </span>
       </span>
       <span className="person-name">
         {self ? "You" : person.name}

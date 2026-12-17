@@ -100,12 +100,12 @@ export function AssistantPanel({
   const tooLong = draft.length > MAX_QUESTION_CHARS;
 
   return (
-    <div className="fixed inset-0 z-40 flex justify-end">
-      <div aria-hidden="true" onClick={onClose} className="backdrop-in absolute inset-0 bg-black/55 sm:bg-black/40" />
+    <div className="fixed inset-0 z-40 flex justify-end lg:static lg:inset-auto lg:z-auto lg:h-full lg:w-[28rem] lg:flex-none xl:w-[30rem]">
+      <div aria-hidden="true" onClick={onClose} className="backdrop-in absolute inset-0 bg-black/55 sm:bg-black/40 lg:hidden" />
       <aside
         role="dialog"
         aria-label="AI assistant"
-        className="panel-right glass relative flex h-full w-full flex-col bg-[#131417]/92 sm:max-w-[26rem] sm:border-y-0 sm:border-r-0 lg:max-w-[30rem] max-sm:mt-12 max-sm:h-[calc(100%-3rem)] max-sm:rounded-t-3xl"
+        className="panel-right glass relative flex h-full w-full flex-col bg-[#131417]/92 sm:max-w-[26rem] sm:border-y-0 sm:border-r-0 lg:max-w-none max-sm:mt-12 max-sm:h-[calc(100%-3rem)] max-sm:rounded-t-3xl"
       >
         <header className="flex items-center gap-3 px-5 pb-3 pt-4">
           <span className="flex size-9 items-center justify-center rounded-full bg-amber/12 text-amber">
@@ -133,20 +133,29 @@ export function AssistantPanel({
           className="stage-scroll flex min-h-0 flex-1 flex-col gap-6 overflow-y-auto overscroll-contain px-5 pb-4"
         >
           {notice ? (
-            <p
+            <div
               role="status"
               className={
-                "rounded-xl border border-dashed px-4 py-4 text-base leading-relaxed " +
-                (off ? "border-white/20 text-soft" : "border-white/15 text-muted")
+                "flex flex-col items-center gap-3 rounded-2xl px-6 py-8 text-center " +
+                (off ? "my-auto" : "border border-white/10 bg-white/[0.03]")
               }
             >
-              {notice}
+              <span
+                aria-hidden="true"
+                className={
+                  "flex size-12 items-center justify-center rounded-full " +
+                  (off ? "bg-white/8 text-muted" : "bg-amber/12 text-amber")
+                }
+              >
+                {off ? <AssistantIcon className="size-6" /> : <span className="live-dot size-3 rounded-full bg-amber" />}
+              </span>
+              <p className={"text-lg font-bold leading-snug " + (off ? "text-fg" : "text-soft")}>{notice}</p>
               {off ? (
-                <span className="mt-1 block text-sm text-muted">
+                <p className="max-w-xs text-base leading-snug text-muted">
                   Captions, translation and the end-of-meeting summary still work.
-                </span>
+                </p>
               ) : null}
-            </p>
+            </div>
           ) : null}
 
           {notes ? (

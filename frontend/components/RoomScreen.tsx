@@ -390,7 +390,16 @@ function CinemaRoom({
   function toggleAssistant() {
     // Opening or closing counts as having seen the notes that are there now.
     setNotesSeenTs(notesTs);
+    // One side panel at a time, like Meet and Zoom: opening notes closes the transcript.
+    if (!assistantOpen) setTranscriptOpen(false);
     setAssistantOpen((o) => !o);
+  }
+  function toggleTranscript() {
+    if (!transcriptOpen && assistantOpen) {
+      setNotesSeenTs(notesTs);
+      setAssistantOpen(false);
+    }
+    setTranscriptOpen((o) => !o);
   }
 
   const lastLine = room.lines.at(-1);
@@ -399,6 +408,7 @@ function CinemaRoom({
 
   return (
     <div className="cinema" style={{ "--glow": TINT_VAR[glowTint] } as CSSProperties}>
+      <div className="cinema-main">
       <TopLine
         roomId={roomId}
         demo={demo}
@@ -453,7 +463,7 @@ function CinemaRoom({
           captionSize={captionSize}
           onCaptionSize={chooseCaptionSize}
           transcriptOpen={transcriptOpen}
-          onTranscript={() => setTranscriptOpen((o) => !o)}
+          onTranscript={toggleTranscript}
           linesCount={room.lines.length}
           assistantOpen={assistantOpen}
           onAssistant={toggleAssistant}
@@ -464,6 +474,7 @@ function CinemaRoom({
           endDisabled={!open}
         />
         <MicStatus mic={mic} disabled={!open} />
+      </div>
       </div>
 
       {transcriptOpen ? (
