@@ -304,8 +304,9 @@
   z-index: 2;
   display: grid;
   grid-template-columns: auto minmax(0, 1fr);
-  align-items: end;
+  align-items: center;
   gap: calc(56 * var(--px));
+  margin-top: calc(36 * var(--px)); /* air between the newest caption and the QR card */
 }
 .st-join {
   display: flex;
@@ -349,7 +350,6 @@
   display: flex;
   flex-direction: column;
   gap: calc(10 * var(--px));
-  padding-bottom: calc(14 * var(--px));
 }
 .st-count {
   display: flex;
@@ -420,6 +420,73 @@
   font-weight: 600;
   color: var(--soft);
   letter-spacing: 0.01em;
+}
+
+/* The QR tile scales with the stage, like every other size here, instead of staying 200 px. */
+.stage .join-qr {
+  width: calc(210 * var(--px)) !important;
+}
+.stage .join-qr-tile {
+  width: 100%;
+  height: auto;
+}
+
+/* Nothing said yet: the invitation sits in the middle of the screen, not on the floor. */
+.st-main:has(.st-empty) {
+  justify-content: center;
+}
+.st-main:has(.st-empty) .st-empty {
+  padding-bottom: 0;
+}
+
+/* Phones and narrow windows: the stage is meant for a projector, but it must still be readable
+   (and not a speck) when someone opens it on a small screen. Scale from a 840 px design width,
+   stack the two language columns and put the QR card above the audience counter. */
+@media (max-width: 760px) {
+  .stage {
+    --px: calc(100vw / 840);
+    padding: calc(28 * var(--px)) calc(32 * var(--px)) calc(32 * var(--px));
+    overflow-y: auto;
+    height: auto;
+    min-height: 100dvh;
+  }
+  .st-main {
+    padding-right: 0;
+    min-height: 40dvh;
+  }
+  .st-cols {
+    grid-template-columns: minmax(0, 1fr);
+    gap: calc(28 * var(--px));
+  }
+  .st-col + .st-col::before {
+    display: none;
+  }
+  .st-text {
+    font-size: calc(54 * var(--px));
+  }
+  .st-item[data-tier="2"] .st-text,
+  .st-item[data-tier="3"] .st-text {
+    font-size: calc(46 * var(--px));
+  }
+  .st-item[data-role="hist"] .st-text {
+    font-size: calc(30 * var(--px));
+  }
+  .st-empty-title {
+    font-size: calc(64 * var(--px));
+  }
+  .st-bottom {
+    grid-template-columns: minmax(0, 1fr);
+    gap: calc(28 * var(--px));
+  }
+  .stage .join-qr {
+    width: calc(190 * var(--px)) !important;
+  }
+  .st-join-copy {
+    max-width: none;
+  }
+  .st-count-part {
+    white-space: normal;
+  }
 }
 
 /* ---- reactions ---- */
