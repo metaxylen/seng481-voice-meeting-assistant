@@ -47,7 +47,7 @@ export function ReadyScreen({ info, onJoin }: { info: JoinInfo; onJoin(): void }
           <div className="ready-who">
             <h2 className="ready-who-title">Already here</h2>
             {peek.status === "error" ? (
-              <p className="ready-who-empty">We could not check who is in the room.</p>
+              <p className="ready-who-empty">Cannot see who is here right now. You can still join.</p>
             ) : peek.status === "loading" ? (
               <p className="ready-who-empty">Looking&hellip;</p>
             ) : peek.ended ? (

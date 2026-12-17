@@ -2,11 +2,13 @@
 
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
-import { TTS_ENABLED } from "@/lib/config";
+import Link from "next/link";
+import { DEMO_ENABLED, TTS_ENABLED } from "@/lib/config";
 import { friendlyError, JOIN_ERROR_KEY } from "@/lib/errorMessages";
 import { parseInviteRoom } from "@/lib/invite";
 import { validateJoinInput, type JoinErrors } from "@/lib/joinValidation";
 import { LANGUAGES } from "@/lib/languages";
+import { newRoomCode } from "@/lib/roomCode";
 import { loadJoinInfo, saveJoinInfo } from "@/lib/session";
 
 const noopSubscribe = () => () => {};
@@ -115,25 +117,43 @@ export function JoinForm() {
           <label htmlFor="room" className="join-label">
             Room
           </label>
-          <input
-            ref={roomRef}
-            id="room"
-            name="room"
-            placeholder="demo"
-            autoComplete="off"
-            autoCapitalize="none"
-            spellCheck={false}
-            maxLength={40}
-            aria-invalid={errors.roomId || serverError?.field === "room" ? true : undefined}
-            aria-describedby={
-              errors.roomId
-                ? "room-error"
-                : serverError?.field === "room"
-                  ? "room-server-error"
-                  : undefined
-            }
-            className={fieldClass}
-          />
+          <div className="relative">
+            <input
+              ref={roomRef}
+              id="room"
+              name="room"
+              placeholder="demo"
+              autoComplete="off"
+              autoCapitalize="none"
+              spellCheck={false}
+              maxLength={40}
+              aria-invalid={errors.roomId || serverError?.field === "room" ? true : undefined}
+              aria-describedby={
+                errors.roomId
+                  ? "room-error"
+                  : serverError?.field === "room"
+                    ? "room-server-error"
+                    : undefined
+              }
+              className={fieldClass + " pr-24"}
+            />
+            <button
+              type="button"
+              onClick={() => {
+                if (!roomRef.current) return;
+                roomRef.current.value = newRoomCode();
+                roomRef.current.dispatchEvent(new Event("input", { bubbles: true }));
+                nameRef.current?.focus();
+              }}
+              className="absolute right-1.5 top-1/2 flex h-9 -translate-y-1/2 items-center gap-1.5 rounded-lg bg-white/8 px-3 text-sm font-bold text-soft transition-colors hover:bg-white/14 hover:text-fg"
+            >
+              <svg aria-hidden="true" viewBox="0 0 20 20" className="size-4" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                <path d="M10 4v12M4 10h12" />
+              </svg>
+              New
+              <span className="sr-only"> room name</span>
+            </button>
+          </div>
           {errors.roomId ? (
             <p id="room-error" role="alert" className={errorClass}>
               {errors.roomId}
@@ -227,12 +247,27 @@ export function JoinForm() {
         </div>
       </div>
 
-      {TTS_ENABLED ? (
-        <label className="mt-1 flex min-h-11 w-fit items-center gap-3 text-base text-soft">
-          <input type="checkbox" name="tts" className="size-5 accent-amber" />
-          Read translations aloud
-        </label>
-      ) : null}
+      <div className="mt-2 flex flex-wrap items-center justify-between gap-x-6 gap-y-1">
+        {TTS_ENABLED ? (
+          <label className="flex min-h-11 w-fit items-center gap-3 text-base text-soft">
+            <input type="checkbox" name="tts" className="size-5 accent-amber" />
+            Read translations aloud
+          </label>
+        ) : (
+          <span />
+        )}
+        {DEMO_ENABLED ? (
+          <Link
+            href="/room/demo?demo=1"
+            className="flex min-h-11 items-center gap-1.5 rounded-md text-base font-bold text-soft transition-colors hover:text-fg"
+          >
+            Just looking? Open the demo room
+            <svg aria-hidden="true" viewBox="0 0 20 20" className="size-4" fill="none" stroke="currentColor" strokeWidth="2.25" strokeLinecap="round" strokeLinejoin="round">
+              <path d="M4 10h12M11 5l5 5-5 5" />
+            </svg>
+          </Link>
+        ) : null}
+      </div>
     </form>
   );
 }

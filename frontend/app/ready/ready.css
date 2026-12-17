@@ -563,12 +563,14 @@
   .ready-main {
     grid-template-columns: minmax(0, 1.5fr) minmax(19rem, 1fr);
     gap: 1.5rem;
-    padding-top: clamp(1rem, 5vh, 3.5rem);
-    align-items: start;
+    /* Both cards share one height and the pair sits in the middle of the page, not under the logo. */
+    align-items: stretch;
+    align-content: center;
+    padding-block: 0 4vh;
   }
   .ready-join {
-    position: sticky;
-    top: 1.5rem;
+    display: flex;
+    flex-direction: column;
     padding: 1.75rem;
   }
   .ready-card {
@@ -579,11 +581,11 @@
     flex-direction: column;
     align-items: stretch;
     gap: 0.5rem;
-    margin-top: 1.5rem;
+    margin-top: auto;
     border: 0;
     background: none;
     backdrop-filter: none;
-    padding: 0;
+    padding: 1.5rem 0 0;
   }
   .ready-btn-main {
     flex: none;
