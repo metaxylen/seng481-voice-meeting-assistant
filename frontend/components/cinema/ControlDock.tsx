@@ -1,10 +1,10 @@
-"use client";
+﻿"use client";
 
 import { useEffect, useId, useRef, useState, type ReactNode } from "react";
 import { AssistantIcon, CloseIcon, EndIcon, OriginalIcon, TextSizeIcon, TranscriptIcon } from "@/components/cinema/icons";
 import { CAPTION_SIZES, type CaptionSize } from "@/lib/captionSize";
 
-/** The small floating cluster at the bottom: caption size, transcript, mic, AI notes, original words, end. */
+/** The small floating cluster at the bottom: caption size, transcript, mic, AI notes, original words, zen, shortcuts, end. */
 export function ControlDock({
   mic,
   captionSize,
@@ -17,6 +17,9 @@ export function ControlDock({
   assistantFresh,
   showOriginal,
   onShowOriginal,
+  zenMode,
+  onZenMode,
+  onShortcuts,
   onEnd,
   endDisabled,
 }: {
@@ -33,6 +36,11 @@ export function ControlDock({
   assistantFresh: boolean;
   showOriginal: boolean;
   onShowOriginal: () => void;
+  /** Hide top bar and people strip to focus solely on live captions. */
+  zenMode: boolean;
+  onZenMode: () => void;
+  /** Open the keyboard shortcuts dialog. */
+  onShortcuts: () => void;
   onEnd: () => void;
   endDisabled: boolean;
 }) {
@@ -49,7 +57,7 @@ export function ControlDock({
           onClick={onTranscript}
           aria-pressed={transcriptOpen}
           aria-label="Transcript"
-          title="Transcript"
+          title="Transcript (T)"
           className="dock-btn relative"
         >
           <TranscriptIcon />
@@ -62,6 +70,22 @@ export function ControlDock({
             </span>
           ) : null}
         </button>
+        <button
+          type="button"
+          onClick={onZenMode}
+          aria-pressed={zenMode}
+          aria-label={zenMode ? "Exit Zen focus mode" : "Enter Zen focus mode"}
+          title="Zen focus mode (Z)"
+          className="dock-btn max-sm:hidden"
+        >
+          <svg viewBox="0 0 24 24" className="size-5" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+            {zenMode ? (
+              <path d="M8 3v3a2 2 0 0 1-2 2H3m18 0h-3a2 2 0 0 1-2-2V3m0 18v-3a2 2 0 0 1 2-2h3M3 16h3a2 2 0 0 1 2 2v3" />
+            ) : (
+              <path d="M15 3h6v6M9 21H3v-6M21 3l-7 7M3 21l7-7" />
+            )}
+          </svg>
+        </button>
       </div>
       <div className="px-1">{mic}</div>
       <div className="flex items-center justify-start gap-1.5 sm:gap-2.5">
@@ -70,7 +94,7 @@ export function ControlDock({
           onClick={onAssistant}
           aria-pressed={assistantOpen}
           aria-label={assistantFresh ? "AI assistant (new notes)" : "AI assistant"}
-          title="AI assistant"
+          title="AI assistant (A)"
           className="dock-btn relative"
         >
           <AssistantIcon />
@@ -83,10 +107,19 @@ export function ControlDock({
           onClick={onShowOriginal}
           aria-pressed={showOriginal}
           aria-label="Show original words"
-          title="Show original words"
+          title="Show original words (O)"
           className="dock-btn"
         >
           <OriginalIcon />
+        </button>
+        <button
+          type="button"
+          onClick={onShortcuts}
+          aria-label="Keyboard shortcuts"
+          title="Keyboard shortcuts (?)"
+          className="dock-btn max-sm:hidden font-display text-base font-bold"
+        >
+          ?
         </button>
         <button
           type="button"

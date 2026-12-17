@@ -1,4 +1,4 @@
-"use client";
+﻿"use client";
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -12,6 +12,8 @@ import { speakerTint } from "@/components/SpeakerChip";
 import { CaptionStage } from "@/components/cinema/CaptionStage";
 import { ControlDock } from "@/components/cinema/ControlDock";
 import { EndDialog } from "@/components/cinema/EndDialog";
+import { LiveStatusPill } from "@/components/cinema/LiveStatusPill";
+import { ShortcutsModal } from "@/components/cinema/ShortcutsModal";
 import { CheckIcon, LinkIcon, PeopleIcon, SpeakerIcon } from "@/components/cinema/icons";
 import { PeopleRow } from "@/components/cinema/PeopleRow";
 import { TranscriptDrawer } from "@/components/cinema/TranscriptDrawer";
@@ -24,7 +26,6 @@ import { BACKEND_HTTP_URL } from "@/lib/config";
 import { dubbingVolume, voiceLabel } from "@/lib/dubbing";
 import { collectHighlights } from "@/lib/highlights";
 import { buildInviteUrl } from "@/lib/invite";
-import { describeElapsed, formatElapsed } from "@/lib/meetingClock";
 import { buildTranscriptUrl } from "@/lib/transcriptUrl";
 import { useCaptionSize } from "@/lib/useCaptionSize";
 import { useHandsFreeMic } from "@/lib/useHandsFreeMic";
@@ -189,30 +190,6 @@ export function RoomScreen({
 }
 
 /** Slim top line: the room, whether it is live, how many are in it, and the invite. */
-/**
- * How long the meeting has run (T-48). Ticks here, once a second, so the rest of the room does
- * not re-render. role="timer" is not announced on change; the label says whole minutes.
- */
-function MeetingClock({ startedAt }: { startedAt: number | null }) {
-  const [openedAt] = useState(() => Date.now() / 1000);
-  const [now, setNow] = useState(openedAt);
-  useEffect(() => {
-    const id = setInterval(() => setNow(Date.now() / 1000), 1000);
-    return () => clearInterval(id);
-  }, []);
-  const elapsed = now - (startedAt ?? openedAt);
-  return (
-    <span
-      role="timer"
-      aria-label={describeElapsed(elapsed)}
-      title="Meeting time"
-      className="shrink-0 font-display text-base font-semibold tabular-nums text-soft"
-    >
-      <span aria-hidden="true">{formatElapsed(elapsed)}</span>
-    </span>
-  );
-}
-
 function TopLine({
   roomId,
   demo,
@@ -222,6 +199,7 @@ function TopLine({
   onInvite,
   onLeave,
   readAloud,
+  isSpeaking,
   startedAt,
 }: {
   roomId: string;
@@ -235,6 +213,7 @@ function TopLine({
   onLeave: () => void;
   /** Present when the participant joined with read-aloud. */
   readAloud?: { muted: boolean; toggle: () => void };
+  isSpeaking?: boolean;
 }) {
   const live = status === "open";
   return (
@@ -257,13 +236,20 @@ function TopLine({
         />
         {STATUS_TEXT[status]}
       </span>
-      <MeetingClock startedAt={startedAt} />
       {demo ? (
         <span className="shrink-0 rounded-md border border-white/15 px-1.5 py-0.5 font-display text-sm font-semibold uppercase tracking-[0.14em] text-muted max-sm:hidden">
           demo
         </span>
       ) : null}
       <div className="ml-auto flex shrink-0 items-center gap-2">
+        <div className="max-sm:hidden">
+          <LiveStatusPill
+            participantCount={people}
+            isSpeaking={Boolean(isSpeaking)}
+            active={live}
+            startedAt={startedAt}
+          />
+        </div>
         <span
           aria-label={`${people} ${people === 1 ? "person" : "people"} in the room`}
           className="flex min-h-11 items-center gap-1.5 rounded-full px-2.5 text-base font-bold tabular-nums text-soft"
@@ -359,6 +345,8 @@ function CinemaRoom({
   const [inviteCopied, setInviteCopied] = useState(false);
   const [showOriginal, setShowOriginal] = useState(true);
   const [captionSize, chooseCaptionSize] = useCaptionSize();
+  const [zenMode, setZenMode] = useState(false);
+  const [shortcutsOpen, setShortcutsOpen] = useState(false);
   const copyTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   async function onRecorded(audio: RecordedAudio): Promise<void> {
@@ -426,14 +414,51 @@ function CinemaRoom({
     setAssistantOpen((o) => !o);
   }
 
+    useEffect(() => {
+    function onKey(e: KeyboardEvent) {
+      const target = e.target as HTMLElement | null;
+      if (
+        target &&
+        (target.tagName === "INPUT" ||
+          target.tagName === "TEXTAREA" ||
+          target.tagName === "SELECT" ||
+          target.isContentEditable)
+      ) {
+        return;
+      }
+      if (e.metaKey || e.ctrlKey || e.altKey) return;
+      const key = e.key.toLowerCase();
+      if (e.key === "?") {
+        e.preventDefault();
+        setShortcutsOpen((v) => !v);
+      } else if (key === "z") {
+        setZenMode((v) => !v);
+      } else if (key === "t") {
+        setTranscriptOpen((v) => !v);
+      } else if (key === "a") {
+        toggleAssistant();
+      } else if (key === "o") {
+        setShowOriginal((v) => !v);
+      } else if (e.key === "Escape") {
+        setShortcutsOpen(false);
+        setTranscriptOpen(false);
+        setAssistantOpen(false);
+        setEndOpen(false);
+      }
+    }
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [notesTs]);
+
   const lastLine = room.lines.at(-1);
   const glowTint = lastLine ? speakerTint(lastLine.speakerName, lastLine.own) : "amber";
   const transcriptUrl = buildTranscriptUrl(BACKEND_HTTP_URL, roomId, language);
 
   return (
     <div className="cinema" style={{ "--glow": TINT_VAR[glowTint] } as CSSProperties}>
-      <TopLine
-        roomId={roomId}
+      {!zenMode ? (
+        <TopLine
+          roomId={roomId}
         demo={demo}
         status={room.status}
         people={room.participants.length}
@@ -441,9 +466,12 @@ function CinemaRoom({
         onInvite={onCopyInvite}
         onLeave={room.leave}
         readAloud={tts ? { muted: readAloud.muted, toggle: readAloud.toggleMute } : undefined}
-        startedAt={room.startedAt}
-      />
+          isSpeaking={speaking.size > 0}
+          startedAt={room.startedAt}
+        />
+      ) : null}
 
+      {!zenMode ? (
       <section aria-label="People" className="relative z-10 px-3 pb-2 pt-1 sm:pt-3">
         <PeopleRow
           participants={room.participants}
@@ -452,6 +480,7 @@ function CinemaRoom({
           subscribeLevel={mic.subscribeLevel}
         />
       </section>
+      ) : null}
 
       <main className="relative flex min-h-0 flex-1 flex-col">
         <CaptionStage lines={room.lines} size={captionSize} marks={marks} showOriginal={showOriginal}
@@ -494,6 +523,9 @@ function CinemaRoom({
           assistantFresh={hasFreshNotes(room.assistant.notes, notesSeenTs)}
           showOriginal={showOriginal}
           onShowOriginal={() => setShowOriginal((v) => !v)}
+          zenMode={zenMode}
+          onZenMode={() => setZenMode((v) => !v)}
+          onShortcuts={() => setShortcutsOpen(true)}
           onEnd={() => setEndOpen(true)}
           endDisabled={!open}
         />
@@ -520,6 +552,7 @@ function CinemaRoom({
           onClose={toggleAssistant}
         />
       ) : null}
+      <ShortcutsModal open={shortcutsOpen} onClose={() => setShortcutsOpen(false)} />
       {endOpen ? (
         <EndDialog
           onLeave={leaveRoom}
@@ -533,3 +566,6 @@ function CinemaRoom({
     </div>
   );
 }
+
+
+

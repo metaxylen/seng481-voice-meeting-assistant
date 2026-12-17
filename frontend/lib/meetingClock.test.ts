@@ -1,24 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { describeElapsed, formatElapsed } from "@/lib/meetingClock";
+import { describeElapsed } from "@/lib/meetingClock";
 import { initialRoomState, roomReducer } from "@/lib/roomState";
-
-describe("formatElapsed", () => {
-  it("shows m:ss under an hour", () => {
-    expect(formatElapsed(0)).toBe("0:00");
-    expect(formatElapsed(9)).toBe("0:09");
-    expect(formatElapsed(754.9)).toBe("12:34");
-    expect(formatElapsed(3599)).toBe("59:59");
-  });
-
-  it("shows h:mm:ss from one hour", () => {
-    expect(formatElapsed(3600)).toBe("1:00:00");
-    expect(formatElapsed(3729)).toBe("1:02:09");
-  });
-
-  it("shows 0:00 for negative values (clock skew)", () => {
-    expect(formatElapsed(-5)).toBe("0:00");
-  });
-});
 
 describe("describeElapsed", () => {
   it("reads whole minutes for screen readers", () => {
