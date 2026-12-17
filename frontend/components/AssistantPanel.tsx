@@ -33,6 +33,8 @@ export function AssistantPanel({
   selfName,
   canAsk,
   onAsk,
+  draft,
+  onDraft,
   onClose,
 }: {
   assistant: AssistantState;
@@ -41,9 +43,12 @@ export function AssistantPanel({
   canAsk: boolean;
   /** Sends the question; false when it could not be sent. */
   onAsk: (question: string) => boolean;
+  /** The unsent question, kept by the room so closing the panel does not lose it. */
+  draft: string;
+  onDraft: (text: string) => void;
   onClose: () => void;
 }) {
-  const [draft, setDraft] = useState("");
+  const setDraft = onDraft;
   const [now, setNow] = useState(() => Date.now());
   const closeButton = useRef<HTMLButtonElement>(null);
   const thread = useRef<HTMLDivElement>(null);

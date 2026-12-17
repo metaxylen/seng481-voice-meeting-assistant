@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { validateJoinInput } from "@/lib/joinValidation";
+import { validateJoinInput, withoutFieldError } from "@/lib/joinValidation";
 
 describe("validateJoinInput", () => {
   it("accepts a valid room and name", () => {
@@ -20,5 +20,24 @@ describe("validateJoinInput", () => {
   it("rejects a name longer than 30 characters", () => {
     expect(validateJoinInput("demo", "x".repeat(31)).name).toBeTruthy();
     expect(validateJoinInput("demo", "x".repeat(30)).name).toBeUndefined();
+  });
+});
+
+describe("withoutFieldError", () => {
+  it("drops only the named field's message", () => {
+    const errors = { roomId: "bad room", name: "bad name" };
+    expect(withoutFieldError(errors, "roomId")).toEqual({ name: "bad name" });
+    expect(withoutFieldError(errors, "name")).toEqual({ roomId: "bad room" });
+  });
+
+  it("returns the same object when there is nothing to clear", () => {
+    const errors = { name: "bad name" };
+    expect(withoutFieldError(errors, "roomId")).toBe(errors);
+  });
+
+  it("does not change its input", () => {
+    const errors = { roomId: "bad room" };
+    withoutFieldError(errors, "roomId");
+    expect(errors).toEqual({ roomId: "bad room" });
   });
 });

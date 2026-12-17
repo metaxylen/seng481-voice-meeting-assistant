@@ -6,7 +6,7 @@ import Link from "next/link";
 import { DEMO_ENABLED, TTS_ENABLED } from "@/lib/config";
 import { friendlyError, JOIN_ERROR_KEY } from "@/lib/errorMessages";
 import { parseInviteRoom } from "@/lib/invite";
-import { validateJoinInput, type JoinErrors } from "@/lib/joinValidation";
+import { validateJoinInput, withoutFieldError, type JoinErrors } from "@/lib/joinValidation";
 import { LANGUAGES } from "@/lib/languages";
 import { newRoomCode } from "@/lib/roomCode";
 import { loadJoinInfo, saveJoinInfo } from "@/lib/session";
@@ -78,6 +78,12 @@ export function JoinForm() {
     ({ room: roomRef, name: nameRef, language: languageRef })[field].current?.focus();
   }, []);
 
+  // Typing in a field (or the New button, which fires the same event) retires that field's message.
+  function clearFieldError(error: keyof JoinErrors, field: "room" | "name") {
+    setErrors((e) => withoutFieldError(e, error));
+    setServerError((s) => (s?.field === field ? null : s));
+  }
+
   function onSubmit(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
     setServerError(null);
@@ -127,6 +133,7 @@ export function JoinForm() {
               autoCapitalize="none"
               spellCheck={false}
               maxLength={40}
+              onInput={() => clearFieldError("roomId", "room")}
               aria-invalid={errors.roomId || serverError?.field === "room" ? true : undefined}
               aria-describedby={
                 errors.roomId
@@ -176,6 +183,7 @@ export function JoinForm() {
             placeholder="Serenay"
             autoComplete="given-name"
             maxLength={60}
+            onInput={() => clearFieldError("name", "name")}
             aria-invalid={errors.name || serverError?.field === "name" ? true : undefined}
             aria-describedby={
               errors.name

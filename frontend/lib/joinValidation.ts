@@ -2,6 +2,14 @@ const ROOM_ID_PATTERN = /^[A-Za-z0-9_-]{1,40}$/;
 
 export type JoinErrors = { roomId?: string; name?: string };
 
+/** The errors without the one for `field`: typing (or the New button) in a field retires its message. */
+export function withoutFieldError(errors: JoinErrors, field: keyof JoinErrors): JoinErrors {
+  if (!(field in errors)) return errors;
+  const rest = { ...errors };
+  delete rest[field];
+  return rest;
+}
+
 /** Returns one message per invalid field; an empty object means valid. */
 export function validateJoinInput(roomId: string, name: string): JoinErrors {
   const errors: JoinErrors = {};

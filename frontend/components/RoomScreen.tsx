@@ -322,6 +322,7 @@ function CinemaRoom({
   const [assistantOpen, setAssistantOpen] = useState(false);
   // Timestamp of the notes the reader last saw, for the "new notes" dot (T-41).
   const [notesSeenTs, setNotesSeenTs] = useState(0);
+  const [assistantDraft, setAssistantDraft] = useState("");
   const [endOpen, setEndOpen] = useState(false);
   const [inviteCopied, setInviteCopied] = useState(false);
   const [showOriginal, setShowOriginal] = useState(true);
@@ -494,6 +495,8 @@ function CinemaRoom({
           selfName={selfName}
           canAsk={open && room.assistant.available === true}
           onAsk={room.ask}
+          draft={assistantDraft}
+          onDraft={setAssistantDraft}
           onClose={toggleAssistant}
         />
       ) : null}

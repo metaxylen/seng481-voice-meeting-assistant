@@ -28,10 +28,26 @@ export function PeopleRow({
 }) {
   const { shown, hidden } = pickVisiblePeople(participants, speakingIds, selfId, MAX_SHOWN);
   const talking = participants.filter((p) => speakingIds.has(p.participant_id));
+  const strip = useRef<HTMLUListElement>(null);
+  const talkingKey = talking.map((p) => p.participant_id).join(",");
+
+  // The strip scrolls sideways when the room has more people than fit; bring a talking card
+  // into view so the speaker highlight is never off screen.
+  useEffect(() => {
+    const list = strip.current;
+    const card = list?.querySelector<HTMLElement>('[data-speaking="true"]');
+    if (!list || !card) return;
+    const left = card.offsetLeft - list.offsetLeft;
+    const right = left + card.offsetWidth;
+    const pad = 16;
+    if (left - pad < list.scrollLeft) list.scrollTo({ left: left - pad, behavior: "smooth" });
+    else if (right + pad > list.scrollLeft + list.clientWidth)
+      list.scrollTo({ left: right + pad - list.clientWidth, behavior: "smooth" });
+  }, [talkingKey]);
 
   return (
     <div>
-      <ul aria-label="People in the room" className="people-strip">
+      <ul ref={strip} aria-label="People in the room" className="people-strip">
         {shown.map((p, i) => (
           <Person
             key={p.participant_id}
