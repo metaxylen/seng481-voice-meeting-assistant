@@ -161,6 +161,10 @@ export function RoomScreen({
         language={language}
         summary={room.summary}
         transcriptUrl={buildTranscriptUrl(BACKEND_HTTP_URL, roomId, language)}
+        subtitleUrls={{
+          srt: buildTranscriptUrl(BACKEND_HTTP_URL, roomId, language, "srt"),
+          vtt: buildTranscriptUrl(BACKEND_HTTP_URL, roomId, language, "vtt"),
+        }}
         onLeave={() => {
           room.leave();
           router.push("/");
