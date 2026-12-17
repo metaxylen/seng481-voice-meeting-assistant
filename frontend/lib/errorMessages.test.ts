@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { friendlyError, isJoinErrorCode, recorderMessage } from "@/lib/errorMessages";
+import { friendlyError, isJoinErrorCode, offlineCopy, recorderMessage } from "@/lib/errorMessages";
 
 // Copied from DESIGN.md section 6, the `error` codes table.
 const PROTOCOL_CODES = [
@@ -65,5 +65,29 @@ describe("isJoinErrorCode", () => {
       expect(isJoinErrorCode(code), code).toBe(true);
     }
     expect(isJoinErrorCode("no_speech")).toBe(false);
+  });
+});
+
+describe("offlineCopy", () => {
+  it("says the generic offline sentence when the socket closed with no error", () => {
+    const copy = offlineCopy(null, true);
+    expect(copy.title).toBe("You are offline.");
+    expect(copy.body).toContain("cannot be reached");
+  });
+
+  it("shows the server's reason when a join was rejected and the socket closed", () => {
+    const copy = offlineCopy({ code: "room_full_viewers" }, false);
+    expect(copy.title).toBe("Could not join.");
+    expect(copy.body).toBe(friendlyError("room_full_viewers"));
+  });
+
+  it("keeps the offline title but still explains a rejection after the user had joined", () => {
+    const copy = offlineCopy({ code: "not_joined" }, true);
+    expect(copy.title).toBe("You are offline.");
+    expect(copy.body).toBe(friendlyError("not_joined"));
+  });
+
+  it("ignores a passing error: it says nothing about why the socket closed", () => {
+    expect(offlineCopy({ code: "no_speech" }, true)).toEqual(offlineCopy(null, true));
   });
 });
