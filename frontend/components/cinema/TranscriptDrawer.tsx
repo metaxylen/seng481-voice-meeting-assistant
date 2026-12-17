@@ -70,19 +70,26 @@ export function TranscriptDrawer({
   const visible = useMemo(() => filterSubtitleLines(lines, query), [lines, query]);
   const filtering = query.trim().length > 0;
 
+  // The latest onClose, so a room re-render (a new caption) does not re-run the focus effect
+  // below and pull focus out of the search box while someone types.
+  const closeRef = useRef(onClose);
+  useEffect(() => {
+    closeRef.current = onClose;
+  }, [onClose]);
+
   // Focus moves in on open and back to where it was on close; Escape closes.
   useEffect(() => {
     const before = document.activeElement as HTMLElement | null;
     closeButton.current?.focus();
     function onKey(e: KeyboardEvent) {
-      if (e.key === "Escape") onClose();
+      if (e.key === "Escape") closeRef.current();
     }
     window.addEventListener("keydown", onKey);
     return () => {
       window.removeEventListener("keydown", onKey);
       before?.focus?.();
     };
-  }, [onClose]);
+  }, []);
 
   // Follow new lines while the reader is at the bottom and not searching.
   useEffect(() => {

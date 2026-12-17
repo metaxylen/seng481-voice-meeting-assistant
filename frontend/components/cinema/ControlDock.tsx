@@ -163,7 +163,7 @@ function CaptionSizeMenu({
           id={id}
           role="group"
           aria-label="Caption size"
-          className="glass panel-up absolute bottom-[calc(100%+1rem)] left-1/2 flex -translate-x-1/2 items-center gap-1 rounded-full p-1.5 shadow-[0_18px_50px_rgb(0_0_0/0.5)]"
+          className="glass panel-up absolute bottom-[calc(100%+1rem)] left-0 flex items-center sm:left-1/2 sm:-translate-x-1/2 gap-1 rounded-full p-1.5 shadow-[0_18px_50px_rgb(0_0_0/0.5)]"
         >
           {CAPTION_SIZES.map((size) => {
             const active = value === size.id;
