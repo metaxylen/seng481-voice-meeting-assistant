@@ -387,20 +387,20 @@ export function MeetingEndedPanel({
         </div>
 
         <div
-          className="recap-in flex flex-wrap gap-3 max-lg:order-2 lg:col-start-2 lg:row-start-1 lg:flex-col"
+          className="recap-in flex flex-col gap-3 max-lg:order-2 lg:col-start-2 lg:row-start-1"
           style={step(9)}
         >
           <a
             href={transcriptUrl}
             download
-            className="flex min-h-14 flex-1 items-center justify-center gap-2.5 rounded-xl bg-amber px-4 text-base font-bold sm:px-6 sm:text-lg text-page shadow-[inset_0_-3px_0_rgb(0_0_0/0.14)] transition-colors hover:bg-[#f5b752] lg:flex-none"
+            className="flex min-h-14 items-center justify-center gap-2.5 rounded-xl bg-amber px-4 text-base font-bold sm:px-6 sm:text-lg text-page shadow-[inset_0_-3px_0_rgb(0_0_0/0.14)] transition-colors hover:bg-[#f5b752]"
           >
             <svg aria-hidden="true" viewBox="0 0 20 20" className="size-5" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
               <path d="M10 3v10M6 9l4 4 4-4M4 16h12" />
             </svg>
             Download transcript
           </a>
-          <div className="flex flex-1 gap-3 lg:flex-none">
+          <div className="flex gap-3">
             <button
               type="button"
               onClick={() => void copyRecap()}
