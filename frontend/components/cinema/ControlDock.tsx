@@ -48,7 +48,7 @@ export function ControlDock({
     <div
       role="toolbar"
       aria-label="Room controls"
-      className="glass dock grid grid-cols-[1fr_auto_1fr] items-center gap-2 rounded-full px-2.5 py-2 sm:gap-4 sm:px-4 sm:py-2.5"
+      className="glass dock grid max-w-full grid-cols-[1fr_auto_1fr] items-center gap-1.5 rounded-full px-2 py-1.5 sm:gap-4 sm:px-4 sm:py-2.5"
     >
       <div className="flex items-center justify-end gap-1.5 sm:gap-2.5">
         <CaptionSizeMenu value={captionSize} onChange={onCaptionSize} />
@@ -127,7 +127,7 @@ export function ControlDock({
           disabled={endDisabled}
           aria-label="Leave or end the meeting"
           title="Leave or end the meeting"
-          className="flex size-12 items-center justify-center rounded-full bg-danger text-page transition-[transform,filter] hover:brightness-110 active:scale-[0.94] disabled:cursor-not-allowed disabled:opacity-40 max-[480px]:size-11"
+          className="flex size-12 shrink-0 items-center justify-center rounded-full bg-danger text-page transition-[transform,filter] hover:brightness-110 active:scale-[0.94] disabled:cursor-not-allowed disabled:opacity-40 max-[480px]:size-10"
         >
           <EndIcon />
         </button>
@@ -219,3 +219,4 @@ function CaptionSizeMenu({
     </div>
   );
 }
+
