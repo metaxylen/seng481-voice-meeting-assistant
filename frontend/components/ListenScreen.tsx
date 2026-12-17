@@ -84,7 +84,7 @@ function Picker({ roomId, onChoose }: { roomId: string; onChoose: (c: Choice) =>
       <section className="ls-pick-body">
         <p className="ls-room-chip">
           <i aria-hidden="true" />
-          Live now · {roomId}
+          Room · {roomId}
         </p>
         <h1 className="ls-title">Read the talk in your language</h1>
         <p className="ls-sub">Pick a language. Captions start right away.</p>
