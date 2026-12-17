@@ -109,6 +109,8 @@ Priority: **Must** = core pipeline, rooms, subtitles, transcript, CI, evaluation
 | T-44 | Live emoji reactions from phones on the stage | 6 | Should | T-39, T-40 | DONE | Alparslan | fix/audience-stage | 2026-12-15 |
 | T-45 | Dubbing mode: each speaker heard in a distinct translated voice | 6 | Could | T-25 | DONE | Zerda Güngör | task/T-45-dubbing | 2026-12-15 |
 | T-46 | Launch trailer video for the demo opening | 6 | Should | T-36, T-37 | IN PROGRESS | Alparslan | - | 2026-12-15 |
+| T-47 | Subtitle file download (.srt and .vtt) | 6 | Could | T-16, T-19 | TODO | - | - | - |
+| T-48 | Live meeting clock in the room header | 6 | Could | T-37 | TODO | - | - | - |
 
 ## Phases and parallel work
 
@@ -1536,6 +1538,56 @@ The first plan is done, but the plan was only a draft: the product is judged by 
 **Files:** none in the app; put the source project and the exported MP4 in the team drive, and link them from `docs/DEMO.md`.
 
 **Verify:** the video plays on the demo laptop and the projector; linked from `docs/DEMO.md`.
+
+
+### T-47: Subtitle file download (.srt and .vtt)
+
+**Goal:** the transcript also downloads as a subtitle file, so a Zoom or screen recording of the meeting can carry the translated captions in any video player or editor. One file per language, the same choice as the text transcript.
+
+**Depends on:** T-16, T-19. **Workstream:** C and D.
+
+**Files:**
+- Modify: `backend/app/rooms.py` (`Room.created_at`, set when the room is created), `backend/app/transcript_export.py`, `backend/app/main.py` (`format` query parameter), `frontend/lib/transcriptUrl.ts`, `frontend/components/MeetingEndedPanel.tsx`, `docs/DESIGN.md` section 7.
+- Create: `backend/tests/test_transcript_subtitles.py`.
+
+**Interfaces:**
+- `GET /rooms/{room_id}/transcript?lang=xx&format=txt|srt|vtt` (default `txt`, unchanged). `srt` is served as `application/x-subrip`, `vtt` as `text/vtt`, both UTF-8, file name `transcript-<room>-<lang>.<format>`. Any other format gives 400.
+- `render_transcript_srt(entries, language, start_ts) -> str` and `render_transcript_vtt(entries, language, start_ts) -> str`. Cue start = entry `ts` minus `start_ts` (the room's `created_at`), never below 0. Cue end = start plus a reading time of `len(text) / 15` seconds clamped to 1.5 to 7 s, cut at the next cue's start, and always at least 0.5 s after its own start. Cue text: `Speaker: text` in `language`, source text as fallback (same rule as the text transcript).
+- `buildTranscriptUrl(baseUrl, roomId, language, format = "txt")`: `txt` keeps today's URL.
+
+- [ ] **Step 1:** Write failing tests (see Tests), then implement the two renderers and `created_at`.
+- [ ] **Step 2:** Add the `format` parameter to the endpoint.
+- [ ] **Step 3:** Add ".srt" and ".vtt" download links next to "Download transcript" on the end screen.
+- [ ] **Step 4:** Download one `.srt` after a demo meeting and open it in a video player (VLC or the browser with a `<track>`); note the result in the PR.
+
+**Tests:** `backend/tests/test_transcript_subtitles.py`: SRT numbering and `HH:MM:SS,mmm` times; VTT header and `HH:MM:SS.mmm` times; cue end cut at the next cue; the 1.5 s floor and 7 s cap; translation with source fallback; endpoint content types, file names and 400 on an unknown format. Frontend: `buildTranscriptUrl` with and without `format`.
+
+**Verify:** `cd backend && python -m pytest -q && ruff check . && cd ../frontend && npm run lint && npm test && npm run build`
+
+**Common mistakes:** timestamps relative to the first caption instead of the room start (the captions drift from the recording); a comma in VTT times or a dot in SRT times; forgetting the blank line between cues.
+
+### T-48: Live meeting clock in the room header
+
+**Goal:** the room header shows how long the meeting has been running (`12:34`, `1:02:09` past an hour), the same for everyone in the room, so the host can keep to time.
+
+**Depends on:** T-37. **Workstream:** C and D.
+
+**Files:**
+- Modify: `backend/app/protocol.py` and `backend/app/main.py` (`joined` gets `started_at`, the room's `created_at` from T-47), `frontend/lib/protocol.ts`, `frontend/lib/roomState.ts`, `frontend/components/RoomScreen.tsx` (the top line), `docs/DESIGN.md` section 6.
+- Create: `frontend/lib/meetingClock.ts`, `frontend/lib/meetingClock.test.ts`.
+
+**Interfaces:**
+- `joined` gains `started_at: float` (Unix seconds). Older servers without it: the clock counts from the moment this client joined.
+- `formatElapsed(seconds: number): string`: `m:ss` under an hour, `h:mm:ss` from one hour, negative values (clock skew) shown as `0:00`.
+- The clock ticks once a second, has an accessible label ("Meeting time 12 minutes"), is not announced every second, and stays visible at 390 px.
+
+- [ ] **Step 1:** Write failing tests for `formatElapsed` and for `started_at` in the joined state, then implement.
+- [ ] **Step 2:** Send `started_at` from the backend (test in the join tests).
+- [ ] **Step 3:** Show the clock in the room top line; screenshots at 390 px and 1440 px.
+
+**Verify:** `cd backend && python -m pytest -q && ruff check . && cd ../frontend && npm run lint && npm test && npm run build`
+
+**Common mistakes:** each client counting from its own join (late joiners see a different time); a timer that re-renders the whole room every second (keep the tick inside the clock component); `aria-live` on the ticking text.
 
 
 ---
