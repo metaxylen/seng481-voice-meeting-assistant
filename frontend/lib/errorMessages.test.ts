@@ -34,6 +34,11 @@ describe("friendlyError", () => {
     }
   });
 
+  it("tells the user a name can fail for control characters, not only for its length", () => {
+    expect(friendlyError("invalid_name")).toMatch(/control characters/);
+    expect(friendlyError("invalid_name")).toMatch(/1 to 30/);
+  });
+
   it("falls back for unknown codes", () => {
     expect(friendlyError("no_such_code")).toBe(FALLBACK);
     expect(friendlyError("")).toBe(FALLBACK);

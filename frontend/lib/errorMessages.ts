@@ -6,7 +6,7 @@ const MESSAGES: Record<string, string> = {
   bad_message: "The server did not understand that message. Reload the page and try again.",
   not_joined: "You are not in the room any more. Press Reconnect to join again.",
   invalid_room_id: "Room names use letters, numbers, - and _ only, up to 40 characters.",
-  invalid_name: "Enter a name of 1 to 30 characters.",
+  invalid_name: "Use a name of 1 to 30 characters, without line breaks or other control characters.",
   name_taken: "Someone in this room already uses that name. Pick another one.",
   unsupported_language: "That language is not available. Pick another one.",
   room_full: "This room is full. Try another room name.",
