@@ -135,3 +135,15 @@ def test_join_removes_expired_idle_rooms(app, client):
         ws.send_json(join_msg())
         ws.receive_json()
         assert rooms.get("old") is None
+
+
+def test_joined_carries_room_start_time(app, client):
+    # Everyone in the room sees the same meeting clock (T-48): it counts from the room's creation.
+    with client.websocket_connect("/ws") as a, client.websocket_connect("/ws") as b:
+        a.send_json(join_msg(name="Ayse"))
+        first = a.receive_json()
+        a.receive_json()  # participants
+        b.send_json(join_msg(name="Bob"))
+        second = b.receive_json()
+        room = app.state.services.rooms.get("demo")
+        assert first["started_at"] == second["started_at"] == room.created_at

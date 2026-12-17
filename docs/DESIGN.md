@@ -143,7 +143,7 @@ Language codes are lower-case two-letter codes from `languages.py`: `tr`, `en`, 
 
 | `type` | Fields | Sent to |
 | --- | --- | --- |
-| `joined` | `participant_id: str`, `room_id: str`, `participants: Participant[]`, `assistant: bool` (the live AI assistant runs in this room, T-41; always `false` for viewers) | the joining client |
+| `joined` | `participant_id: str`, `room_id: str`, `participants: Participant[]`, `assistant: bool` (the live AI assistant runs in this room, T-41; always `false` for viewers), `started_at: float` (Unix seconds when the room was created; the meeting clock counts from it, T-48) | the joining client |
 | `participants` | `participants: Participant[]` | everyone in the room, after each join or leave |
 | `transcript` | `utterance_id`, `speaker_id`, `speaker_name`, `language`, `text`, `ts` | the speaker only |
 | `translation` | `utterance_id`, `speaker_id`, `speaker_name`, `source_language`, `target_language`, `source_text`, `text`, `translated: bool`, `ts`, `timings_ms: {stt: int, translate: int, total: int}` | every participant except the speaker |
@@ -214,10 +214,12 @@ Example `translation` message:
 | Method and path | Result |
 | --- | --- |
 | `GET /health` | `{"status": "ok"}` |
-| `GET /rooms/{room_id}/transcript?lang=tr` | `text/plain; charset=utf-8` transcript in that language, header `Content-Disposition: attachment; filename="transcript-<room_id>-<lang>.txt"`. `404` if the room is unknown. |
+| `GET /rooms/{room_id}/transcript?lang=tr&format=txt` | The transcript in that language. `format` is `txt` (default, `text/plain; charset=utf-8`), `srt` (`application/x-subrip; charset=utf-8`) or `vtt` (`text/vtt; charset=utf-8`, T-47); header `Content-Disposition: attachment; filename="transcript-<room_id>-<lang>.<format>"`. `404` if the room is unknown, `400` for a missing or unsupported `lang` or `format`. |
 | `GET /rooms/{room_id}/peek` | `{"room_id", "exists": bool, "ended": bool, "participants": [{"name", "language"}]}`. Who is in the room, for the ready screen; no ids, nothing is created (an unknown room is `exists: false` with no participants, status 200). `400` if the room id fails the pattern of section 6. |
 
 Transcript line format: `[HH:MM:SS] Speaker: text` (time is local time of the backend), one line per utterance, in `lang`; if an utterance has no translation into `lang`, the source text is used.
+
+Subtitle files (T-47): one cue per utterance, text `Speaker: text` on one line (same language rule). Times count from the room's creation, so they line up with a recording started with the meeting: a cue starts when its utterance was stored, lasts its reading time (`len(text) / 15` s, clamped to 1.5 to 7 s), ends no later than the next cue starts, and lasts at least 0.5 s. SRT numbers its cues and writes `HH:MM:SS,mmm`; WebVTT starts with `WEBVTT` and writes `HH:MM:SS.mmm`.
 
 ## 8. Audio format decisions
 

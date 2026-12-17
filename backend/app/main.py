@@ -42,7 +42,11 @@ from app.protocol import (
 from app.rooms import Participant, Room, RoomError
 from app.services import Services, build_services
 from app.summary import summarize_meeting
-from app.transcript_export import render_transcript_txt
+from app.transcript_export import (
+    render_transcript_srt,
+    render_transcript_txt,
+    render_transcript_vtt,
+)
 
 MAX_BAD_ATTEMPTS = 5
 # A new "speaking: true" from the same person is relayed at most this often (T-42), so a
@@ -75,6 +79,13 @@ async def send_json(websocket: WebSocket, message: dict) -> None:
 
 
 MAX_TESTS_PER_SOCKET = 5
+
+# Transcript download formats (T-47) and the content type each is served with.
+_TRANSCRIPT_TYPES = {
+    "txt": "text/plain; charset=utf-8",
+    "srt": "application/x-subrip; charset=utf-8",
+    "vtt": "text/vtt; charset=utf-8",
+}
 
 _TEST_REFUSALS = {
     ErrorCode.TEST_AFTER_JOIN: "The pre-join check is only available before joining a room.",
@@ -261,6 +272,7 @@ async def _handle_join(websocket: WebSocket, services: Services, msg: JoinMessag
                     room_id=room.room_id,
                     participants=room.participant_infos(),
                     assistant=assistant_mode(settings) != "off" and not participant.viewer,
+                    started_at=room.created_at,
                 )
             ),
         )
@@ -460,17 +472,25 @@ def create_app(settings: Settings | None = None, services: Services | None = Non
         return {"status": "ok"}
 
     @app.get("/rooms/{room_id}/transcript")
-    def transcript(room_id: str, lang: str | None = None) -> Response:
+    def transcript(room_id: str, lang: str | None = None, format: str = "txt") -> Response:
         if lang is None or lang not in settings.supported_language_codes:
             raise HTTPException(status_code=400, detail="lang is missing or not supported")
+        if format not in _TRANSCRIPT_TYPES:
+            raise HTTPException(status_code=400, detail="format must be txt, srt or vtt")
         room = services.rooms.get(room_id)
         if room is None:
             raise HTTPException(status_code=404, detail="room not found")
+        if format == "srt":
+            content = render_transcript_srt(room.entries, lang, room.created_at)
+        elif format == "vtt":
+            content = render_transcript_vtt(room.entries, lang, room.created_at)
+        else:
+            content = render_transcript_txt(room.entries, lang)
         # Room ids are validated on join (A-Z a-z 0-9 _ -), so the file name is plain ASCII.
-        filename = f"transcript-{room_id}-{lang}.txt"
+        filename = f"transcript-{room_id}-{lang}.{format}"
         return Response(
-            content=render_transcript_txt(room.entries, lang),
-            media_type="text/plain; charset=utf-8",
+            content=content,
+            media_type=_TRANSCRIPT_TYPES[format],
             headers={"Content-Disposition": f'attachment; filename="{filename}"'},
         )
 

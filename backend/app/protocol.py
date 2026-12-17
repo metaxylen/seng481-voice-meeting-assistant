@@ -152,6 +152,8 @@ class JoinedMessage(BaseModel):
     participants: list[ParticipantInfo]
     # Whether the live AI assistant (T-41) runs in this room. False: the panel explains why.
     assistant: bool = False
+    # When the room was created (Unix seconds): the meeting clock counts from here (T-48).
+    started_at: float = 0.0
 
 
 class ParticipantsMessage(BaseModel):

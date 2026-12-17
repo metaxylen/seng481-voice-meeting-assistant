@@ -163,6 +163,10 @@ export function RoomScreen({
         language={language}
         summary={room.summary}
         transcriptUrl={buildTranscriptUrl(BACKEND_HTTP_URL, roomId, language)}
+        subtitleUrls={{
+          srt: buildTranscriptUrl(BACKEND_HTTP_URL, roomId, language, "srt"),
+          vtt: buildTranscriptUrl(BACKEND_HTTP_URL, roomId, language, "vtt"),
+        }}
         onLeave={() => {
           room.leave();
           router.push("/");
@@ -196,10 +200,13 @@ function TopLine({
   onLeave,
   readAloud,
   isSpeaking,
+  startedAt,
 }: {
   roomId: string;
   demo?: boolean;
   status: RoomApi["status"];
+  /** Room start in Unix seconds (T-48); null counts from when this screen opened. */
+  startedAt: number | null;
   people: number;
   inviteCopied: boolean;
   onInvite: () => void;
@@ -236,7 +243,12 @@ function TopLine({
       ) : null}
       <div className="ml-auto flex shrink-0 items-center gap-2">
         <div>
-          <LiveStatusPill participantCount={people} isSpeaking={Boolean(isSpeaking)} active={live} />
+          <LiveStatusPill
+            participantCount={people}
+            isSpeaking={Boolean(isSpeaking)}
+            active={live}
+            startedAt={startedAt}
+          />
         </div>
         <span
           aria-label={`${people} ${people === 1 ? "person" : "people"} in the room`}
@@ -455,6 +467,7 @@ function CinemaRoom({
         onLeave={room.leave}
         readAloud={tts ? { muted: readAloud.muted, toggle: readAloud.toggleMute } : undefined}
           isSpeaking={speaking.size > 0}
+          startedAt={room.startedAt}
         />
       ) : null}
 
@@ -553,6 +566,7 @@ function CinemaRoom({
     </div>
   );
 }
+
 
 
 
