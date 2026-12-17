@@ -69,6 +69,7 @@ export function StageScreen({ roomId }: { roomId: string }) {
   const talking = room.ended ? [] : visibleSpeakers(room.speakers, null, now);
   const talkingLabel = speakingLabel(talking.map((s) => s.name));
   const parts = audienceParts(room.audience.byLanguage, languageLabel);
+  const connected = room.status === "open";
 
   return (
     <div className="stage" data-reduced={reducedMotion ? "true" : "false"}>
@@ -140,10 +141,18 @@ export function StageScreen({ roomId }: { roomId: string }) {
               <i /><i /><i /><i /><i />
             </span>
             <p className="st-empty-title">
-              {room.ended ? "The meeting has ended" : "Waiting for the first words"}
+              {room.ended
+                ? "The meeting has ended"
+                : connected
+                  ? "Waiting for the first words"
+                  : "Connecting to the room"}
             </p>
             <p className="st-empty-sub">
-              {room.ended ? "Thank you for listening." : "Scan the code to read along in your language."}
+              {room.ended
+                ? "Thank you for listening."
+                : connected
+                  ? "Scan the code to read along in your language."
+                  : "The captions start as soon as the connection is up."}
             </p>
           </div>
         )}
@@ -191,11 +200,13 @@ export function StageScreen({ roomId }: { roomId: string }) {
                 </span>
               ))}
             </p>
-          ) : (
+          ) : connected ? (
             <p className="st-count st-count-empty">Nobody has joined from a phone yet</p>
-          )}
+          ) : null}
           {room.audience.total > 0 ? (
-            <p className="st-total">{room.audience.total} people reading live</p>
+            <p className="st-total">
+              {room.audience.total} {room.audience.total === 1 ? "person" : "people"} reading live
+            </p>
           ) : null}
         </div>
       </footer>

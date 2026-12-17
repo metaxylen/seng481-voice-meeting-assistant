@@ -237,7 +237,13 @@ function LiveListen({
             <span className="st-bars" aria-hidden="true">
               <i /><i /><i /><i /><i />
             </span>
-            <p>{fatal ? roomProblem(room.error?.code) : "Waiting for the first words…"}</p>
+            <p>
+              {fatal
+                ? roomProblem(room.error?.code)
+                : online
+                  ? "Waiting for the first words…"
+                  : "Connecting to the room…"}
+            </p>
             {fatal ? (
               <button type="button" className="ls-retry" onClick={room.reconnect}>
                 Try again
