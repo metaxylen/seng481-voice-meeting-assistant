@@ -48,6 +48,8 @@ class Room:
     entries: list[TranscriptEntry] = field(default_factory=list)
     ended: bool = False
     last_activity: float = field(default_factory=time.time)
+    # When the room was created: subtitle files (T-47) and the meeting clock (T-48) count from here.
+    created_at: float = field(default_factory=time.time)
     _next_id: int = 1
     # Audience counter throttle and reaction batching state (see app/audience.py).
     audience_last_sent: float = 0.0

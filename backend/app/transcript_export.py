@@ -1,4 +1,4 @@
-"""Render a room's transcript entries as plain text for download."""
+"""Render a room's transcript entries for download: plain text, SRT or WebVTT subtitles."""
 
 from datetime import datetime, tzinfo
 
@@ -15,3 +15,57 @@ def render_transcript_txt(
         stamp = datetime.fromtimestamp(entry.ts, tz).strftime("%H:%M:%S")
         lines.append(f"[{stamp}] {entry.speaker_name}: {text}")
     return "".join(f"{line}\n" for line in lines)
+
+
+# Subtitle timing (T-47): a cue stays up for its reading time, cut where the next cue starts.
+READING_CHARS_PER_SECOND = 15
+MIN_CUE_SECONDS = 1.5
+MAX_CUE_SECONDS = 7.0
+SHORTEST_CUE_SECONDS = 0.5
+
+
+def _cue_text(entry: TranscriptEntry, language: str) -> str:
+    text = entry.translations.get(language, entry.source_text)
+    # A blank line would end the cue early, so the cue is kept on one line.
+    return f"{entry.speaker_name}: {' '.join(text.split())}"
+
+
+def _cues(
+    entries: list[TranscriptEntry], language: str, start_ts: float
+) -> list[tuple[float, float, str]]:
+    starts = [max(0.0, entry.ts - start_ts) for entry in entries]
+    cues = []
+    for i, entry in enumerate(entries):
+        text = _cue_text(entry, language)
+        reading = len(text.split(": ", 1)[1]) / READING_CHARS_PER_SECOND
+        end = starts[i] + min(MAX_CUE_SECONDS, max(MIN_CUE_SECONDS, reading))
+        if i + 1 < len(starts):
+            end = min(end, starts[i + 1])
+        cues.append((starts[i], max(end, starts[i] + SHORTEST_CUE_SECONDS), text))
+    return cues
+
+
+def _stamp(seconds: float, separator: str) -> str:
+    ms = round(seconds * 1000)
+    hours, ms = divmod(ms, 3_600_000)
+    minutes, ms = divmod(ms, 60_000)
+    secs, ms = divmod(ms, 1000)
+    return f"{hours:02d}:{minutes:02d}:{secs:02d}{separator}{ms:03d}"
+
+
+def render_transcript_srt(entries: list[TranscriptEntry], language: str, start_ts: float) -> str:
+    """SRT subtitles: numbered cues, `HH:MM:SS,mmm` times counted from `start_ts`."""
+    blocks = [
+        f"{n}\n{_stamp(start, ',')} --> {_stamp(end, ',')}\n{text}\n"
+        for n, (start, end, text) in enumerate(_cues(entries, language, start_ts), 1)
+    ]
+    return "\n".join(blocks)
+
+
+def render_transcript_vtt(entries: list[TranscriptEntry], language: str, start_ts: float) -> str:
+    """WebVTT subtitles: `WEBVTT` header, `HH:MM:SS.mmm` times counted from `start_ts`."""
+    blocks = [
+        f"{_stamp(start, '.')} --> {_stamp(end, '.')}\n{text}\n"
+        for start, end, text in _cues(entries, language, start_ts)
+    ]
+    return "\n".join(["WEBVTT\n", *blocks])
