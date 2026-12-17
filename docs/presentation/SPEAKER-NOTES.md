@@ -12,7 +12,7 @@ Problem: people in the same room, or on a Zoom or Discord call, who do not share
 
 ## 3. What we built
 
-This is the room screen. Left, the captions: the newest line is large, with the speaker's name and the language direction (TR to EN); under it the original text in the speaker's language. Right, who is in the room and the highlights that the app picks out by simple word rules: decisions, actions, questions. The four points: hands-free microphone (one tap, no holding), three languages (Turkish and English required, German as the bonus), live highlights, and the end-of-meeting recap. GAP for the team: this screenshot was taken on 2026-12-15, before the last UI polish (PR #47); the cropped image hides the old "Hold to talk" label, but retake room-desktop.png from the final UI and the slide updates by itself.
+This is the room screen. Left, the captions: the newest line is large, with the speaker's name and the language direction (TR to EN); under it the original text in the speaker's language. Top, who is in the room; a badge on a caption marks the highlights that the app picks out by simple word rules (decisions, actions, questions), and the Transcript panel lists them. The four points: hands-free microphone (one tap, no holding), three languages (Turkish and English required, German as the bonus), live highlights, and the end-of-meeting recap. The screenshot was retaken on 2026-12-17 from the PR #47 UI; if the UI changes again, retake room-desktop.png and the slide updates by itself.
 
 ## 4. One sentence
 
@@ -24,7 +24,7 @@ Four models, one line on why each. Whisper small: good Turkish at an acceptable 
 
 ## 6. Live demo
 
-Switch to the browser. Follow the timed script in docs/DEMO.md (3:00): join and ready screen, five lines (Turkish, English, Turkish, English, one read aloud), End meeting, recap, transcript. Keep the sentence "Bütçe" out of the demo: Whisper small hears it as "Büyükçe" in every run. Use a new room name each time (a finished room refuses new joins). If something breaks, play the backup recording and say what you are watching (docs/DEMO.md "If something fails"). GAPS to close before the day: who presents and who drives the laptop (blank in DEMO.md), two timed rehearsals (the rehearsal table is empty), and the real-model backup recording, which is still to be made. The screenshots on this slide are from 2026-12-15 and the phone image shows the pre-polish layout; retake them from the final UI.
+Switch to the browser. Follow the timed script in docs/DEMO.md (3:00): join and ready screen, five lines (Turkish, English, Turkish, English, one read aloud), End meeting, recap, transcript. Keep the sentence "Bütçe" out of the demo: Whisper small hears it as "Büyükçe" in every run. Use a new room name each time (a finished room refuses new joins). If something breaks, play the backup recording and say what you are watching (docs/DEMO.md "If something fails"). GAPS to close before the day: who presents and who drives the laptop (blank in DEMO.md), two timed rehearsals (the rehearsal table is empty), and the real-model backup recording, which is still to be made. The screenshots on this slide were retaken on 2026-12-17 from the PR #47 UI; retake them if the UI changes again.
 
 ## 7. Accuracy
 

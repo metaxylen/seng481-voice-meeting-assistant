@@ -26,10 +26,10 @@ Save as PDF: Chrome, Print, destination "Save as PDF", paper "Custom 1920 x 1080
 | 9 | 309 backend + 242 frontend tests; 4 runs x 15 utterances; 80 phones | re-run 2026-12-17; `docs/FINAL-CHECK.md`; `docs/EVALUATION.md` "Audience load test" |
 | 11 | tasks per person | progress table in `docs/PLAN.md` |
 
-Nothing on a slide is invented. Open gaps are printed on the slides as amber chips and in the speaker notes: WER and latency still come from synthetic clips, the Windows demo laptop was not re-measured, Gemini and ElevenLabs were never run with a real key, the screenshots predate the last UI polish.
+Nothing on a slide is invented. Open gaps are printed on the slides as amber chips and in the speaker notes: WER and latency still come from synthetic clips, the Windows demo laptop was not re-measured, Gemini and ElevenLabs were never run with a real key.
 
 ## Update after the final UI or the human-voice run
 
-1. Retake `docs/screenshots/room-desktop.png`, `room-phone.png`, `recap-desktop.png` (the deck crops them, so no deck change is needed).
+1. If the UI changes after PR #47, retake `docs/screenshots/room-desktop.png`, `room-phone.png`, `recap-desktop.png` (the deck crops them, so no deck change is needed). They were last retaken on 2026-12-17 (162a0b9).
 2. Rerun `python -m eval.run_wer --models base small` and `python -m eval.run_latency` on the demo laptop; update `DATA` in `deck.js` and the numbers in slides 4, 7, 8; drop the amber "GAP" chips.
 3. Fill the presenter names into the notes of slide 11, then `node docs/presentation/export-notes.mjs`.
