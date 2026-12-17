@@ -15,9 +15,9 @@
 * { box-sizing: border-box; margin: 0; padding: 0; }
 html, body { height: 100%; background: var(--bg); color: var(--ink); font-family: var(--font); overflow: hidden; }
 #bg { position: fixed; inset: 0; width: 100%; height: 100%; display: block; }
-#viewport { position: fixed; inset: 0; display: grid; place-items: center; }
+#viewport { position: fixed; inset: 0; overflow: hidden; }
 /* The stage is always 1920x1080 and scaled to the window by deck.js. */
-#stage { width: 1920px; height: 1080px; position: relative; perspective: 1500px; perspective-origin: 50% 50%; transform-origin: center center; flex: none; }
+#stage { width: 1920px; height: 1080px; position: absolute; left: 50%; top: 50%; margin: -540px 0 0 -960px; perspective: 1500px; perspective-origin: 50% 50%; transform-origin: center center; flex: none; }
 #rig { position: absolute; left: 0; top: 0; width: 1920px; height: 1080px; transform-origin: 960px 540px; transform-style: preserve-3d; transition: transform 1.5s cubic-bezier(.6, .02, .2, 1); }
 .slide { position: absolute; left: 0; top: 0; width: 1920px; height: 1080px; padding: 90px 140px 64px; display: flex; flex-direction: column; opacity: 0; pointer-events: none; transition: opacity .9s ease; }
 .slide.near { opacity: .1; }
@@ -31,10 +31,10 @@ h2 { font-size: 76px; margin-top: 26px; max-width: 1640px; }
 h2 em, h1 em { font-style: normal; color: var(--amber); }
 .lede { font-size: 36px; line-height: 1.35; color: var(--dim); max-width: 1300px; margin-top: 28px; }
 .small { font-size: 22px; color: var(--dim); line-height: 1.4; }
-.chip { display: inline-flex; align-items: center; gap: 10px; font: 600 20px/1 var(--mono); letter-spacing: .06em; padding: 10px 16px; border: 1px solid var(--line); border-radius: 999px; color: var(--dim); background: #ffffff08; }
+.chip { display: inline-flex; align-items: center; gap: 10px; font: 600 20px/1.3 var(--mono); letter-spacing: .06em; padding: 10px 18px; border: 1px solid var(--line); border-radius: 999px; color: var(--dim); background: #ffffff08; }
 .chip.warn { border-color: #f2a93b66; color: var(--amber); }
 .chip.lang { color: var(--sky); border-color: #7cc4f044; }
-.foot { margin-top: auto; display: flex; justify-content: space-between; align-items: flex-end; gap: 40px; }
+.foot { margin-top: auto; padding-right: 230px; display: flex; justify-content: space-between; align-items: flex-end; gap: 40px; }
 .foot .small { max-width: 1250px; }
 .num { position: absolute; right: 140px; bottom: 60px; font: 600 20px var(--mono); color: #6b6962; letter-spacing: .2em; }
 
@@ -114,7 +114,7 @@ h2 em, h1 em { font-style: normal; color: var(--amber); }
 .werrow .val { font: 700 38px var(--mono); text-align: right; }
 
 /* 3D bars */
-.scene3d { height: 340px; margin-top: 10px; perspective: 1700px; position: relative; }
+.scene3d { height: 450px; margin-top: 10px; perspective: 1700px; position: relative; }
 .skyline { position: absolute; left: 50%; top: 10px; width: 1500px; height: 330px; margin-left: -750px; transform-style: preserve-3d; transform: rotateX(34deg) rotateZ(-6deg); }
 .skyline .row { position: absolute; left: 0; display: flex; align-items: flex-end; gap: 22px; height: 270px; transform-style: preserve-3d; }
 .skyline .row.after { top: 0; transform: translateZ(-170px); }
@@ -167,9 +167,9 @@ body.notes #notes { display: block; }
   html, body { overflow: visible; height: auto; background: var(--bg); -webkit-print-color-adjust: exact; print-color-adjust: exact; }
   #bg, #hud, #hint, #notes { display: none !important; }
   #viewport { position: static; display: block; }
-  #stage { transform: none !important; width: 1920px; height: auto; perspective: none; }
+  #stage { transform: none !important; position: static; margin: 0; width: 1920px; height: auto; perspective: none; }
   #rig { position: static; transform: none !important; transform-style: flat; height: auto; }
-  .slide { position: relative; opacity: 1 !important; height: 1080px; break-after: page; transition: none; }
-  [data-step] { opacity: 1 !important; transform: none !important; }
-  .werrow .fill { transition: none; }
+  .slide { position: relative; transform: none !important; opacity: 1 !important; height: 1080px; break-after: page; break-inside: avoid; overflow: hidden; transition: none !important; }
+  [data-step] { opacity: 1 !important; transform: none !important; transition: none !important; }
+  .werrow .fill, .skyline .stick { transition: none !important; }
 }

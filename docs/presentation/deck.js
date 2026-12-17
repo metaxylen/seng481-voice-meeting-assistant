@@ -79,7 +79,7 @@
     if (i > 0) { s.appendChild(n); }
   });
   var notesCss = document.createElement('style');
-  notesCss.textContent = '.notes{display:none}';
+  notesCss.textContent = 'aside.notes{display:none}';
   document.head.appendChild(notesCss);
 
   function fit() {
@@ -253,12 +253,27 @@
     tx = null;
     if (Math.abs(dx) > 50) { if (dx < 0) { next(); } else { back(); } }
   }, { passive: true });
+  // Print: show every slide in its final state at once (numbers set directly, no animation), then restore the live view.
   window.addEventListener('beforeprint', function () {
+    document.body.classList.add('printing');
     slides.forEach(function (s) {
       stepsOf(s).forEach(function (e) { e.classList.add('shown'); });
       growCharts(s, true);
-      countersIn(s, false);
+      Array.prototype.forEach.call(s.querySelectorAll('[data-count]'), function (el) {
+        el.textContent = formatCount(parseFloat(el.getAttribute('data-count')), parseInt(el.getAttribute('data-decimals') || '0', 10));
+      });
     });
+  });
+  window.addEventListener('afterprint', function () {
+    document.body.classList.remove('printing');
+    var keep = current;
+    slides.forEach(function (s, k) {
+      if (k === keep) { return; }
+      stepsOf(s).forEach(function (e) { e.classList.remove('shown'); });
+      growCharts(s, false);
+    });
+    var steps = stepsOf(slides[keep]);
+    steps.forEach(function (e, n) { e.classList.toggle('shown', n < shown); });
   });
   setTimeout(function () { hint.style.opacity = '0'; }, 6000);
 
