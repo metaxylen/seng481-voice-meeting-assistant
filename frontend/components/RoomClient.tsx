@@ -2,6 +2,7 @@
 
 import { useParams, useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useMemo, useSyncExternalStore } from "react";
+import { PageLoading } from "@/components/PageLoading";
 import { RoomScreen } from "@/components/RoomScreen";
 import { DEMO_ENABLED } from "@/lib/config";
 import { DEMO_SELF_ID } from "@/lib/demo";
@@ -15,11 +16,7 @@ const noopSubscribe = () => () => {};
 const serverSnapshot = () => null;
 
 function Loading() {
-  return (
-    <main className="flex flex-1 items-center justify-center">
-      <p className="text-muted">Joining room&hellip;</p>
-    </main>
-  );
+  return <PageLoading label="Joining room…" />;
 }
 
 function LiveRoom({ roomId, info }: { roomId: string; info: JoinInfo }) {

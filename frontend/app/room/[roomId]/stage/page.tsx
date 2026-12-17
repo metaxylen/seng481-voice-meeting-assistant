@@ -1,6 +1,7 @@
 import { Suspense } from "react";
 import type { Metadata } from "next";
 import { Geist } from "next/font/google";
+import { PageLoading } from "@/components/PageLoading";
 import { StageScreen } from "@/components/StageScreen";
 import "@/app/stage.css";
 
@@ -22,7 +23,7 @@ async function StageRoom({ params }: { params: Promise<{ roomId: string }> }) {
 export default function StagePage({ params }: { params: Promise<{ roomId: string }> }) {
   return (
     <div className={`${geist.className} contents`}>
-      <Suspense fallback={<main className="min-h-dvh" aria-busy="true" />}>
+      <Suspense fallback={<PageLoading label="Opening the stage…" />}>
         <StageRoom params={params} />
       </Suspense>
     </div>

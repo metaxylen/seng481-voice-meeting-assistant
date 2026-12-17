@@ -1,6 +1,7 @@
 import { Suspense } from "react";
 import type { Metadata, Viewport } from "next";
 import { Geist } from "next/font/google";
+import { PageLoading } from "@/components/PageLoading";
 import { ListenScreen } from "@/components/ListenScreen";
 import "@/app/stage.css";
 
@@ -24,7 +25,7 @@ async function ListenRoom({ params }: { params: Promise<{ roomId: string }> }) {
 export default function ListenPage({ params }: { params: Promise<{ roomId: string }> }) {
   return (
     <div className={`${geist.className} contents`}>
-      <Suspense fallback={<main className="min-h-dvh" aria-busy="true" />}>
+      <Suspense fallback={<PageLoading label="Opening the captions…" />}>
         <ListenRoom params={params} />
       </Suspense>
     </div>
