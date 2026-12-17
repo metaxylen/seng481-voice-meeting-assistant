@@ -303,6 +303,9 @@ def validate_join(msg: JoinMessage) -> None:
         raise ProtocolError(ErrorCode.INVALID_ROOM_ID, "room_id must be 1-40 of A-Z a-z 0-9 _ -")
     if not 1 <= len(msg.name.strip()) <= 30:
         raise ProtocolError(ErrorCode.INVALID_NAME, "name must be 1-30 characters")
+    # A line break or other control character in a name would forge lines in the transcript.
+    if not msg.name.isprintable():
+        raise ProtocolError(ErrorCode.INVALID_NAME, "name must not contain control characters")
 
 
 def to_json(message: BaseModel) -> dict:

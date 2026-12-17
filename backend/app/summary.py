@@ -24,7 +24,7 @@ _WORD = re.compile(r"\w+")
 # German for "want", so every "Ich will ..." would become an action item.
 _EN_KEYWORDS = ["will", "need to", "should", "let's", "todo", "by tomorrow", "send", "prepare"]
 _TR_KEYWORDS = ["yapal", "gönder", "hazırla", "lazım", "gerek", "unutma", "yarına kadar"]
-_DE_KEYWORDS = ["müssen", "muss", "sollte", "sollen", "lasst uns", "lass uns", "schick", "send",
+_DE_KEYWORDS = ["müssen", "muss", "sollte", "sollen", "lasst uns", "lass uns", "schick", "sende",
                 "vorbereit", "bereite", "bitte", "bis morgen"]
 _EN_PATTERN = re.compile(r"(?<!\w)(?:" + "|".join(map(re.escape, _EN_KEYWORDS)) + r")(?!\w)")
 _TR_PATTERN = re.compile(r"(?<!\w)(?:" + "|".join(map(re.escape, _TR_KEYWORDS)) + r")")

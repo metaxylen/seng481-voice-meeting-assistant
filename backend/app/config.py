@@ -2,6 +2,7 @@ import platform
 import sys
 from functools import lru_cache
 
+from pydantic import Field
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 # faster-whisper on Apple Silicon is faster in float32 than in int8 (measured, T-32); int8 is
@@ -23,7 +24,7 @@ class Settings(BaseSettings):
     max_audio_bytes: int = 2_000_000
     max_utterance_seconds: int = 30
     room_ttl_minutes: int = 120
-    model_concurrency: int = 1
+    model_concurrency: int = Field(default=1, ge=1)  # 0 would block every utterance
     mock_models: bool = False
     whisper_backend: str = "faster-whisper"
     whisper_model: str = "small"
