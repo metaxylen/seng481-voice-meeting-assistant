@@ -1,4 +1,4 @@
-﻿/** Formats elapsed seconds as MM:SS (or H:MM:SS once an hour passes). */
+/** Formats elapsed seconds as MM:SS (or H:MM:SS once an hour passes). */
 export function formatElapsed(totalSeconds: number): string {
   const safe = Math.max(0, Math.floor(totalSeconds));
   const hours = Math.floor(safe / 3600);

@@ -1,4 +1,4 @@
-﻿/** Builds a shareable URL that pre-fills the room name on the join page (or opens demo mode directly). */
+/** Builds a shareable URL that pre-fills the room name on the join page (or opens demo mode directly). */
 export function buildInviteUrl(origin: string, roomId: string, demo = false): string {
   const base = origin.replace(/\/+$/, "");
   const trimmed = roomId.trim();
