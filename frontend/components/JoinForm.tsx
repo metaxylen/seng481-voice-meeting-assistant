@@ -35,9 +35,9 @@ function takeJoinError(): string | null {
 }
 
 const fieldClass =
-  "h-12 w-full rounded-xl border border-line bg-page px-4 text-base font-medium text-fg " +
-  "placeholder:font-normal placeholder:text-muted hover:border-muted " +
-  "focus-visible:border-amber focus-visible:outline-offset-1 " +
+  "h-12 w-full rounded-xl border border-edge bg-page px-4 text-base font-medium text-fg " +
+  "placeholder:font-normal placeholder:text-muted hover:border-soft " +
+  "focus-visible:border-volt focus-visible:outline-offset-1 " +
   "aria-[invalid=true]:border-danger transition-colors";
 const selectClass = fieldClass + " appearance-none bg-no-repeat pr-10";
 
@@ -152,7 +152,7 @@ export function JoinForm() {
                 roomRef.current.dispatchEvent(new Event("input", { bubbles: true }));
                 nameRef.current?.focus();
               }}
-              className="absolute right-1.5 top-1/2 flex h-9 -translate-y-1/2 items-center gap-1.5 rounded-lg bg-white/8 px-3 text-sm font-bold text-soft transition-colors hover:bg-white/14 hover:text-fg"
+              className="absolute right-1.5 top-1/2 flex h-9 -translate-y-1/2 items-center gap-1.5 rounded-lg bg-raised px-3 text-sm font-bold text-soft transition-colors hover:bg-[#2a2d44] hover:text-fg"
             >
               <svg aria-hidden="true" viewBox="0 0 20 20" className="size-4" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
                 <path d="M10 4v12M4 10h12" />
@@ -221,7 +221,7 @@ export function JoinForm() {
             className={selectClass}
             style={{
               backgroundImage:
-                "url(\"data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' fill='none' stroke='%23a6a29a' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m4 6 4 4 4-4'/%3E%3C/svg%3E\")",
+                "url(\"data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' fill='none' stroke='%23a4a7c0' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m4 6 4 4 4-4'/%3E%3C/svg%3E\")",
               backgroundPosition: "right 1rem center",
             }}
           >
@@ -245,7 +245,7 @@ export function JoinForm() {
           </span>
           <button
             type="submit"
-            className="group flex h-12 w-full items-center justify-center gap-2.5 rounded-xl bg-amber px-7 text-base font-semibold text-page transition-[background-color,transform] hover:bg-[#f5b752] active:scale-[0.98] md:w-auto"
+            className="group flex h-12 w-full items-center justify-center gap-2.5 rounded-xl bg-volt px-7 text-base font-semibold text-page transition-[background-color,transform] hover:bg-[#c9b6ff] active:scale-[0.98]"
           >
             Join room
             <svg aria-hidden="true" viewBox="0 0 20 20" className="size-5 transition-transform group-hover:translate-x-0.5" fill="none" stroke="currentColor" strokeWidth="2.25" strokeLinecap="round" strokeLinejoin="round">
@@ -258,7 +258,7 @@ export function JoinForm() {
       <div className="mt-2 flex flex-wrap items-center justify-between gap-x-6 gap-y-1">
         {TTS_ENABLED ? (
           <label className="flex min-h-11 w-fit items-center gap-3 text-base text-soft">
-            <input type="checkbox" name="tts" className="size-5 accent-amber" />
+            <input type="checkbox" name="tts" className="size-5 accent-volt" />
             Read translations aloud
           </label>
         ) : (

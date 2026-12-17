@@ -23,7 +23,7 @@ const VIEW_MODES: ReadonlyArray<{ id: SubtitleViewMode; label: string }> = [
 
 const FLASH_MS = 1800;
 
-/** Scrolls the transcript to one line and washes it amber for a moment (a highlight was clicked). */
+/** Scrolls the transcript to one line and washes it volt for a moment (a highlight was clicked). */
 function showCaption(lineId: string) {
   const el = document.getElementById(captionAnchorId(lineId));
   if (!el) return;
@@ -131,7 +131,7 @@ export function TranscriptDrawer({
       <aside
         role="dialog"
         aria-label="Transcript"
-        className="panel-right glass relative flex h-full w-full flex-col bg-[#131417]/92 sm:max-w-[26rem] sm:border-y-0 sm:border-r-0 lg:max-w-none max-sm:mt-12 max-sm:h-[calc(100%-3rem)] max-sm:rounded-t-3xl"
+        className="panel-right glass relative flex h-full w-full flex-col bg-[#151622]/92 sm:max-w-[26rem] sm:border-y-0 sm:border-r-0 lg:max-w-none max-sm:mt-12 max-sm:h-[calc(100%-3rem)] max-sm:rounded-t-3xl"
       >
         <header className="flex items-center gap-3 px-5 pb-3 pt-4">
           <h2 className="text-xl font-bold tracking-tight text-fg">Transcript</h2>
@@ -181,7 +181,7 @@ export function TranscriptDrawer({
 
           {tab === "transcript" ? (
             <>
-              <label className="flex min-h-11 items-center gap-2 rounded-full bg-white/6 px-4 focus-within:ring-2 focus-within:ring-amber">
+              <label className="flex min-h-11 items-center gap-2 rounded-full bg-white/6 px-4 focus-within:ring-2 focus-within:ring-volt">
                 <SearchIcon className="size-5 shrink-0 text-muted" />
                 <input
                   type="search"
@@ -279,7 +279,7 @@ export function TranscriptDrawer({
                       className="row-span-3 mt-0.5 flex size-9 items-center justify-center rounded-full font-display text-sm font-semibold"
                       style={{
                         color: "var(--tint)",
-                        background: "color-mix(in srgb, var(--tint) 16%, #15161a)",
+                        background: "color-mix(in srgb, var(--tint) 16%, #151622)",
                       }}
                     >
                       {initials(line.speakerName) || "?"}

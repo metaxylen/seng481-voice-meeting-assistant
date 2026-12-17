@@ -110,10 +110,10 @@ export function AssistantPanel({
       <aside
         role="dialog"
         aria-label="AI assistant"
-        className="panel-right glass relative flex h-full w-full flex-col bg-[#131417]/92 sm:max-w-[26rem] sm:border-y-0 sm:border-r-0 lg:max-w-none max-sm:mt-12 max-sm:h-[calc(100%-3rem)] max-sm:rounded-t-3xl"
+        className="panel-right glass relative flex h-full w-full flex-col bg-[#151622]/92 sm:max-w-[26rem] sm:border-y-0 sm:border-r-0 lg:max-w-none max-sm:mt-12 max-sm:h-[calc(100%-3rem)] max-sm:rounded-t-3xl"
       >
         <header className="flex items-center gap-3 px-5 pb-3 pt-4">
-          <span className="flex size-9 items-center justify-center rounded-full bg-amber/12 text-amber">
+          <span className="flex size-9 items-center justify-center rounded-full bg-volt/12 text-volt">
             <AssistantIcon className="size-5" />
           </span>
           <div className="flex min-w-0 flex-col">
@@ -149,10 +149,10 @@ export function AssistantPanel({
                 aria-hidden="true"
                 className={
                   "flex size-12 items-center justify-center rounded-full " +
-                  (off ? "bg-white/8 text-muted" : "bg-amber/12 text-amber")
+                  (off ? "bg-white/8 text-muted" : "bg-volt/12 text-volt")
                 }
               >
-                {off ? <AssistantIcon className="size-6" /> : <span className="live-dot size-3 rounded-full bg-amber" />}
+                {off ? <AssistantIcon className="size-6" /> : <span className="live-dot size-3 rounded-full bg-volt" />}
               </span>
               <p className={"text-lg font-bold leading-snug " + (off ? "text-fg" : "text-soft")}>{notice}</p>
               {off ? (
@@ -216,7 +216,7 @@ export function AssistantPanel({
                               className={
                                 "rounded-full px-2.5 py-0.5 font-bold " +
                                 (owner === "You"
-                                  ? "bg-amber text-page"
+                                  ? "bg-volt text-page"
                                   : item.owner
                                     ? "bg-white/10 text-fg"
                                     : "border border-dashed border-white/20 text-muted")
@@ -255,7 +255,7 @@ export function AssistantPanel({
                       </p>
                       {q.answer === null ? (
                         <p className="flex items-center gap-2 text-base text-muted">
-                          <span aria-hidden="true" className="live-dot size-2 rounded-full bg-amber" />
+                          <span aria-hidden="true" className="live-dot size-2 rounded-full bg-volt" />
                           Thinking…
                         </p>
                       ) : (
@@ -290,7 +290,7 @@ export function AssistantPanel({
             onSubmit={onSubmit}
             className="flex flex-col gap-1 border-t border-white/10 px-4 pb-[max(1rem,env(safe-area-inset-bottom))] pt-3"
           >
-            <label className="flex min-h-12 items-center gap-2 rounded-full bg-white/6 pl-4 pr-1.5 focus-within:ring-2 focus-within:ring-amber">
+            <label className="flex min-h-12 items-center gap-2 rounded-full bg-white/6 pl-4 pr-1.5 focus-within:ring-2 focus-within:ring-volt">
               <span className="sr-only">Ask the meeting</span>
               <input
                 type="text"
@@ -305,7 +305,7 @@ export function AssistantPanel({
                 type="submit"
                 aria-label="Ask"
                 disabled={!canAsk || waiting || !cleanQuestion(draft)}
-                className="flex size-10 shrink-0 items-center justify-center rounded-full bg-amber text-page transition-[filter] hover:brightness-110 disabled:bg-white/10 disabled:text-muted"
+                className="flex size-10 shrink-0 items-center justify-center rounded-full bg-volt text-page transition-[filter] hover:brightness-110 disabled:bg-white/10 disabled:text-muted"
               >
                 <SendIcon />
               </button>

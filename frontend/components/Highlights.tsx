@@ -9,7 +9,7 @@ import { formatTime } from "@/lib/subtitles";
   Live meeting highlights (T-34). Decisions, action items, questions and dates the rules in
   lib/highlights.ts picked out of the captions. Each card is a button that scrolls to its caption.
   Kinds are told apart by an icon and a word, never by colour: the speaker tints already mean
-  "who", and amber means "live", so a new card arrives with an amber edge that fades.
+  "who", and volt means "live", so a new card arrives with an volt edge that fades.
 */
 
 export const KIND_LABEL: Record<HighlightKind, string> = {
@@ -99,7 +99,7 @@ function Byline({ h, selfName }: { h: Highlight; selfName?: string }) {
 function WhenChip({ when }: { when: string }) {
   return (
     <span className="flex shrink-0 items-center gap-1.5 rounded-md border border-line bg-surface px-2 py-0.5 text-sm font-bold text-fg">
-      <CalendarIcon className="size-3.5 text-amber" />
+      <CalendarIcon className="size-3.5 text-volt" />
       {capitalise(when)}
     </span>
   );
@@ -118,7 +118,7 @@ export function HighlightList({
   highlights: Highlight[];
   onSelect?: (lineId: string) => void;
   selfName?: string;
-  /** The card that just arrived; it gets the fading amber edge. */
+  /** The card that just arrived; it gets the fading volt edge. */
   newestId?: string | null;
 }) {
   return (
@@ -128,7 +128,7 @@ export function HighlightList({
           <>
             <span
               aria-hidden="true"
-              className={`absolute inset-y-0 left-0 w-[3px] bg-amber ${h.id === newestId ? "hl-fresh" : "opacity-0"}`}
+              className={`absolute inset-y-0 left-0 w-[3px] bg-volt ${h.id === newestId ? "hl-fresh" : "opacity-0"}`}
             />
             <span className="flex items-center gap-2 font-display text-xs font-semibold uppercase tracking-[0.16em] text-muted">
               <span className="flex size-6 items-center justify-center rounded-md border border-line bg-raised text-soft">
@@ -235,7 +235,7 @@ export function HighlightsStrip({
         className="relative flex min-h-11 w-full items-center gap-3 overflow-hidden rounded-lg border border-line bg-page/60 pl-3 pr-2 text-left transition-colors hover:border-muted"
       >
         {/* Re-keyed per highlight, so each new one flashes the edge once. */}
-        <span key={newest.id} aria-hidden="true" className="hl-fresh absolute inset-y-0 left-0 w-[3px] bg-amber" />
+        <span key={newest.id} aria-hidden="true" className="hl-fresh absolute inset-y-0 left-0 w-[3px] bg-volt" />
         <span className="shrink-0 font-display text-xs font-semibold uppercase tracking-[0.16em] text-soft">
           Highlights <span className="text-muted">·</span>{" "}
           <span className="tabular-nums text-fg">{highlights.length}</span>

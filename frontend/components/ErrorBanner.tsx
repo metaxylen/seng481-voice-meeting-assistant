@@ -14,7 +14,7 @@ const btn =
   "min-h-11 shrink-0 rounded-lg border border-line bg-surface px-4 text-base font-bold text-fg " +
   "transition-colors hover:border-muted";
 
-// Flat bar with a coloured edge: red for a problem that needs you, amber for one passing sentence.
+// Flat bar with a coloured edge: red for a problem that needs you, volt for one passing sentence.
 const bar = "flex items-center justify-between gap-3 rounded-lg border border-line border-l-4 bg-raised px-4 py-2 text-base text-fg";
 
 /** How long a toast about one sentence (no_speech, stt_failed, ...) stays on screen. */
@@ -58,7 +58,7 @@ export function ErrorBanner({ error, status, onDismiss, onReconnect }: Props) {
     return (
       <div
         role={passing ? "status" : "alert"}
-        className={`${bar} ${passing ? "border-l-amber" : "border-l-danger"}`}
+        className={`${bar} ${passing ? "border-l-volt" : "border-l-danger"}`}
       >
         <p>{bannerText(error)}</p>
         <button type="button" onClick={rejoin ? onReconnect : onDismiss} className={btn}>

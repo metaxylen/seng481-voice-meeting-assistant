@@ -74,10 +74,10 @@ export function MicControl({ mic, disabled = false }: { mic: HandsFreeMic; disab
         className={
           "relative flex size-[4.75rem] select-none items-center justify-center rounded-full sm:size-[5.25rem] " +
           "transition-[background-color,color,transform] duration-200 active:scale-[0.95] " +
-          "disabled:cursor-not-allowed disabled:bg-white/5 disabled:text-muted " +
+          "disabled:cursor-not-allowed disabled:bg-raised disabled:text-muted " +
           (on
-            ? "bg-amber text-page hover:bg-[#f5b752] " + (speaking ? "scale-[1.05]" : "")
-            : "bg-fg text-page hover:bg-white")
+            ? "bg-flare text-page hover:bg-[#ffb27d] " + (speaking ? "scale-[1.05]" : "")
+            : "bg-fg text-page hover:bg-[#fffaf0]")
         }
       >
         <MicIcon />
@@ -95,8 +95,8 @@ export function MicStatus({ mic, disabled = false }: { mic: HandsFreeMic; disabl
     <div className="flex min-h-6 flex-col items-center gap-1">
       <p id="mic-status" role="status" aria-live="polite" className="text-center text-[0.9375rem] leading-snug">
         {on ? (
-          <span className="flex items-center justify-center gap-2 font-bold text-amber">
-            <span aria-hidden="true" className="live-dot size-2 rounded-full bg-amber" />
+          <span className="flex items-center justify-center gap-2 font-bold text-flare">
+            <span aria-hidden="true" className="live-dot size-2 rounded-full bg-flare" />
             {text}
           </span>
         ) : (

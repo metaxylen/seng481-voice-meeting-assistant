@@ -83,7 +83,7 @@ function Bridge({ codes }: { codes: string[] }) {
         <Fragment key={code}>
           {idx > 0 ? (
             <span className="relative mt-[1.1rem] h-px min-w-6 flex-1" aria-hidden="true">
-              <span className="bridge-line absolute inset-0 block bg-amber/70" style={step(2 + idx)} />
+              <span className="bridge-line absolute inset-0 block bg-volt/70" style={step(2 + idx)} />
             </span>
           ) : null}
           <span
@@ -108,9 +108,9 @@ function SummarySkeleton() {
       <p className="flex items-center gap-2 border-b border-line pb-3 font-display text-sm font-semibold uppercase tracking-[0.16em] text-soft">
         Writing the summary...
         <span aria-hidden="true" className="flex gap-1">
-          <span className="dot-blink size-1.5 rounded-full bg-amber" />
-          <span className="dot-blink size-1.5 rounded-full bg-amber" />
-          <span className="dot-blink size-1.5 rounded-full bg-amber" />
+          <span className="dot-blink size-1.5 rounded-full bg-volt" />
+          <span className="dot-blink size-1.5 rounded-full bg-volt" />
+          <span className="dot-blink size-1.5 rounded-full bg-volt" />
         </span>
       </p>
       <div aria-hidden="true" className="flex flex-col gap-3">
@@ -143,7 +143,7 @@ function splitOwner(item: string): { owner: string | null; task: string } {
   return m ? { owner: m[1].trim(), task: m[2] } : { owner: null, task: item };
 }
 
-const sectionTitle = "font-display text-sm font-semibold uppercase tracking-[0.16em] text-muted";
+const sectionTitle = "font-display text-xs font-medium uppercase tracking-[0.16em] text-muted";
 
 function SummaryBody({ summary, selfName }: { summary: SummaryMessage; selfName?: string }) {
   const label = summaryLabel(summary.backend, summary.fallback_reason);
@@ -159,13 +159,13 @@ function SummaryBody({ summary, selfName }: { summary: SummaryMessage; selfName?
             {languageLabel(summary.language)}
           </span>
           {label ? (
-            <span className="rounded-md border border-amber/50 px-2 py-0.5 text-sm text-amber">
+            <span className="rounded-md border border-volt/50 px-2 py-0.5 text-sm text-volt">
               {label}
             </span>
           ) : null}
         </div>
         {/* Read like a document: one column of about 65 characters, generous line height. */}
-        <p className="max-w-[62ch] text-xl leading-[1.65] text-fg [overflow-wrap:anywhere] sm:text-[1.5rem] sm:leading-[1.6]">
+        <p className="max-w-[56ch] font-serif text-[1.375rem] leading-[1.5] text-fg [overflow-wrap:anywhere] sm:text-[1.75rem] sm:leading-[1.45]">
           {sentences.map((sentence, idx) => (
             <span key={idx} className="recap-in" style={step(idx)}>
               {sentence}{" "}
@@ -254,7 +254,7 @@ export function MeetingEndedPanel({
   );
 
   const time = stats ? durationParts(stats.durationSec) : null;
-  // Your own lines carry own: true; that name gets your amber chip in the action items.
+  // Your own lines carry own: true; that name gets your volt chip in the action items.
   const selfName = lines?.find((l) => l.own)?.speakerName;
 
   const recapMarkdown = useMemo(
@@ -289,7 +289,7 @@ export function MeetingEndedPanel({
       <header className="border-b border-line">
         <div className="mx-auto flex h-16 w-full max-w-6xl items-center justify-between px-5 sm:px-8">
           <Wordmark />
-          <span className="flex items-center gap-2 rounded-full border border-line px-3 py-1 font-display text-sm font-semibold uppercase tracking-[0.14em] text-muted">
+          <span className="flex items-center gap-2 rounded-md border border-edge px-2.5 py-1 font-display text-xs font-medium uppercase tracking-[0.14em] text-muted">
             <span aria-hidden="true" className="size-2 rounded-sm bg-muted" />
             Ended
           </span>
@@ -299,16 +299,16 @@ export function MeetingEndedPanel({
       <main className="mx-auto grid w-full max-w-6xl flex-1 content-start gap-8 px-5 pb-12 pt-10 sm:px-8 sm:pt-14 lg:grid-cols-[minmax(0,1fr)_22rem] lg:grid-rows-[auto_1fr] lg:gap-x-16 lg:gap-y-6 lg:pb-16">
         <div className="flex min-w-0 flex-col gap-10 max-lg:contents lg:col-start-1 lg:row-span-2 lg:row-start-1">
           <header className="recap-in flex flex-col gap-4 max-lg:order-1" style={step(0)}>
-            <p className="flex items-center gap-2 font-display text-sm font-semibold uppercase tracking-[0.18em] text-amber">
-              <span aria-hidden="true" className="h-px w-8 bg-amber" />
+            <p className="flex items-center gap-2 font-display text-xs font-medium uppercase tracking-[0.18em] text-volt">
+              <span aria-hidden="true" className="h-px w-8 bg-volt" />
               Meeting recap
             </p>
             <h1
               ref={headingRef}
               tabIndex={-1}
-              className="text-[3.25rem] font-semibold leading-[0.92] tracking-[-0.02em] focus:outline-none sm:text-[4.5rem]"
+              className="text-[3.5rem] font-medium leading-[0.92] tracking-[-0.035em] focus:outline-none sm:text-[5.5rem]"
             >
-              Meeting ended
+              Meeting <em className="font-normal text-volt">ended</em>
             </h1>
             {roomId || (stats && time) ? (
               <p className="flex flex-wrap items-center gap-x-3 gap-y-1 text-lg text-muted">
@@ -393,7 +393,7 @@ export function MeetingEndedPanel({
           <a
             href={transcriptUrl}
             download
-            className="flex min-h-14 items-center justify-center gap-2.5 rounded-xl bg-amber px-4 text-base font-bold sm:px-6 sm:text-lg text-page shadow-[inset_0_-3px_0_rgb(0_0_0/0.14)] transition-colors hover:bg-[#f5b752]"
+            className="flex min-h-14 items-center justify-center gap-2.5 rounded-xl bg-volt px-4 text-base font-bold sm:px-6 sm:text-lg text-page transition-colors hover:bg-[#c9b6ff]"
           >
             <svg aria-hidden="true" viewBox="0 0 20 20" className="size-5" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
               <path d="M10 3v10M6 9l4 4 4-4M4 16h12" />
@@ -404,14 +404,14 @@ export function MeetingEndedPanel({
             <button
               type="button"
               onClick={() => void copyRecap()}
-              className="min-h-12 flex-1 rounded-xl border border-line bg-surface/70 px-4 text-sm font-bold text-fg transition-colors hover:border-amber/60 hover:bg-surface"
+              className="min-h-12 flex-1 rounded-xl border border-edge bg-surface px-4 text-sm font-bold text-fg transition-colors hover:border-volt hover:bg-raised"
             >
               {copiedRecap ? "Copied recap" : "Copy recap"}
             </button>
             <button
               type="button"
               onClick={exportMarkdown}
-              className="min-h-12 flex-1 rounded-xl border border-line bg-surface/70 px-4 text-sm font-bold text-fg transition-colors hover:border-amber/60 hover:bg-surface"
+              className="min-h-12 flex-1 rounded-xl border border-edge bg-surface px-4 text-sm font-bold text-fg transition-colors hover:border-volt hover:bg-raised"
             >
               Export Markdown
             </button>
@@ -419,7 +419,7 @@ export function MeetingEndedPanel({
           <button
             type="button"
             onClick={onLeave}
-            className="min-h-14 rounded-xl border border-line px-5 text-base font-bold text-fg sm:px-6 sm:text-lg transition-colors hover:border-muted hover:bg-surface"
+            className="min-h-14 rounded-xl border border-edge px-5 text-base font-bold text-fg sm:px-6 sm:text-lg transition-colors hover:border-soft hover:bg-surface"
           >
             Leave
           </button>

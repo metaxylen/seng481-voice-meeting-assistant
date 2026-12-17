@@ -58,7 +58,7 @@ export function EndDialog({
         role="dialog"
         aria-modal="true"
         aria-labelledby="end-title"
-        className="panel-up glass relative flex w-full max-w-md flex-col gap-5 rounded-3xl bg-[#17181b]/90 p-6 shadow-[0_30px_90px_rgb(0_0_0/0.65)] sm:p-7"
+        className="panel-up glass relative flex w-full max-w-md flex-col gap-5 rounded-3xl bg-[#151622]/90 p-6 shadow-[0_30px_90px_rgb(0_0_0/0.65)] sm:p-7"
       >
         <div className="flex flex-col gap-1.5">
           <h2 id="end-title" className="text-2xl font-bold tracking-tight text-fg">

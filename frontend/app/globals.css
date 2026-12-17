@@ -1,40 +1,49 @@
 @import "tailwindcss";
 
 /*
-  Design tokens (T-21). A calm "live captions" room: graphite page, flat surfaces with hairline
-  borders, off-white text in three tiers, and one signal amber used only where something is live
-  or is the main action (recording, the newest caption, Join, Download). No gradients, no glow,
-  no blur, no green.
+  Design tokens: "Surtitle". The look of the line of text above an opera stage, run as a live
+  product: near-black ink, bone-white type, one ultraviolet for people and actions, and one warm
+  flare that only ever means "on air right now". No green, no plain white.
 
-  Role          Variable     Value     Contrast on --page
-  page          --page       #161718   (background)
-  surface       --surface    #1e1f21   cards, inputs, bars
-  raised        --raised     #27292c   chips, your own captions
-  border        --line       #36383c   hairlines
-  text          --fg         #f1eee7   15.5:1, the newest caption and body text
-  soft text     --soft       #cbc7be   10.6:1, earlier captions
-  muted text    --muted      #a6a29a    7.1:1 (5.7:1 on --raised), names, times, hints
-  accent        --amber      #f2aa3c    9.1:1; text on an amber fill uses --page (9.1:1)
-  danger        --danger     #f2796c    6.6:1, errors and ending the meeting
-  speaker tints --sky #88c4e6, --rose #efa3b7, --sand #d6c18e (all above 9:1): initials only
+  Role          Variable     Value     Contrast on --page (AA needs 4.5:1; 3:1 for controls)
+  page          --page       #0d0e16   (background, near-black blue-grey)
+  surface       --surface    #151622   cards, inputs, bars
+  raised        --raised     #1e2030   chips, your own captions
+  hairline      --line       #2c2f45   decorative dividers only
+  control edge  --edge       #6f7396   4.2:1, borders of inputs and buttons
+  text          --fg         #f4efe5   16.8:1, bone: the newest caption and body text
+  soft text     --soft       #d2d0e0   12.7:1, earlier captions
+  muted text    --muted      #a4a7c0    8.1:1 (6.8:1 on --raised), names, times, hints
+  ultraviolet   --volt       #b69cff    8.4:1; you, the main action, the original words;
+                                        text on a volt fill uses --page (8.4:1)
+  flare         --flare      #ff9d5c    9.4:1; live, recording, on air (and nothing else)
+  danger        --danger     #ff7a90    7.7:1, errors and ending the meeting
+  speaker tints --sky #7cc8ff, --rose #ff9fc4, --sand #e9d08f, --coral #ff8e7a (all above 8:1)
 
-  Type: --font-display (Barlow Semi Condensed, the narrow face of signs and caption bars) for
-        headings and the room name; --font-sans (Atkinson Hyperlegible, drawn for low vision)
-        for everything people read, above all the captions.
+  Type, three voices:
+    --font-serif   Newsreader, drawn for reading on screens. The captions and every heading.
+                   The translation is set upright, the original words in italics, the way a
+                   bilingual libretto prints them.
+    --font-sans    Atkinson Hyperlegible, drawn for low vision. Buttons, forms, body text.
+    --font-display IBM Plex Mono. The cue sheet: names of rooms, language codes, timers,
+                   section labels, big numbers.
 */
 :root {
-  --page: #161718;
-  --surface: #1e1f21;
-  --raised: #27292c;
-  --line: #36383c;
-  --fg: #f1eee7;
-  --soft: #cbc7be;
-  --muted: #a6a29a;
-  --amber: #f2aa3c;
-  --danger: #f2796c;
-  --sky: #88c4e6;
-  --rose: #efa3b7;
-  --sand: #d6c18e;
+  --page: #0d0e16;
+  --surface: #151622;
+  --raised: #1e2030;
+  --line: #2c2f45;
+  --edge: #6f7396;
+  --fg: #f4efe5;
+  --soft: #d2d0e0;
+  --muted: #a4a7c0;
+  --volt: #b69cff;
+  --flare: #ff9d5c;
+  --danger: #ff7a90;
+  --sky: #7cc8ff;
+  --rose: #ff9fc4;
+  --sand: #e9d08f;
+  --coral: #ff8e7a;
   color-scheme: dark;
 }
 
@@ -43,16 +52,20 @@
   --color-surface: var(--surface);
   --color-raised: var(--raised);
   --color-line: var(--line);
+  --color-edge: var(--edge);
   --color-fg: var(--fg);
   --color-soft: var(--soft);
   --color-muted: var(--muted);
-  --color-amber: var(--amber);
+  --color-volt: var(--volt);
+  --color-flare: var(--flare);
   --color-danger: var(--danger);
   --color-sky: var(--sky);
   --color-rose: var(--rose);
   --color-sand: var(--sand);
+  --color-coral: var(--coral);
   --font-sans: var(--font-atkinson), ui-sans-serif, system-ui, sans-serif;
-  --font-display: var(--font-barlow), "Arial Narrow", ui-sans-serif, system-ui, sans-serif;
+  --font-serif: var(--font-newsreader), "Iowan Old Style", Georgia, ui-serif, serif;
+  --font-display: var(--font-plex-mono), ui-monospace, "SF Mono", Menlo, monospace;
 }
 
 html {
@@ -67,14 +80,14 @@ body {
 }
 
 ::selection {
-  background: rgb(242 170 60 / 0.35);
+  background: rgb(182 156 255 / 0.35);
   color: var(--fg);
 }
 
 /* Visible keyboard focus everywhere. The ring follows each control's own corners, so the round
    talk button keeps a round ring. */
 :focus-visible {
-  outline: 3px solid var(--amber);
+  outline: 3px solid var(--volt);
   outline-offset: 3px;
 }
 
@@ -85,11 +98,14 @@ textarea {
   color-scheme: dark;
 }
 
-/* Headings use the narrow display face. */
-h1,
-h2,
-h3 {
-  font-family: var(--font-display);
+/* Headings are set in the serif. */
+@layer base {
+  h1,
+  h2,
+  h3 {
+    font-family: var(--font-serif);
+    font-optical-sizing: auto;
+  }
 }
 
 /* A new caption settles in: a short fade and lift, nothing else. */
@@ -108,13 +124,13 @@ h3 {
   animation: line-in 260ms cubic-bezier(0.2, 0.7, 0.2, 1) both;
 }
 
-/* Recording: a crisp amber ring that widens and fades, like a tally light. */
+/* Recording: a crisp volt ring that widens and fades, like a tally light. */
 @keyframes talk-ring {
   0% {
-    box-shadow: 0 0 0 0 rgb(242 170 60 / 0.6);
+    box-shadow: 0 0 0 0 rgb(255 157 92 / 0.6);
   }
   100% {
-    box-shadow: 0 0 0 18px rgb(242 170 60 / 0);
+    box-shadow: 0 0 0 18px rgb(255 157 92 / 0);
   }
 }
 
@@ -322,8 +338,8 @@ h3 {
   mask-image: radial-gradient(ellipse 70% 60% at 30% 40%, #000 20%, transparent 75%);
 }
 
-/* Live highlights (T-34): a card slides in from the rail edge; the newest one carries an amber
-   edge that fades out, the same "live" amber as the newest caption. */
+/* Live highlights (T-34): a card slides in from the rail edge; the newest one carries an volt
+   edge that fades out, the same "live" volt as the newest caption. */
 @keyframes hl-in {
   from {
     opacity: 0;
@@ -353,14 +369,14 @@ h3 {
   animation: hl-fresh 3.2s ease-out both;
 }
 
-/* The caption a highlight points to: a short amber wash, then back to normal. */
+/* The caption a highlight points to: a short volt wash, then back to normal. */
 @keyframes caption-flash {
   0%,
   30% {
-    background-color: rgb(242 170 60 / 0.16);
+    background-color: rgb(182 156 255 / 0.16);
   }
   100% {
-    background-color: rgb(242 170 60 / 0);
+    background-color: rgb(182 156 255 / 0);
   }
 }
 
@@ -399,13 +415,13 @@ article[tabindex="-1"]:focus-visible {
 
   .caption-flash {
     animation: none;
-    background-color: rgb(242 170 60 / 0.14);
+    background-color: rgb(182 156 255 / 0.14);
   }
 
   /* No pulse; a steady ring still shows the recording state (the "Recording" label too). */
   .talk-live {
     animation: none;
-    box-shadow: 0 0 0 6px rgb(242 170 60 / 0.4);
+    box-shadow: 0 0 0 6px rgb(255 157 92 / 0.45);
   }
 
   *,
@@ -423,7 +439,7 @@ h1[tabindex="-1"]:focus-visible {
   outline: none;
 }
 
-/* Full-page loading state (PageLoading): centred, calm, same amber bars as the stage. */
+/* Full-page loading state (PageLoading): centred, calm, same volt bars as the stage. */
 .page-loading {
   display: flex;
   flex: 1;
@@ -431,7 +447,7 @@ h1[tabindex="-1"]:focus-visible {
   align-items: center;
   justify-content: center;
   padding: 1.5rem;
-  background: radial-gradient(40% 30% at 50% 45%, rgb(242 170 60 / 0.08), transparent 70%);
+  background: radial-gradient(40% 30% at 50% 45%, rgb(182 156 255 / 0.08), transparent 70%);
 }
 .page-loading-card {
   display: flex;
@@ -450,7 +466,7 @@ h1[tabindex="-1"]:focus-visible {
   width: 5px;
   height: 100%;
   border-radius: 3px;
-  background: var(--amber);
+  background: var(--volt);
   animation: page-loading-bar 1.15s ease-in-out infinite;
 }
 .page-loading-bars i:nth-child(2) { animation-delay: -0.9s; }

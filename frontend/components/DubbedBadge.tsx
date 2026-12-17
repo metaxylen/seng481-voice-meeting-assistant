@@ -1,7 +1,7 @@
 /** Small badge on the caption that is being read aloud right now (T-45 dubbing). */
 export function DubbedBadge({ label }: { label: string | null }) {
   return (
-    <span className="flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full border border-amber/50 px-2 py-0.5 font-display text-xs font-semibold uppercase tracking-[0.14em] text-amber">
+    <span className="flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full border border-volt/50 px-2 py-0.5 font-display text-xs font-semibold uppercase tracking-[0.14em] text-volt">
       <svg
         aria-hidden="true"
         width="12"

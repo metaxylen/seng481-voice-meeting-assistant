@@ -22,7 +22,7 @@ export type Segment = { start: number; end: number };
 
 export type SpeakerTalk = {
   name: string;
-  /** True for the viewer: drawn in amber, like everywhere else in the app. */
+  /** True for the viewer: drawn in volt, like everywhere else in the app. */
   own: boolean;
   words: number;
   utterances: number;

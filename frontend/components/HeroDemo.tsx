@@ -218,6 +218,7 @@ export function HeroDemo() {
               <path d="M4.5 3h2.4v10H4.5zM9.1 3h2.4v10H9.1z" fill="currentColor" />
             </svg>
           )}
+          <span aria-hidden="true">{paused ? "Play" : "Pause"}</span>
         </button>
       ) : null}
     </section>

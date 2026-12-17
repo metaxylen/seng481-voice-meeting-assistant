@@ -1,6 +1,7 @@
 /*
   Stage (T-39), audience phone page (T-40) and live reactions (T-44).
-  Same family and palette as the home screen: Geist, graphite, one amber accent. Everything is
+  Same identity as the rest of the product ("Surtitle", see globals.css): ink, bone type, ultraviolet,
+  a serif for the captions and mono for the cue labels. Everything is
   scoped under .stage / .ls / .join-qr so no other screen changes.
 
   Stage sizes are written as `calc(N * var(--px))`, where N is the size in pixels on a
@@ -20,8 +21,8 @@
   overflow: hidden;
   padding: calc(40 * var(--px)) calc(72 * var(--px)) calc(44 * var(--px));
   background:
-    radial-gradient(60% 50% at 50% 108%, rgb(242 170 60 / 0.1), transparent 70%),
-    radial-gradient(50% 40% at 12% -6%, rgb(136 196 230 / 0.06), transparent 70%),
+    radial-gradient(60% 50% at 50% 108%, rgb(182 156 255 / 0.1), transparent 70%),
+    radial-gradient(50% 40% at 12% -6%, rgb(124 200 255 / 0.06), transparent 70%),
     var(--page);
   color: var(--fg);
 }
@@ -54,8 +55,9 @@
   height: calc(44 * var(--px));
 }
 .st-room {
-  font-size: max(calc(28 * var(--fpx)), 14px);
-  font-weight: 600;
+  font-family: var(--font-display);
+  font-size: max(calc(26 * var(--fpx)), 14px);
+  font-weight: 500;
   letter-spacing: -0.01em;
   color: var(--soft);
   min-width: 0;
@@ -71,9 +73,10 @@
   padding: calc(8 * var(--px)) calc(18 * var(--px));
   border: 1px solid var(--line);
   border-radius: 999px;
+  font-family: var(--font-display);
   font-size: max(calc(20 * var(--fpx)), 14px);
-  font-weight: 600;
-  letter-spacing: 0.08em;
+  font-weight: 500;
+  letter-spacing: 0.1em;
   text-transform: uppercase;
   color: var(--muted);
 }
@@ -84,11 +87,11 @@
   background: var(--muted);
 }
 .st-live[data-state="open"] {
-  color: var(--amber);
-  border-color: rgb(242 170 60 / 0.45);
+  color: var(--flare);
+  border-color: rgb(255 157 92 / 0.5);
 }
 .st-live[data-state="open"] i {
-  background: var(--amber);
+  background: var(--flare);
   animation: st-blink 1.8s ease-in-out infinite;
 }
 .st-pair {
@@ -98,21 +101,22 @@
   padding: calc(10 * var(--px)) calc(22 * var(--px));
   border: 1px solid var(--line);
   border-radius: 999px;
-  background: rgb(30 31 33 / 0.7);
+  background: var(--surface);
   color: var(--soft);
-  font-size: max(calc(24 * var(--fpx)), 14px);
-  font-weight: 700;
+  font-family: var(--font-display);
+  font-size: max(calc(22 * var(--fpx)), 14px);
+  font-weight: 500;
   letter-spacing: 0.06em;
   cursor: pointer;
   transition: border-color 160ms, color 160ms;
 }
 .st-pair:hover {
-  border-color: rgb(242 170 60 / 0.6);
+  border-color: rgb(182 156 255 / 0.6);
   color: var(--fg);
 }
 .st-pair i {
   font-style: normal;
-  color: var(--amber);
+  color: var(--volt);
 }
 
 /* ---- captions ---- */
@@ -167,8 +171,9 @@
   background: currentColor;
 }
 .st-now {
+  font-family: var(--font-display);
   font-size: max(calc(20 * var(--fpx)), 14px);
-  font-weight: 600;
+  font-weight: 500;
   letter-spacing: 0.1em;
   text-transform: uppercase;
   color: var(--muted);
@@ -198,51 +203,53 @@
   align-items: baseline;
   gap: calc(14 * var(--px));
   margin-bottom: calc(14 * var(--px));
-  font-family: inherit;
-  font-size: max(calc(22 * var(--fpx)), 14px);
-  font-weight: 700;
+  font-family: var(--font-display);
+  font-size: max(calc(20 * var(--fpx)), 14px);
+  font-weight: 500;
   letter-spacing: 0.12em;
   text-transform: uppercase;
   color: var(--muted);
 }
 .st-lang span {
-  font-size: max(calc(18 * var(--fpx)), 14px);
-  font-weight: 500;
+  font-size: max(calc(17 * var(--fpx)), 14px);
+  font-weight: 400;
   letter-spacing: 0.06em;
   text-transform: none;
   color: var(--muted);
   opacity: 0.8;
 }
 .st-col[data-spoken="true"] .st-lang {
-  color: var(--amber);
+  color: var(--volt);
 }
 .st-col[data-spoken="true"] .st-lang span {
-  color: var(--amber);
+  color: var(--volt);
 }
 .st-item[data-role="hist"] .st-lang {
   display: none;
 }
 .st-text {
-  font-size: max(calc(68 * var(--fpx)), 30px);
-  font-weight: 600;
-  line-height: 1.12;
-  letter-spacing: -0.022em;
+  font-family: var(--font-serif);
+  font-optical-sizing: auto;
+  font-size: max(calc(78 * var(--fpx)), 32px);
+  font-weight: 500;
+  line-height: 1.07;
+  letter-spacing: -0.025em;
   color: var(--fg);
   text-wrap: pretty;
   overflow-wrap: anywhere;
   transition: font-size 600ms cubic-bezier(0.2, 0.7, 0.2, 1);
 }
 .st-item[data-tier="2"] .st-text {
-  font-size: max(calc(60 * var(--fpx)), 26px);
+  font-size: max(calc(68 * var(--fpx)), 28px);
 }
 .st-item[data-tier="3"] .st-text {
-  font-size: max(calc(56 * var(--fpx)), 25px);
+  font-size: max(calc(62 * var(--fpx)), 26px);
 }
 .st-item[data-role="hist"] .st-text {
-  font-size: max(calc(32 * var(--fpx)), 14px);
-  font-weight: 500;
-  line-height: 1.25;
-  letter-spacing: -0.01em;
+  font-size: max(calc(38 * var(--fpx)), 16px);
+  font-weight: 400;
+  line-height: 1.2;
+  letter-spacing: -0.005em;
   color: var(--soft);
 }
 .st-item[data-role="hist"] .st-col + .st-col::before {
@@ -277,7 +284,7 @@
   width: calc(5 * var(--px));
   height: 100%;
   border-radius: 3px;
-  background: var(--amber);
+  background: var(--volt);
   transform-origin: center;
   animation: st-bar 1.15s ease-in-out infinite;
 }
@@ -301,10 +308,12 @@
   width: calc(9 * var(--px));
 }
 .st-empty-title {
-  font-size: max(calc(84 * var(--fpx)), 37px);
-  font-weight: 650;
+  font-family: var(--font-serif);
+  font-optical-sizing: auto;
+  font-size: max(calc(96 * var(--fpx)), 40px);
+  font-weight: 500;
   letter-spacing: -0.03em;
-  line-height: 1.05;
+  line-height: 1.02;
 }
 .st-empty-sub {
   font-size: max(calc(36 * var(--fpx)), 16px);
@@ -328,7 +337,7 @@
   padding: calc(18 * var(--px));
   border: 1px solid var(--line);
   border-radius: calc(28 * var(--px));
-  background: linear-gradient(180deg, rgb(39 41 44 / 0.7), rgb(30 31 33 / 0.9));
+  background: linear-gradient(180deg, rgb(30 32 48 / 0.7), rgb(21 22 34 / 0.9));
   box-shadow: 0 calc(30 * var(--px)) calc(70 * var(--px)) calc(-30 * var(--px)) rgb(0 0 0 / 0.8);
 }
 .st-join-copy {
@@ -356,7 +365,7 @@
   font-size: max(calc(23 * var(--fpx)), 14px);
   font-weight: 650;
   line-height: 1.25;
-  color: var(--amber);
+  color: var(--volt);
   word-break: break-all;
 }
 .st-audience {
@@ -382,8 +391,9 @@
 .st-num {
   display: inline-block;
   min-width: 1.1ch;
-  font-size: max(calc(64 * var(--fpx)), 28px);
-  font-weight: 700;
+  font-family: var(--font-display);
+  font-size: max(calc(60 * var(--fpx)), 28px);
+  font-weight: 500;
   letter-spacing: -0.03em;
   color: var(--fg);
   animation: st-tick 520ms cubic-bezier(0.2, 0.7, 0.2, 1);
@@ -526,7 +536,7 @@
 .st-burst b {
   padding: calc(6 * var(--px)) calc(20 * var(--px));
   border-radius: 999px;
-  background: var(--amber);
+  background: var(--volt);
   color: var(--page);
   font-size: calc(38 * var(--px));
   font-weight: 800;
@@ -546,7 +556,7 @@
   padding: calc(8 * var(--px)) calc(20 * var(--px));
   border: 1px solid var(--line);
   border-radius: 999px;
-  background: rgb(30 31 33 / 0.85);
+  background: rgb(21 22 34 / 0.85);
   font-size: calc(36 * var(--px));
 }
 .st-react-counter b {
@@ -583,7 +593,7 @@
   50% { transform: scaleY(1); }
 }
 @keyframes st-tick {
-  0% { transform: translateY(-10%) scale(1.18); color: var(--amber); }
+  0% { transform: translateY(-10%) scale(1.18); color: var(--volt); }
   100% { transform: none; color: var(--fg); }
 }
 @keyframes st-rise {
@@ -627,7 +637,7 @@
   min-height: 100dvh;
   color: var(--fg);
   background:
-    radial-gradient(90% 45% at 50% 0%, rgb(242 170 60 / 0.09), transparent 70%),
+    radial-gradient(90% 45% at 50% 0%, rgb(182 156 255 / 0.09), transparent 70%),
     var(--page);
   padding-left: env(safe-area-inset-left);
   padding-right: env(safe-area-inset-right);
@@ -666,23 +676,26 @@
   align-items: center;
   gap: 8px;
   padding: 6px 12px;
-  border: 1px solid rgb(242 170 60 / 0.4);
+  border: 1px solid rgb(255 157 92 / 0.45);
   border-radius: 999px;
-  font-size: 13px;
-  font-weight: 600;
-  color: var(--amber);
+  font-family: var(--font-display);
+  font-size: 12px;
+  font-weight: 500;
+  letter-spacing: 0.04em;
+  color: var(--flare);
 }
 .ls-room-chip i {
   width: 8px;
   height: 8px;
   border-radius: 99px;
-  background: var(--amber);
+  background: var(--flare);
   animation: st-blink 1.8s ease-in-out infinite;
 }
 .ls-title {
-  font-family: inherit;
-  font-size: clamp(2rem, 9vw, 2.75rem);
-  font-weight: 700;
+  font-family: var(--font-serif);
+  font-optical-sizing: auto;
+  font-size: clamp(2.25rem, 10vw, 3.25rem);
+  font-weight: 500;
   line-height: 1.04;
   letter-spacing: -0.035em;
   text-wrap: balance;
@@ -705,7 +718,7 @@
   padding: 12px 18px 12px 12px;
   border: 1px solid var(--line);
   border-radius: 18px;
-  background: linear-gradient(180deg, rgb(39 41 44 / 0.7), rgb(30 31 33 / 0.95));
+  background: linear-gradient(180deg, rgb(30 32 48 / 0.7), rgb(21 22 34 / 0.95));
   color: var(--fg);
   text-align: left;
   cursor: pointer;
@@ -713,7 +726,7 @@
 }
 .ls-lang:hover,
 .ls-lang:focus-visible {
-  border-color: rgb(242 170 60 / 0.7);
+  border-color: rgb(182 156 255 / 0.7);
 }
 .ls-lang:active {
   transform: scale(0.98);
@@ -724,10 +737,11 @@
   width: 3.25rem;
   height: 3.25rem;
   border-radius: 14px;
-  background: var(--amber);
+  background: var(--volt);
   color: var(--page);
-  font-size: 1.1875rem;
-  font-weight: 800;
+  font-family: var(--font-display);
+  font-size: 1.125rem;
+  font-weight: 600;
   letter-spacing: 0.02em;
 }
 .ls-lang-text {
@@ -747,7 +761,7 @@
 }
 .ls-lang-go {
   font-size: 1.5rem;
-  color: var(--amber);
+  color: var(--volt);
 }
 .ls-name {
   display: flex;
@@ -796,7 +810,7 @@
   gap: 10px;
   padding: calc(10px + env(safe-area-inset-top)) 14px 10px 16px;
   border-bottom: 1px solid var(--line);
-  background: rgb(22 23 24 / 0.92);
+  background: rgb(13 14 22 / 0.92);
 }
 .ls-bar-left {
   display: flex;
@@ -839,7 +853,7 @@
   color: var(--soft);
 }
 .ls-bar-text span[data-online="true"] i {
-  background: var(--amber);
+  background: var(--flare);
   animation: st-blink 1.8s ease-in-out infinite;
 }
 .ls-bar-right {
@@ -863,9 +877,9 @@
   cursor: pointer;
 }
 .ls-chip[aria-pressed="true"] {
-  border-color: rgb(242 170 60 / 0.7);
-  background: rgb(242 170 60 / 0.12);
-  color: var(--amber);
+  border-color: rgb(182 156 255 / 0.7);
+  background: rgb(182 156 255 / 0.12);
+  color: var(--volt);
 }
 .ls-chip-lang span {
   font-size: 0.75rem;
@@ -894,24 +908,27 @@
 .ls-cap-who {
   display: block;
   margin-bottom: 4px;
+  font-family: var(--font-display);
   font-size: 0.75rem;
-  font-weight: 700;
+  font-weight: 500;
   letter-spacing: 0.1em;
   text-transform: uppercase;
 }
 .ls-cap-text {
-  font-size: 1.3125rem;
-  font-weight: 500;
-  line-height: 1.32;
-  letter-spacing: -0.01em;
+  font-family: var(--font-serif);
+  font-optical-sizing: auto;
+  font-size: 1.375rem;
+  font-weight: 400;
+  line-height: 1.28;
+  letter-spacing: -0.005em;
   color: var(--soft);
   text-wrap: pretty;
   overflow-wrap: anywhere;
 }
 .ls-cap[data-newest="true"] .ls-cap-text {
-  font-size: 1.875rem;
-  font-weight: 650;
-  line-height: 1.2;
+  font-size: 2.125rem;
+  font-weight: 500;
+  line-height: 1.1;
   letter-spacing: -0.02em;
   color: var(--fg);
 }
@@ -921,8 +938,10 @@
 .ls-cap-orig {
   margin-top: 6px;
   padding-left: 12px;
-  border-left: 2px solid var(--line);
-  font-size: 0.9375rem;
+  border-left: 2px solid var(--edge);
+  font-family: var(--font-serif);
+  font-size: 1.0625rem;
+  font-style: italic;
   line-height: 1.35;
   color: var(--muted);
 }
@@ -945,7 +964,7 @@
   min-height: 3rem;
   padding: 0 24px;
   border-radius: 999px;
-  background: var(--amber);
+  background: var(--volt);
   color: var(--page);
   font: inherit;
   font-weight: 700;
@@ -979,7 +998,7 @@
   z-index: 2;
   padding: 10px 12px calc(12px + env(safe-area-inset-bottom));
   border-top: 1px solid var(--line);
-  background: rgb(22 23 24 / 0.96);
+  background: rgb(13 14 22 / 0.96);
 }
 .ls-reactions {
   position: relative;
@@ -1040,10 +1059,10 @@
     margin-inline: auto;
   }
   .ls-cap-text {
-    font-size: 1.5rem;
+    font-size: 1.75rem;
   }
   .ls-cap[data-newest="true"] .ls-cap-text {
-    font-size: 2.25rem;
+    font-size: 3rem;
   }
 }
 

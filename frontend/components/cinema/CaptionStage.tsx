@@ -67,7 +67,7 @@ export function CaptionStage({
       aria-live="polite"
       aria-relevant="additions"
       aria-label="Live captions"
-      className="relative flex min-h-0 flex-1 flex-col items-center justify-end px-5 pb-[10.5rem] sm:px-10 sm:pb-[max(11rem,22dvh)]"
+      className="relative flex min-h-0 flex-1 flex-col items-start justify-end px-5 pb-[10.5rem] sm:px-10 sm:pb-[max(11rem,20dvh)] lg:px-14 xl:px-20"
       style={{ "--cap": captionScale(size) } as CSSProperties}
     >
       {lines.length === 0 ? (
@@ -79,10 +79,12 @@ export function CaptionStage({
             const tint = speakerTint(line.speakerName, line.own);
             const mark = marks?.get(line.id);
             const hasSource = Boolean(line.sourceText);
+            const cont = i > 0 && visible[i - 1].speakerName === line.speakerName;
             return (
               <article
                 key={line.id}
                 data-age={age}
+                data-cont={cont}
                 data-len={line.text.length > 110 ? "xl" : line.text.length > 70 ? "l" : "m"}
                 className="cap"
                 style={{ "--tint": TINT_VAR[tint] } as CSSProperties}
@@ -103,25 +105,27 @@ export function CaptionStage({
                       <span className="lang-chip">{line.language.toUpperCase()}</span>
                     ) : null}
                     {mark && age === 0 ? (
-                      <span className="flex items-center gap-1.5 rounded-full border border-amber/50 px-2 py-0.5 font-display text-[0.8125rem] font-semibold uppercase tracking-[0.12em] text-amber">
+                      <span className="flex items-center gap-1.5 rounded-full border border-flare/60 px-2 py-0.5 font-display text-xs font-medium uppercase tracking-[0.1em] text-flare">
                         <KindIcon kind={mark} className="size-3.5" />
                         {KIND_LABEL[mark]}
                       </span>
                     ) : null}
                     {dubbing && dubbing.lineId === line.id ? <DubbedBadge label={dubbing.label} /> : null}
                   </p>
-                  <p className="cap-text">
-                    <Words text={line.text} />
-                  </p>
-                  {hasSource && showOriginal ? (
-                    <div className="cap-orig-wrap">
-                      <div>
-                        <p className="cap-orig" lang={line.sourceLanguage}>
-                          {line.sourceText}
-                        </p>
+                  <div className="cap-body">
+                    <p className="cap-text">
+                      <Words text={line.text} />
+                    </p>
+                    {hasSource && showOriginal ? (
+                      <div className="cap-orig-wrap">
+                        <div>
+                          <p className="cap-orig" lang={line.sourceLanguage}>
+                            {line.sourceText}
+                          </p>
+                        </div>
                       </div>
-                    </div>
-                  ) : null}
+                    ) : null}
+                  </div>
                 </div>
               </article>
             );

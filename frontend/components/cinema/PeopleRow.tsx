@@ -47,6 +47,9 @@ export function PeopleRow({
 
   return (
     <div>
+      <p className="cast-title" aria-hidden="true">
+        In the room · {participants.length}
+      </p>
       <ul ref={strip} aria-label="People in the room" className="people-strip">
         {shown.map((p, i) => (
           <Person
@@ -106,25 +109,27 @@ function Person({
       className="person"
       style={{ "--tint": TINT_VAR[tint], "--d": `${-(index % 4) * 0.28}s` } as CSSProperties}
     >
-      <span className="p-ring" aria-hidden="true">
+      <span className="p-avatar" aria-hidden="true">
         <span ref={glow} className="p-glow" />
-        <span className="p-line" />
-        <span className="avatar">{initials(person.name) || "?"}</span>
-        <span className="p-eq" aria-hidden="true">
-          <i />
-          <i />
-          <i />
+        <span className="relative">{initials(person.name) || "?"}</span>
+      </span>
+      <span className="p-text">
+        <span className="person-name">
+          {self ? "You" : person.name}
+          <span className="sr-only">
+            {self ? ` (${person.name})` : ""}, reads {languageLabel(person.language)}
+            {speaking ? ", speaking" : ""}
+          </span>
+        </span>
+        <span aria-hidden="true" className="person-lang">
+          <span className="person-lang-code">{person.language.toUpperCase()}</span>
+          <span className="person-lang-full">{languageLabel(person.language)}</span>
         </span>
       </span>
-      <span className="person-name">
-        {self ? "You" : person.name}
-        <span className="sr-only">
-          {self ? ` (${person.name})` : ""}, reads {languageLabel(person.language)}
-          {speaking ? ", speaking" : ""}
-        </span>
-      </span>
-      <span aria-hidden="true" className="person-lang">
-        {person.language.toUpperCase()}
+      <span className="p-eq" aria-hidden="true">
+        <i />
+        <i />
+        <i />
       </span>
     </li>
   );

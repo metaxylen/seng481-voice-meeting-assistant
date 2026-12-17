@@ -38,8 +38,8 @@ export function JoinQr({
         shapeRendering="crispEdges"
         className="join-qr-tile"
       >
-        <rect width={qr.viewSize} height={qr.viewSize} fill="#ffffff" />
-        <path d={qr.d} fill="#0e0f10" />
+        <rect width={qr.viewSize} height={qr.viewSize} fill="#f7f3ea" />
+        <path d={qr.d} fill="#0d0e16" />
       </svg>
       {showUrl ? <figcaption className="join-qr-url">{displayUrl(url)}</figcaption> : null}
     </figure>

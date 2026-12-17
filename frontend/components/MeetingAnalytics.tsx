@@ -18,10 +18,11 @@ import { languageLabel } from "@/lib/languages";
 import type { SubtitleLine } from "@/lib/roomState";
 
 const TINT_VAR: Record<SpeakerTint, string> = {
-  amber: "var(--amber)",
+  volt: "var(--volt)",
   sky: "var(--sky)",
   rose: "var(--rose)",
   sand: "var(--sand)",
+  coral: "var(--coral)",
 };
 
 const colourOf = (sp: { name: string; own: boolean }) => TINT_VAR[speakerTint(sp.name, sp.own)];
@@ -218,11 +219,11 @@ function Pace({ a, i }: { a: Analytics; i: number }) {
                       className="an-stroke"
                     />
                   ))}
-                  <path d={shape.area} fill="var(--amber)" fillOpacity="0.2" />
+                  <path d={shape.area} fill="var(--volt)" fillOpacity="0.2" />
                   <path
                     d={shape.line}
                     fill="none"
-                    stroke="var(--amber)"
+                    stroke="var(--volt)"
                     strokeWidth="3"
                     strokeLinejoin="round"
                     strokeLinecap="round"
@@ -232,7 +233,7 @@ function Pace({ a, i }: { a: Analytics; i: number }) {
               </div>
               {shape.peak ? (
                 <span
-                  className="an-pop absolute size-3.5 rounded-full border-[3px] border-amber bg-surface"
+                  className="an-pop absolute size-3.5 rounded-full border-[3px] border-volt bg-surface"
                   style={vars({ left: `${shape.peak.x}%`, top: `${shape.peak.y}%`, "--i": i })}
                 />
               ) : null}
@@ -364,7 +365,7 @@ function Latency({ a, i }: { a: Analytics; i: number }) {
   }
   const { whole, tenth } = secondsParts(l.avgMs);
   const parts = [
-    { key: "stt", label: "Speech to text", ms: l.avgSttMs, colour: "var(--amber)" },
+    { key: "stt", label: "Speech to text", ms: l.avgSttMs, colour: "var(--volt)" },
     { key: "tr", label: "Translation", ms: l.avgTranslateMs, colour: "var(--an-lang-0)" },
   ];
   const sum = parts.reduce((s, p) => s + p.ms, 0) || 1;

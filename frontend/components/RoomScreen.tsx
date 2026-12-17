@@ -209,31 +209,31 @@ function TopLine({
     <header className="relative z-10 flex h-14 items-center gap-2.5 px-3 sm:h-16 sm:gap-3 sm:px-6">
       <Link href="/" onClick={onLeave} className="flex min-h-11 min-w-0 items-center gap-2.5 rounded-md">
         <BrandMark className="size-7 shrink-0 max-sm:hidden" />
-        <span className="truncate font-display text-xl font-semibold leading-none tracking-tight sm:text-2xl">
+        <span className="truncate font-display text-base font-medium leading-none tracking-tight sm:text-lg">
           {roomId}
         </span>
       </Link>
       <span
         className={
-          "flex shrink-0 items-center gap-2 rounded-full px-2.5 py-1 font-display text-sm font-semibold uppercase tracking-[0.14em] " +
-          (live ? "bg-amber/12 text-amber" : status === "closed" ? "bg-danger/12 text-danger" : "bg-white/8 text-soft")
+          "flex shrink-0 items-center gap-2 rounded-md px-2 py-1 font-display text-xs font-medium uppercase tracking-[0.14em] " +
+          (live ? "bg-flare/14 text-flare" : status === "closed" ? "bg-danger/12 text-danger" : "bg-raised text-soft")
         }
       >
         <span
           aria-hidden="true"
-          className={`size-2 rounded-full ${live ? "live-dot bg-amber" : status === "closed" ? "bg-danger" : "bg-soft"}`}
+          className={`size-2 rounded-full ${live ? "live-dot bg-flare" : status === "closed" ? "bg-danger" : "bg-soft"}`}
         />
-        {STATUS_TEXT[status]}
+        {live ? "On air" : STATUS_TEXT[status]}
       </span>
       {demo ? (
-        <span className="shrink-0 rounded-md border border-white/15 px-1.5 py-0.5 font-display text-sm font-semibold uppercase tracking-[0.14em] text-muted max-sm:hidden">
+        <span className="shrink-0 rounded-md border border-edge px-1.5 py-0.5 font-display text-xs font-medium uppercase tracking-[0.14em] text-muted max-sm:hidden">
           demo
         </span>
       ) : null}
       <div className="ml-auto flex shrink-0 items-center gap-2">
         <span
           aria-label={`${people} ${people === 1 ? "person" : "people"} in the room`}
-          className="flex min-h-11 items-center gap-1.5 rounded-full px-2.5 text-base font-bold tabular-nums text-soft"
+          className="flex min-h-11 items-center gap-1.5 rounded-full px-2.5 font-display text-sm font-medium tabular-nums text-soft"
         >
           <PeopleIcon />
           {people}
@@ -245,7 +245,7 @@ function TopLine({
             aria-pressed={readAloud.muted}
             aria-label={readAloud.muted ? "Unmute read-aloud" : "Mute read-aloud"}
             title={readAloud.muted ? "Unmute read-aloud" : "Mute read-aloud"}
-            className="glass flex size-11 items-center justify-center rounded-full text-fg transition-colors hover:bg-white/12 aria-pressed:text-muted"
+            className="glass flex size-11 items-center justify-center rounded-xl text-fg transition-colors hover:bg-raised aria-pressed:text-muted"
           >
             <SpeakerIcon muted={readAloud.muted} className="size-5" />
           </button>
@@ -255,8 +255,8 @@ function TopLine({
           onClick={onInvite}
           aria-label={inviteCopied ? "Invite link copied" : "Copy invite link"}
           className={
-            "glass flex min-h-11 min-w-11 items-center justify-center gap-2 rounded-full px-3.5 text-base font-bold transition-colors sm:px-4 " +
-            (inviteCopied ? "text-amber" : "text-fg hover:bg-white/12")
+            "glass flex min-h-11 min-w-11 items-center justify-center gap-2 rounded-xl px-3.5 text-base font-bold transition-colors sm:px-4 " +
+            (inviteCopied ? "text-volt" : "text-fg hover:bg-raised")
           }
         >
           {inviteCopied ? <CheckIcon /> : <LinkIcon />}
@@ -283,15 +283,9 @@ function EmptyStage({
   if (status !== "open") {
     const lost = status === "closed";
     return (
-      <div className="flex max-w-2xl flex-col items-center gap-5 text-center">
-        <div aria-hidden="true" className="flex w-52 flex-col items-center gap-2.5">
-          <span className="h-2 w-2/3 rounded-full bg-white/10" />
-          <span className="h-2 w-5/6 rounded-full bg-white/10" />
-          <span className={"h-3 w-1/2 rounded-full " + (lost ? "bg-white/10" : "live-dot bg-amber/70")} />
-        </div>
-        <h1 className="text-[2.25rem] font-bold leading-[1.08] tracking-[-0.02em] text-fg sm:text-6xl">
-          {lost ? "You are offline." : "Connecting…"}
-        </h1>
+      <div className="flex max-w-2xl flex-col items-start gap-4 text-left">
+        <p className="cue-label">{lost ? "No signal" : "Standing by"}</p>
+        <h1 className="stage-title">{lost ? "You are offline." : "Connecting…"}</h1>
         <p className="max-w-md text-lg leading-snug text-soft sm:text-xl">
           {lost
             ? "The room cannot be reached right now. Reconnect to see who is here and read the captions."
@@ -301,14 +295,10 @@ function EmptyStage({
     );
   }
   return (
-    <div className="flex max-w-2xl flex-col items-center gap-5 text-center">
-      <div aria-hidden="true" className="flex w-52 flex-col items-center gap-2.5">
-        <span className="h-2 w-2/3 rounded-full bg-white/10" />
-        <span className="h-2 w-5/6 rounded-full bg-white/10" />
-        <span className="live-dot h-3 w-1/2 rounded-full bg-amber/70" />
-      </div>
-      <h1 className="text-[2.25rem] font-bold leading-[1.08] tracking-[-0.02em] text-fg sm:text-6xl">
-        Say something.
+    <div className="flex max-w-2xl flex-col items-start gap-4 text-left">
+      <p className="cue-label">Standing by</p>
+      <h1 className="stage-title">
+        Say something<span className="stage-caret" aria-hidden="true" />
       </h1>
       <p className="max-w-md text-lg leading-snug text-soft sm:text-xl">
         {alone
@@ -319,7 +309,7 @@ function EmptyStage({
         <button
           type="button"
           onClick={onInvite}
-          className="glass flex min-h-12 items-center gap-2.5 rounded-full px-6 text-base font-bold text-fg transition-colors hover:bg-white/12"
+          className="glass flex min-h-12 items-center gap-2.5 rounded-xl px-5 text-base font-bold text-fg transition-colors hover:bg-raised"
         >
           {copied ? <CheckIcon /> : <LinkIcon />}
           {copied ? "Invite link copied" : "Copy invite link"}
@@ -435,7 +425,7 @@ function CinemaRoom({
   }
 
   const lastLine = room.lines.at(-1);
-  const glowTint = lastLine ? speakerTint(lastLine.speakerName, lastLine.own) : "amber";
+  const glowTint = lastLine ? speakerTint(lastLine.speakerName, lastLine.own) : "volt";
   const transcriptUrl = buildTranscriptUrl(BACKEND_HTTP_URL, roomId, language);
 
   return (
@@ -452,29 +442,31 @@ function CinemaRoom({
         readAloud={tts ? { muted: readAloud.muted, toggle: readAloud.toggleMute } : undefined}
       />
 
-      <section aria-label="People" className="relative z-10 px-3 pb-2 pt-1 sm:pt-3">
-        <PeopleRow
-          participants={room.participants}
-          selfId={selfId}
-          speakingIds={speaking}
-          subscribeLevel={mic.subscribeLevel}
-        />
-      </section>
-
-      <main className="relative flex min-h-0 flex-1 flex-col">
-        <CaptionStage lines={room.lines} size={captionSize} marks={marks} showOriginal={showOriginal}
-          dubbing={readAloud.dubbing}
-        >
-          <EmptyStage
-            alone={room.participants.length <= 1}
-            status={room.status}
-            onInvite={onCopyInvite}
-            copied={inviteCopied}
+      <div className="cinema-body">
+        <section aria-label="People" className="cast">
+          <PeopleRow
+            participants={room.participants}
+            selfId={selfId}
+            speakingIds={speaking}
+            subscribeLevel={mic.subscribeLevel}
           />
-        </CaptionStage>
-      </main>
+        </section>
 
-      <div className="absolute inset-x-0 bottom-0 z-20 flex flex-col items-center gap-2.5 px-3 pb-[max(1rem,env(safe-area-inset-bottom))] sm:pb-6">
+        <main className="relative flex min-h-0 min-w-0 flex-1 flex-col">
+          <CaptionStage lines={room.lines} size={captionSize} marks={marks} showOriginal={showOriginal}
+            dubbing={readAloud.dubbing}
+          >
+            <EmptyStage
+              alone={room.participants.length <= 1}
+              status={room.status}
+              onInvite={onCopyInvite}
+              copied={inviteCopied}
+            />
+          </CaptionStage>
+        </main>
+      </div>
+
+      <div className="absolute inset-x-0 bottom-0 z-20 flex flex-col items-center gap-2.5 px-3 pb-[max(1rem,env(safe-area-inset-bottom))] sm:pb-6 lg:pl-[15rem]">
         <div className="flex w-full max-w-xl flex-col gap-2">
           <ErrorBanner
             error={room.error}
@@ -485,7 +477,7 @@ function CinemaRoom({
           {readAloud.unavailable ? (
             <p
               role="status"
-              className="glass rounded-lg border-l-4 border-l-amber px-4 py-2 text-base text-fg"
+              className="glass rounded-lg border-l-4 border-l-volt px-4 py-2 text-base text-fg"
             >
               Read aloud unavailable
             </p>

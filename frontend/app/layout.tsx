@@ -1,15 +1,17 @@
 import type { Metadata, Viewport } from "next";
-import { Atkinson_Hyperlegible, Barlow_Semi_Condensed } from "next/font/google";
+import { Atkinson_Hyperlegible, IBM_Plex_Mono, Newsreader } from "next/font/google";
 import "./globals.css";
 
-// Two faces: Barlow Semi Condensed for headings and the room name (the narrow face of signs and
-// caption bars), Atkinson Hyperlegible for everything people read, above all the subtitles (it
-// was drawn for legibility at a distance and for low vision).
+// Three voices (see the token notes at the top of globals.css):
+//   Newsreader, a serif drawn for reading on screens: the captions and every heading;
+//   Atkinson Hyperlegible, drawn for low vision: buttons, forms and body text;
+//   IBM Plex Mono: the cue sheet (room names, language codes, timers, section labels).
 // latin-ext is required for Turkish letters (ğ, ş, ı, İ).
-const barlow = Barlow_Semi_Condensed({
-  variable: "--font-barlow",
+const newsreader = Newsreader({
+  variable: "--font-newsreader",
   subsets: ["latin", "latin-ext"],
-  weight: ["500", "600"],
+  style: ["normal", "italic"],
+  axes: ["opsz"],
   display: "swap",
 });
 
@@ -20,6 +22,13 @@ const atkinson = Atkinson_Hyperlegible({
   display: "swap",
 });
 
+const plexMono = IBM_Plex_Mono({
+  variable: "--font-plex-mono",
+  subsets: ["latin", "latin-ext"],
+  weight: ["400", "500", "600"],
+  display: "swap",
+});
+
 export const metadata: Metadata = {
   title: "Meeting Translate",
   description:
@@ -27,7 +36,7 @@ export const metadata: Metadata = {
 };
 
 export const viewport: Viewport = {
-  themeColor: "#161718",
+  themeColor: "#0d0e16",
   colorScheme: "dark",
 };
 
@@ -35,7 +44,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
   return (
     <html
       lang="en"
-      className={`${barlow.variable} ${atkinson.variable} h-full antialiased`}
+      className={`${newsreader.variable} ${atkinson.variable} ${plexMono.variable} h-full antialiased`}
     >
       <body className="min-h-full flex flex-col">{children}</body>
     </html>

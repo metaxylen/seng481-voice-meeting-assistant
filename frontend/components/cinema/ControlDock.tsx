@@ -29,7 +29,7 @@ export function ControlDock({
   /** The live AI assistant panel (T-41). */
   assistantOpen: boolean;
   onAssistant: () => void;
-  /** New notes since the panel was last open: a small amber dot. */
+  /** New notes since the panel was last open: a small volt dot. */
   assistantFresh: boolean;
   showOriginal: boolean;
   onShowOriginal: () => void;
@@ -57,7 +57,7 @@ export function ControlDock({
             {linesCount > 0 && !transcriptOpen ? (
               <span
                 aria-hidden="true"
-                className="absolute -right-0.5 -top-0.5 flex h-5 min-w-5 items-center justify-center rounded-full bg-amber px-1 text-[0.75rem] font-bold leading-none text-page"
+                className="absolute -right-0.5 -top-0.5 flex h-5 min-w-5 items-center justify-center rounded-full bg-volt px-1 text-[0.75rem] font-bold leading-none text-page"
               >
                 {linesCount > 99 ? "99+" : linesCount}
               </span>
@@ -79,7 +79,7 @@ export function ControlDock({
           <span className="dock-ic">
             <AssistantIcon />
             {assistantFresh && !assistantOpen ? (
-              <span aria-hidden="true" className="live-dot absolute right-1 top-1 size-2.5 rounded-full bg-amber" />
+              <span aria-hidden="true" className="live-dot absolute right-1 top-1 size-2.5 rounded-full bg-volt" />
             ) : null}
           </span>
           <span className="dock-label" aria-hidden="true">AI notes</span>
