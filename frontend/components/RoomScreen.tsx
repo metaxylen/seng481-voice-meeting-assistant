@@ -1,8 +1,8 @@
-﻿"use client";
+"use client";
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
 import { AssistantPanel } from "@/components/AssistantPanel";
 import { BrandMark } from "@/components/BrandMark";
 import { ErrorBanner } from "@/components/ErrorBanner";
@@ -27,6 +27,7 @@ import { dubbingVolume, voiceLabel } from "@/lib/dubbing";
 import { collectHighlights } from "@/lib/highlights";
 import { buildInviteUrl } from "@/lib/invite";
 import { buildTranscriptUrl } from "@/lib/transcriptUrl";
+import { isInteractiveTarget, resolveShortcut, topmostLayer } from "@/lib/roomShortcuts";
 import { useCaptionSize } from "@/lib/useCaptionSize";
 import { useHandsFreeMic } from "@/lib/useHandsFreeMic";
 import type { RecordedAudio } from "@/lib/useRecorder";
@@ -408,47 +409,51 @@ function CinemaRoom({
   }
 
   const notesTs = room.assistant.notes?.ts ?? 0;
-  function toggleAssistant() {
+  const toggleAssistant = useCallback(() => {
     // Opening or closing counts as having seen the notes that are there now.
     setNotesSeenTs(notesTs);
     setAssistantOpen((o) => !o);
-  }
+  }, [notesTs]);
 
-    useEffect(() => {
+  // Room shortcuts. Letter keys stay out of fields, buttons and open dialogs; Escape closes
+  // only the topmost layer per press (capture phase, so the panels' own Escape handlers stay quiet).
+  useEffect(() => {
     function onKey(e: KeyboardEvent) {
-      const target = e.target as HTMLElement | null;
-      if (
-        target &&
-        (target.tagName === "INPUT" ||
-          target.tagName === "TEXTAREA" ||
-          target.tagName === "SELECT" ||
-          target.isContentEditable)
-      ) {
+      if (e.key === "Escape") {
+        const layer = topmostLayer({
+          end: endOpen,
+          shortcuts: shortcutsOpen,
+          assistant: assistantOpen,
+          transcript: transcriptOpen,
+        });
+        if (!layer) return;
+        e.preventDefault();
+        e.stopPropagation();
+        if (layer === "end") setEndOpen(false);
+        else if (layer === "shortcuts") setShortcutsOpen(false);
+        else if (layer === "assistant") toggleAssistant();
+        else setTranscriptOpen(false);
         return;
       }
-      if (e.metaKey || e.ctrlKey || e.altKey) return;
-      const key = e.key.toLowerCase();
-      if (e.key === "?") {
-        e.preventDefault();
-        setShortcutsOpen((v) => !v);
-      } else if (key === "z") {
-        setZenMode((v) => !v);
-      } else if (key === "t") {
-        setTranscriptOpen((v) => !v);
-      } else if (key === "a") {
-        toggleAssistant();
-      } else if (key === "o") {
-        setShowOriginal((v) => !v);
-      } else if (e.key === "Escape") {
-        setShortcutsOpen(false);
-        setTranscriptOpen(false);
-        setAssistantOpen(false);
-        setEndOpen(false);
-      }
+      const action = resolveShortcut({
+        key: e.key,
+        metaKey: e.metaKey,
+        ctrlKey: e.ctrlKey,
+        altKey: e.altKey,
+        interactive: isInteractiveTarget(e.target),
+        modalOpen: endOpen || shortcutsOpen,
+      });
+      if (!action) return;
+      e.preventDefault();
+      if (action === "shortcuts") setShortcutsOpen(true);
+      else if (action === "zen") setZenMode((v) => !v);
+      else if (action === "transcript") setTranscriptOpen((v) => !v);
+      else if (action === "assistant") toggleAssistant();
+      else setShowOriginal((v) => !v);
     }
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
-  }, [notesTs]);
+    window.addEventListener("keydown", onKey, true);
+    return () => window.removeEventListener("keydown", onKey, true);
+  }, [endOpen, shortcutsOpen, assistantOpen, transcriptOpen, toggleAssistant]);
 
   const lastLine = room.lines.at(-1);
   const glowTint = lastLine ? speakerTint(lastLine.speakerName, lastLine.own) : "amber";
@@ -459,31 +464,53 @@ function CinemaRoom({
       {!zenMode ? (
         <TopLine
           roomId={roomId}
-        demo={demo}
-        status={room.status}
-        people={room.participants.length}
-        inviteCopied={inviteCopied}
-        onInvite={onCopyInvite}
-        onLeave={room.leave}
-        readAloud={tts ? { muted: readAloud.muted, toggle: readAloud.toggleMute } : undefined}
+          demo={demo}
+          status={room.status}
+          people={room.participants.length}
+          inviteCopied={inviteCopied}
+          onInvite={onCopyInvite}
+          onLeave={room.leave}
+          readAloud={tts ? { muted: readAloud.muted, toggle: readAloud.toggleMute } : undefined}
           isSpeaking={speaking.size > 0}
           startedAt={room.startedAt}
         />
-      ) : null}
+      ) : (
+        <button
+          type="button"
+          onClick={() => setZenMode(false)}
+          aria-label="Exit focus mode"
+          title="Exit focus mode (Z)"
+          className="glass absolute right-3 top-[max(0.75rem,env(safe-area-inset-top))] z-10 flex min-h-11 items-center gap-2 rounded-full px-4 text-sm font-semibold text-soft transition-colors hover:bg-white/12 hover:text-fg sm:right-6 sm:top-4"
+        >
+          <span aria-hidden="true" className="live-dot size-2 rounded-full bg-amber" />
+          Focus mode
+          <span aria-hidden="true" className="text-muted">
+            &middot;
+          </span>
+          <span>Exit</span>
+          <kbd aria-hidden="true" className="rounded border border-white/20 px-1.5 py-px font-sans text-[0.75rem] max-sm:hidden">
+            Z
+          </kbd>
+        </button>
+      )}
 
       {!zenMode ? (
-      <section aria-label="People" className="relative z-10 px-3 pb-2 pt-1 sm:pt-3">
-        <PeopleRow
-          participants={room.participants}
-          selfId={selfId}
-          speakingIds={speaking}
-          subscribeLevel={mic.subscribeLevel}
-        />
-      </section>
+        <section aria-label="People" className="relative z-10 px-3 pb-2 pt-1 sm:pt-3">
+          <PeopleRow
+            participants={room.participants}
+            selfId={selfId}
+            speakingIds={speaking}
+            subscribeLevel={mic.subscribeLevel}
+          />
+        </section>
       ) : null}
 
       <main className="relative flex min-h-0 flex-1 flex-col">
-        <CaptionStage lines={room.lines} size={captionSize} marks={marks} showOriginal={showOriginal}
+        <CaptionStage
+          lines={room.lines}
+          size={captionSize}
+          marks={marks}
+          showOriginal={showOriginal}
           dubbing={readAloud.dubbing}
         >
           <EmptyStage
@@ -566,8 +593,3 @@ function CinemaRoom({
     </div>
   );
 }
-
-
-
-
-

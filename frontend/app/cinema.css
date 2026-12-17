@@ -99,6 +99,14 @@
   color: var(--page);
 }
 
+/* Keyboard-only controls (Zen, shortcuts): hidden on phones. A plain class, because the
+   unlayered .dock-btn display rule above would beat Tailwind's max-sm:hidden utility. */
+@media (max-width: 639.98px) {
+  .dock-btn-desktop {
+    display: none;
+  }
+}
+
 @media (max-width: 480px) {
   .dock-btn {
     width: 2.75rem;

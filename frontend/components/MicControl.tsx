@@ -52,6 +52,8 @@ export function MicControl({ mic, disabled = false }: { mic: HandsFreeMic; disab
     function onKey(e: KeyboardEvent) {
       if (e.code !== "Space" || e.repeat || e.ctrlKey || e.metaKey || e.altKey) return;
       if (!spaceIsFree(e.target)) return;
+      // An open dialog (shortcuts, end meeting) owns the keyboard.
+      if (document.querySelector('[aria-modal="true"]')) return;
       e.preventDefault();
       toggleRef.current();
     }

@@ -1,4 +1,4 @@
-﻿"use client";
+"use client";
 
 import { useEffect, useId, useRef, useState, type ReactNode } from "react";
 import { AssistantIcon, CloseIcon, EndIcon, OriginalIcon, TextSizeIcon, TranscriptIcon } from "@/components/cinema/icons";
@@ -76,7 +76,7 @@ export function ControlDock({
           aria-pressed={zenMode}
           aria-label={zenMode ? "Exit Zen focus mode" : "Enter Zen focus mode"}
           title="Zen focus mode (Z)"
-          className="dock-btn max-sm:hidden"
+          className="dock-btn dock-btn-desktop"
         >
           <svg viewBox="0 0 24 24" className="size-5" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
             {zenMode ? (
@@ -117,7 +117,7 @@ export function ControlDock({
           onClick={onShortcuts}
           aria-label="Keyboard shortcuts"
           title="Keyboard shortcuts (?)"
-          className="dock-btn max-sm:hidden font-display text-base font-bold"
+          className="dock-btn dock-btn-desktop font-display text-base font-bold"
         >
           ?
         </button>
@@ -219,4 +219,3 @@ function CaptionSizeMenu({
     </div>
   );
 }
-

@@ -1,10 +1,10 @@
-﻿"use client";
+"use client";
 
 import { useEffect } from "react";
 import { CloseIcon } from "@/components/cinema/icons";
 
 const SHORTCUTS = [
-  { key: "Space", label: "Hold to speak (push-to-talk)" },
+  { key: "Space", label: "Tap to start or stop the mic" },
   { key: "T", label: "Toggle transcript drawer" },
   { key: "A", label: "Toggle AI assistant panel" },
   { key: "O", label: "Show or hide original words" },
