@@ -48,7 +48,7 @@ export function ControlDock({
     <div
       role="toolbar"
       aria-label="Room controls"
-      className="glass dock grid max-w-full grid-cols-[1fr_auto_1fr] items-center gap-1.5 rounded-full px-2 py-1.5 sm:gap-4 sm:px-4 sm:py-2.5"
+      className="glass dock flex max-w-full items-center justify-center gap-1.5 rounded-full px-2 py-1.5 sm:gap-4 sm:px-4 sm:py-2.5"
     >
       <div className="flex items-center justify-end gap-1.5 sm:gap-2.5">
         <CaptionSizeMenu value={captionSize} onChange={onCaptionSize} />
@@ -76,7 +76,7 @@ export function ControlDock({
           aria-pressed={zenMode}
           aria-label={zenMode ? "Exit Zen focus mode" : "Enter Zen focus mode"}
           title="Zen focus mode (Z)"
-          className="dock-btn max-sm:hidden"
+          className="dock-btn hidden sm:flex"
         >
           <svg viewBox="0 0 24 24" className="size-5" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
             {zenMode ? (
@@ -117,7 +117,7 @@ export function ControlDock({
           onClick={onShortcuts}
           aria-label="Keyboard shortcuts"
           title="Keyboard shortcuts (?)"
-          className="dock-btn max-sm:hidden font-display text-base font-bold"
+          className="dock-btn hidden sm:flex font-display text-base font-bold"
         >
           ?
         </button>
@@ -219,4 +219,5 @@ function CaptionSizeMenu({
     </div>
   );
 }
+
 
