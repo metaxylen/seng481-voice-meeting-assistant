@@ -272,6 +272,7 @@ async def _handle_join(websocket: WebSocket, services: Services, msg: JoinMessag
                     room_id=room.room_id,
                     participants=room.participant_infos(),
                     assistant=assistant_mode(settings) != "off" and not participant.viewer,
+                    started_at=room.created_at,
                 )
             ),
         )
