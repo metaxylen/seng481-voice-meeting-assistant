@@ -29,12 +29,6 @@ export function ReadyScreen({ info, onJoin }: { info: JoinInfo; onJoin(): void }
       </header>
 
       <main className="ready-main">
-        <PipelineCheck
-          language={info.language}
-          targetLanguage={target}
-          onPassedChange={onPassedChange}
-        />
-
         <aside aria-labelledby="ready-title" className="ready-card ready-join">
           <p className="ready-room">
             <span className="ready-room-label">Room</span>
@@ -98,6 +92,12 @@ export function ReadyScreen({ info, onJoin }: { info: JoinInfo; onJoin(): void }
           </div>
           <p className="ready-fine">Audio is never stored. Your test sentence is not shown to the room.</p>
         </aside>
+
+        <PipelineCheck
+          language={info.language}
+          targetLanguage={target}
+          onPassedChange={onPassedChange}
+        />
       </main>
     </div>
   );

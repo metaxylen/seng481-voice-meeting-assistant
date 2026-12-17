@@ -82,10 +82,7 @@
   color: var(--soft);
 }
 
-/* On a phone who and which room come first; the optional test sits below, the Join bar stays on screen. */
-.ready-join {
-  order: -1;
-}
+/* On a phone who and which room come first, then the optional test: the markup is in that order too, so Tab and screen readers follow what the eye sees. */
 
 .ready-who {
   margin-top: 1.125rem;
@@ -574,7 +571,8 @@
     padding-block: 0 4vh;
   }
   .ready-join {
-    order: 0;
+    /* Wide screens keep the test on the left: it sits second in the markup. */
+    order: 1;
     display: flex;
     flex-direction: column;
     padding: 1.75rem;
