@@ -49,6 +49,8 @@ export type RoomState = {
   speakers: SpeakerActivity[];
   /** The live AI assistant panel: notes, and your questions with their answers (T-41). */
   assistant: AssistantState;
+  /** Unix seconds when the room was created (T-48); null until joined or from older backends. */
+  startedAt: number | null;
 };
 
 export type RoomAction =
@@ -69,6 +71,7 @@ export const initialRoomState: RoomState = {
   ttsQueue: [],
   speakers: [],
   assistant: initialAssistantState,
+  startedAt: null,
 };
 
 const keepPresent = (speakers: SpeakerActivity[], participants: ParticipantInfo[]) =>
@@ -112,6 +115,7 @@ export function roomReducer(state: RoomState, action: RoomAction): RoomState {
         participants: msg.participants,
         speakers: keepPresent(state.speakers, msg.participants),
         assistant: { ...state.assistant, available: msg.assistant ?? false },
+        startedAt: typeof msg.started_at === "number" ? msg.started_at : null,
         error: null,
       };
     case "participants":

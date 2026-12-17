@@ -14,6 +14,8 @@ export type JoinedMessage = {
   participants: ParticipantInfo[];
   /** The live AI assistant runs in this room (T-41). Missing from older backends. */
   assistant?: boolean;
+  /** Unix seconds when the room was created; the meeting clock counts from it (T-48). */
+  started_at?: number;
 };
 
 export type ParticipantsMessage = {

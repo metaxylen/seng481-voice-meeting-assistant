@@ -43,6 +43,8 @@ export type RoomApi = {
   setSpeaking(active: boolean): void;
   /** The live AI assistant panel (T-41). */
   assistant: AssistantState;
+  /** Unix seconds when the room was created, for the meeting clock (T-48); null if unknown. */
+  startedAt: number | null;
   /** Ask the meeting; false when the socket is not open. The answer lands in `assistant`. */
   ask(question: string): boolean;
   /** Returns the utterance id, or null when the socket is not open (a local error is shown). */
@@ -167,6 +169,7 @@ export function useRoomSocket(info: JoinInfo | null): RoomApi {
     error: state.error,
     ttsQueue: state.ttsQueue,
     speakers: state.speakers,
+    startedAt: state.startedAt,
     setSpeaking,
     assistant: state.assistant,
     ask,

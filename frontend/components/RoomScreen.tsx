@@ -24,6 +24,7 @@ import { BACKEND_HTTP_URL } from "@/lib/config";
 import { dubbingVolume, voiceLabel } from "@/lib/dubbing";
 import { collectHighlights } from "@/lib/highlights";
 import { buildInviteUrl } from "@/lib/invite";
+import { describeElapsed, formatElapsed } from "@/lib/meetingClock";
 import { buildTranscriptUrl } from "@/lib/transcriptUrl";
 import { useCaptionSize } from "@/lib/useCaptionSize";
 import { useHandsFreeMic } from "@/lib/useHandsFreeMic";
@@ -188,6 +189,30 @@ export function RoomScreen({
 }
 
 /** Slim top line: the room, whether it is live, how many are in it, and the invite. */
+/**
+ * How long the meeting has run (T-48). Ticks here, once a second, so the rest of the room does
+ * not re-render. role="timer" is not announced on change; the label says whole minutes.
+ */
+function MeetingClock({ startedAt }: { startedAt: number | null }) {
+  const [openedAt] = useState(() => Date.now() / 1000);
+  const [now, setNow] = useState(openedAt);
+  useEffect(() => {
+    const id = setInterval(() => setNow(Date.now() / 1000), 1000);
+    return () => clearInterval(id);
+  }, []);
+  const elapsed = now - (startedAt ?? openedAt);
+  return (
+    <span
+      role="timer"
+      aria-label={describeElapsed(elapsed)}
+      title="Meeting time"
+      className="shrink-0 font-display text-base font-semibold tabular-nums text-soft"
+    >
+      <span aria-hidden="true">{formatElapsed(elapsed)}</span>
+    </span>
+  );
+}
+
 function TopLine({
   roomId,
   demo,
@@ -197,10 +222,13 @@ function TopLine({
   onInvite,
   onLeave,
   readAloud,
+  startedAt,
 }: {
   roomId: string;
   demo?: boolean;
   status: RoomApi["status"];
+  /** Room start in Unix seconds (T-48); null counts from when this screen opened. */
+  startedAt: number | null;
   people: number;
   inviteCopied: boolean;
   onInvite: () => void;
@@ -229,6 +257,7 @@ function TopLine({
         />
         {STATUS_TEXT[status]}
       </span>
+      <MeetingClock startedAt={startedAt} />
       {demo ? (
         <span className="shrink-0 rounded-md border border-white/15 px-1.5 py-0.5 font-display text-sm font-semibold uppercase tracking-[0.14em] text-muted max-sm:hidden">
           demo
@@ -412,6 +441,7 @@ function CinemaRoom({
         onInvite={onCopyInvite}
         onLeave={room.leave}
         readAloud={tts ? { muted: readAloud.muted, toggle: readAloud.toggleMute } : undefined}
+        startedAt={room.startedAt}
       />
 
       <section aria-label="People" className="relative z-10 px-3 pb-2 pt-1 sm:pt-3">
