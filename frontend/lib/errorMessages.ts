@@ -6,7 +6,7 @@ const MESSAGES: Record<string, string> = {
   bad_message: "The server did not understand that message. Reload the page and try again.",
   not_joined: "You are not in the room any more. Press Reconnect to join again.",
   invalid_room_id: "Room names use letters, numbers, - and _ only, up to 40 characters.",
-  invalid_name: "Enter a name of 1 to 30 characters.",
+  invalid_name: "Use a name of 1 to 30 characters, without line breaks or other control characters.",
   name_taken: "Someone in this room already uses that name. Pick another one.",
   unsupported_language: "That language is not available. Pick another one.",
   room_full: "This room is full. Try another room name.",
@@ -72,4 +72,22 @@ const PASSING_CODES = new Set([
 /** True when the error is a short-lived toast rather than a problem the user must act on. */
 export function isPassingError(code: string): boolean {
   return PASSING_CODES.has(code);
+}
+
+/** What the stage says while the socket is not open: the headline and one sentence under it. */
+export type OfflineCopy = { title: string; body: string };
+
+/**
+ * The stage copy for a closed socket. When the server rejected the join and then closed the
+ * connection, `error` holds the real reason, so the stage shows it instead of a generic "offline".
+ * A passing error (one bad sentence) says nothing about why the socket closed and is ignored.
+ */
+export function offlineCopy(error: { code: string } | null, joined: boolean): OfflineCopy {
+  if (error && !isPassingError(error.code)) {
+    return { title: joined ? "You are offline." : "Could not join.", body: friendlyError(error.code) };
+  }
+  return {
+    title: "You are offline.",
+    body: "The room cannot be reached right now. Reconnect to see who is here and read the captions.",
+  };
 }

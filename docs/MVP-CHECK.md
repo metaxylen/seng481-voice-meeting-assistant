@@ -1,5 +1,7 @@
 # MVP integration check (T-15)
 
+> **Note (2026-12-17):** this record predates the hands-free microphone (T-35, 2026-12-15). "Push-to-talk", "press" and "release" below mean the old hold-to-talk button; the app now listens after one tap and cuts sentences after a pause. The results are not re-measured.
+
 ## Setup
 
 | Item | Value |

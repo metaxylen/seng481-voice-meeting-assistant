@@ -45,7 +45,7 @@ Written 2026-12-17 on branch `submission-hardening-2026-12-17`, on top of PR #47
 | 20 | README with setup from zero | Done | Verified from a fresh clone in `docs/FINAL-CHECK.md` | none |
 | 21 | Final report | Unknown | `docs/EVALUATION.md` is the technical report; no course report template in the repo | Ask or check the course page: a PDF or Word report may be required |
 | 22 | Slides | Open | `docs/DEMO.md` has an 8-slide outline only; presenter column is blank | No slide file exists in the repo. The evaluation slide waits for the human-voice WER. (The vault rule for course projects asks for a cinematic deck, not a plain PPTX.) |
-| 23 | Demo script | Done | `docs/DEMO.md` sections "Demo script" and "If something fails" | The script names screens and buttons; re-read it once against the UI that is finally merged (#47 or #48) |
+| 23 | Demo script | Done | `docs/DEMO.md` sections "Demo script" and "If something fails" | The script names screens and buttons; labels re-checked against the code of PR #47 on 2026-12-17 (Live, Leave, End for everyone); re-read once more if #48 is chosen |
 | 24 | Rehearsals | Open | Rehearsal table in `docs/DEMO.md` is empty (`____`) | Two timed runs with the demo laptop were never done |
 | 25 | Backup recordings | Partly | 67 s offline UI recording exists, outside git | The real-model recording is "still to make" |
 | 26 | Trailer (T-46) | Partly | `term-projects/seng481-trailer/out/trailer.mp4` exists | PLAN row still IN PROGRESS and the trailer is not linked from `docs/DEMO.md` |
@@ -55,10 +55,10 @@ Written 2026-12-17 on branch `submission-hardening-2026-12-17`, on top of PR #47
 
 These do not break the app; they would confuse a grader or a teammate.
 
-- `docs/DEMO.md` slide 6 says the evaluation report is "PR #22, not on main yet". It is on main.
+- Fixed on 2026-12-17: `docs/DEMO.md` slide 6 said the evaluation report was "PR #22, not on main yet"; it now says merged.
 - `docs/PLAN.md` progress table: T-41 shows IN PROGRESS although PR #46 merged; T-46 IN PROGRESS. Per `AGENTS.md` only the row owner edits the table, directly on `main`, so this is not changed here.
-- `docs/FINAL-CHECK.md` describes a push-to-talk button (hold). The app has been hands-free since T-35. The file is a dated record, so it is left as written; a one-line note at the top would help.
-- `docs/screenshots/*.png` were taken on 2026-12-15, before the PR #47 polish (and before #48 if that one is chosen). Retake `room-desktop.png`, `room-phone.png`, `recap-desktop.png`, `join-desktop.png` after the final UI is merged.
+- Fixed on 2026-12-17: `docs/FINAL-CHECK.md` and `docs/MVP-CHECK.md` describe a hold-to-talk button. Both stay dated records, now with a note at the top that the app has been hands-free since T-35.
+- Retaken on 2026-12-17 (commit 162a0b9): `room-desktop.png`, `room-phone.png`, `recap-desktop.png` and `join-desktop.png` now show the PR #47 UI. `docs/screenshots/highlights-live.gif` was not regenerated. If PR #48 is chosen instead of #47, or #47 changes again, retake the four PNGs after the final UI is merged.
 
 ## 6. Before the demo (cannot be done by a script)
 

@@ -72,8 +72,8 @@ export function ControlDock({
           type="button"
           onClick={onAssistant}
           aria-pressed={assistantOpen}
-          aria-label={assistantFresh ? "AI assistant (new notes)" : "AI assistant"}
-          title="AI assistant"
+          aria-label={assistantFresh ? "AI notes (new)" : "AI notes"}
+          title="AI notes"
           className="dock-btn"
         >
           <span className="dock-ic">

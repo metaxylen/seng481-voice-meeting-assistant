@@ -1,5 +1,7 @@
 # Final integration check (T-30)
 
+> **Note (2026-12-17):** this record was written on 2026-12-12, when the microphone was a hold-to-talk button; the "push-to-talk button" below means that old control. Since T-35 (2026-12-15) the microphone is hands-free (one tap, sentences are cut after a pause), and the home page hero was redesigned in T-36, so the "Hold to talk" copy found in "Bugs found" no longer exists. The results below are not re-measured.
+
 Date: 2026-12-12. Result: the demo scenario of `docs/DESIGN.md` section 2 works end to end with the real models, three times in a row, with three languages. Three bugs were found and fixed (section "Bugs found"). Two keyed services could not be tested (section "Not tested").
 
 ## Setup
@@ -86,7 +88,7 @@ The fresh clone was set up by following `README.md` Quick start. Places where it
 | `.env.example`, "Frontend" block | It says to put the two `NEXT_PUBLIC_BACKEND_*` values in `frontend/.env.local`, "see `frontend/.env.local.example`". That file did not exist: `frontend/.gitignore` ignores every `.env*` file, so it could never have been committed. A teammate whose backend is not on port 8000 had no example to copy. | Added `frontend/.env.local.example` and un-ignored it. |
 | `README.md` Quick start | Uses ports 8000 and 3000 only. On this Mac both were busy and the README does not say what to change. | One troubleshooting line added to the README (backend port, `ALLOWED_ORIGINS`, `.env.local`). |
 | `python3.11` | Not installed here (only 3.14). The README's prerequisite table covers it (`brew install python@3.11`), so this is not a README fault; the venv was made with `uv venv --python 3.11` instead. | none |
-| Home page copy | The hero text says "Hold to talk in Turkish or English" although the join form also offers Deutsch. | Not fixed (copy decision for the team). |
+| Home page copy | The hero text says "Hold to talk in Turkish or English" although the join form also offers Deutsch. | Not fixed on 2026-12-12 (copy decision for the team). Gone since the home page redesign (T-36): the hero now reads "Speak your language. Read theirs." |
 
 ## Bugs found
 
