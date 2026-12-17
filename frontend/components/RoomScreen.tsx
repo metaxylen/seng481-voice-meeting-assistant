@@ -23,6 +23,7 @@ import { hasFreshNotes } from "@/lib/assistant";
 import { BACKEND_HTTP_URL } from "@/lib/config";
 import { dubbingVolume, voiceLabel } from "@/lib/dubbing";
 import { collectHighlights } from "@/lib/highlights";
+import { offlineCopy } from "@/lib/errorMessages";
 import { buildInviteUrl } from "@/lib/invite";
 import { buildTranscriptUrl } from "@/lib/transcriptUrl";
 import { useCaptionSize } from "@/lib/useCaptionSize";
@@ -271,17 +272,22 @@ function TopLine({
 function EmptyStage({
   alone,
   status,
+  error,
+  joined,
   onInvite,
   copied,
 }: {
   alone: boolean;
   status: RoomApi["status"];
+  error: RoomApi["error"];
+  joined: boolean;
   onInvite: () => void;
   copied: boolean;
 }) {
   // Without a connection nobody can be counted yet, so "you are the only one here" would be a lie.
   if (status !== "open") {
     const lost = status === "closed";
+    const offline = offlineCopy(error, joined);
     return (
       <div className="flex max-w-2xl flex-col items-center gap-5 text-center">
         <div aria-hidden="true" className="flex w-52 flex-col items-center gap-2.5">
@@ -290,11 +296,11 @@ function EmptyStage({
           <span className={"h-3 w-1/2 rounded-full " + (lost ? "bg-white/10" : "live-dot bg-amber/70")} />
         </div>
         <h1 className="text-[2.25rem] font-bold leading-[1.08] tracking-[-0.02em] text-fg sm:text-6xl">
-          {lost ? "You are offline." : "Connecting…"}
+          {lost ? offline.title : "Connecting…"}
         </h1>
         <p className="max-w-md text-lg leading-snug text-soft sm:text-xl">
           {lost
-            ? "The room cannot be reached right now. Reconnect to see who is here and read the captions."
+            ? offline.body
             : "Joining the room. Captions appear here as soon as you are in."}
         </p>
       </div>
@@ -468,6 +474,8 @@ function CinemaRoom({
           <EmptyStage
             alone={room.participants.length <= 1}
             status={room.status}
+            error={room.error}
+            joined={room.selfId !== null}
             onInvite={onCopyInvite}
             copied={inviteCopied}
           />

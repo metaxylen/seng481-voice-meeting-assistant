@@ -73,3 +73,21 @@ const PASSING_CODES = new Set([
 export function isPassingError(code: string): boolean {
   return PASSING_CODES.has(code);
 }
+
+/** What the stage says while the socket is not open: the headline and one sentence under it. */
+export type OfflineCopy = { title: string; body: string };
+
+/**
+ * The stage copy for a closed socket. When the server rejected the join and then closed the
+ * connection, `error` holds the real reason, so the stage shows it instead of a generic "offline".
+ * A passing error (one bad sentence) says nothing about why the socket closed and is ignored.
+ */
+export function offlineCopy(error: { code: string } | null, joined: boolean): OfflineCopy {
+  if (error && !isPassingError(error.code)) {
+    return { title: joined ? "You are offline." : "Could not join.", body: friendlyError(error.code) };
+  }
+  return {
+    title: "You are offline.",
+    body: "The room cannot be reached right now. Reconnect to see who is here and read the captions.",
+  };
+}
