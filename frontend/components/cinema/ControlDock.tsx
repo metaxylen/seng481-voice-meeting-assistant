@@ -48,7 +48,7 @@ export function ControlDock({
     <div
       role="toolbar"
       aria-label="Room controls"
-      className="glass dock grid max-w-full grid-cols-[1fr_auto_1fr] items-center gap-1.5 rounded-full px-2 py-1.5 sm:gap-4 sm:px-4 sm:py-2.5"
+      className="glass dock flex max-w-full items-center justify-center gap-1.5 sm:grid sm:grid-cols-[1fr_auto_1fr] rounded-full px-2 py-1.5 sm:gap-4 sm:px-4 sm:py-2.5"
     >
       <div className="flex items-center justify-end gap-1.5 sm:gap-2.5">
         <CaptionSizeMenu value={captionSize} onChange={onCaptionSize} />
