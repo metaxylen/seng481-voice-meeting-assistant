@@ -58,7 +58,7 @@ These do not break the app; they would confuse a grader or a teammate.
 - Fixed on 2026-12-17: `docs/DEMO.md` slide 6 said the evaluation report was "PR #22, not on main yet"; it now says merged.
 - `docs/PLAN.md` progress table: T-41 shows IN PROGRESS although PR #46 merged; T-46 IN PROGRESS. Per `AGENTS.md` only the row owner edits the table, directly on `main`, so this is not changed here.
 - Fixed on 2026-12-17: `docs/FINAL-CHECK.md` and `docs/MVP-CHECK.md` describe a hold-to-talk button. Both stay dated records, now with a note at the top that the app has been hands-free since T-35.
-- `docs/screenshots/*.png` were taken on 2026-12-13 to 12-15, before the PR #47 polish (and before #48 if that one is chosen); `room-desktop.png` still shows the old "Hold to talk" button. `README.md` and `docs/DEMO.md` now say so in text. Retake `room-desktop.png`, `room-phone.png`, `recap-desktop.png`, `join-desktop.png` after the final UI is merged.
+- Retaken on 2026-12-17 (commit 162a0b9): `room-desktop.png`, `room-phone.png`, `recap-desktop.png` and `join-desktop.png` now show the PR #47 UI. `docs/screenshots/highlights-live.gif` was not regenerated. If PR #48 is chosen instead of #47, or #47 changes again, retake the four PNGs after the final UI is merged.
 
 ## 6. Before the demo (cannot be done by a script)
 
