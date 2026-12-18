@@ -2,6 +2,7 @@ import platform
 import sys
 from functools import lru_cache
 
+from pydantic import Field
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 # faster-whisper on Apple Silicon is faster in float32 than in int8 (measured, T-32); int8 is
@@ -20,6 +21,8 @@ class Settings(BaseSettings):
     supported_languages: str = "tr,en"
     max_participants: int = 6
     max_viewers: int = 300
+    # Cameras on at once in one room (T-49): a peer-to-peer mesh of 4 fits one laptop's upload.
+    max_cameras: int = Field(default=4, ge=1)
     max_audio_bytes: int = 2_000_000
     max_utterance_seconds: int = 30
     room_ttl_minutes: int = 120

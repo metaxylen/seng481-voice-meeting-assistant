@@ -14,12 +14,20 @@ from app.assistant import (
     send_latest_live_summary,
 )
 from app.audience import audience_message, queue_reaction, schedule_audience
+from app.camera import (
+    RtcLimiter,
+    announce_departure,
+    handle_camera,
+    relay_rtc,
+    send_camera_snapshot,
+)
 from app.config import Settings, get_settings
 from app.pipeline import process_utterance
 from app.precheck import process_test_utterance
 from app.protocol import (
     _ROOM_ID_RE,
     AskMessage,
+    CameraMessage,
     EndMeetingMessage,
     ErrorCode,
     ErrorMessage,
@@ -30,6 +38,9 @@ from app.protocol import (
     ParticipantsMessage,
     ProtocolError,
     ReactMessage,
+    RtcAnswerMessage,
+    RtcIceMessage,
+    RtcOfferMessage,
     SpeakingMessage,
     SpeakingStatusMessage,
     SummaryMessage,
@@ -277,6 +288,8 @@ async def _handle_join(websocket: WebSocket, services: Services, msg: JoinMessag
             ),
         )
         await _announce_after_join(room, participant)
+        # Cameras already on (T-49), right after the people list, oldest first.
+        await send_camera_snapshot(room, participant)
         await send_latest_live_summary(room, participant)
     except BaseException:
         room.remove_participant(participant.participant_id)
@@ -293,6 +306,7 @@ async def websocket_loop(websocket: WebSocket, services: Services) -> None:
     bad_attempts = 0
     speaking = _SpeakingRelay()
     asks = AskLimiter()
+    rtc = RtcLimiter()
     tasks: set[asyncio.Task] = set()  # keeps utterance tasks referenced until they finish
     test_task: asyncio.Task | None = None  # the pre-join check in flight on this socket
     tests_started = 0
@@ -369,6 +383,31 @@ async def websocket_loop(websocket: WebSocket, services: Services) -> None:
                     websocket,
                     _error(ErrorCode.BAD_MESSAGE, "Viewers cannot speak, ask or end meetings."),
                 )
+            elif (
+                me is not None
+                and me.viewer
+                and (isinstance(msg, CameraMessage) or (not me.stage and _is_rtc(msg)))
+            ):
+                # Audience phones take no part in camera video; the stage only receives it.
+                await send_json(
+                    websocket, _error(ErrorCode.BAD_MESSAGE, "This screen cannot send video.")
+                )
+            elif isinstance(msg, CameraMessage):
+                speaker = room.participants.get(participant_id)
+                if speaker is None:
+                    return
+                if not room.ended:
+                    refusal = await handle_camera(
+                        room, speaker, msg.on, services.settings.max_cameras
+                    )
+                    if refusal is not None:
+                        await send_json(websocket, refusal)
+            elif _is_rtc(msg):
+                sender = room.participants.get(participant_id)
+                if sender is None:
+                    return
+                if not room.ended:
+                    await relay_rtc(room, sender, msg, rtc)
             elif isinstance(msg, UtteranceMessage):
                 speaker = room.participants.get(participant_id)
                 if speaker is None:  # removed after a failed send to this socket
@@ -402,6 +441,10 @@ async def websocket_loop(websocket: WebSocket, services: Services) -> None:
             await asyncio.shield(_leave_room(room, participant_id, me, speaking, services))
 
 
+def _is_rtc(msg: object) -> bool:
+    return isinstance(msg, RtcOfferMessage | RtcAnswerMessage | RtcIceMessage)
+
+
 async def _utterance_then_notes(
     room: Room, speaker: Participant, msg: UtteranceMessage, services: Services
 ) -> None:
@@ -426,6 +469,10 @@ async def _leave_room(
     room.touch()
     if me is not None:
         await _announce_after_leave(room, me)
+        # After the people list (older clients and tests expect that first): free the camera
+        # slot and tell the others to close their video connection (T-49). The departed person
+        # is no longer in the room, so it never receives its own rtc_close.
+        await announce_departure(room, me)
     services.rooms.delete_if_empty(room.room_id)
 
 

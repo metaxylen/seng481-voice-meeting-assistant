@@ -21,6 +21,10 @@ class Participant:
     viewer: bool = False  # reads captions only (audience phone or the stage)
     stage: bool = False  # the projector page: a viewer that is not counted in the audience
     reaction_times: deque[float] = field(default_factory=deque)  # monotonic, for rate limiting
+    # Camera video (T-49): whether this speaker's camera is on, and since when (monotonic), so a
+    # late joiner hears the cameras oldest first.
+    camera_on: bool = False
+    camera_on_at: float = 0.0
 
 
 @dataclass
