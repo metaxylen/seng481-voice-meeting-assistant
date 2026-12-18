@@ -6,6 +6,8 @@ import { PeerLink, type SignalEvent } from "@/lib/rtc/peerLink";
 
 /** An offer from someone not (yet) in the roster waits this long for the roster to catch up. */
 export const PENDING_OFFER_MS = 5_000;
+/** Stalled connections (PeerLink `onStalled`) replaced automatically per person until one connects. */
+export const MAX_AUTO_REBUILDS = 3;
 const MAX_PENDING_EVENTS = 50;
 
 export type CameraMeshCoreOptions = {
@@ -58,6 +60,7 @@ export function createCameraMesh(options: CameraMeshCoreOptions): CameraMeshCore
   const links = new Map<string, Entry>();
   const pending = new Map<string, { at: number; events: SignalEvent[] }>();
   const lastBytes = new Map<string, { bytes: number; at: number }>();
+  const autoRebuilds = new Map<string, number>();
   const listeners = new Set<() => void>();
   let local: MediaStream | null = null;
   let roster: MeshRoster = { participantIds: [], camerasOn: [] };
@@ -115,7 +118,16 @@ export function createCameraMesh(options: CameraMeshCoreOptions): CameraMeshCore
         if (!closed && isCurrent()) setStream(id, stream);
       },
       onState: (state) => {
-        if (!closed && isCurrent()) setState(id, state);
+        if (closed || !isCurrent()) return;
+        if (state === "connected") autoRebuilds.delete(id);
+        setState(id, state);
+      },
+      onStalled: () => {
+        if (closed || !isCurrent()) return;
+        const used = autoRebuilds.get(id) ?? 0;
+        if (used >= MAX_AUTO_REBUILDS) return; // the watchdog ends in "failed": "Reconnect" stays
+        autoRebuilds.set(id, used + 1);
+        rebuild(id);
       },
       setTimer: options.setTimer,
       clearTimer: options.clearTimer,
@@ -137,6 +149,17 @@ export function createCameraMesh(options: CameraMeshCoreOptions): CameraMeshCore
     lastBytes.delete(id);
     entry.link.close();
     forget(id);
+  }
+
+  /** A fresh RTCPeerConnection to one person (a tile's "Reconnect", or a stalled connection). */
+  function rebuild(id: string): void {
+    const entry = links.get(id);
+    if (closed || !entry) return;
+    closeLink(id);
+    if (!useful(id, entry)) return;
+    const link = createLink(id, entry.kind);
+    // Without a camera of ours nothing would start a negotiation: ask for their video.
+    if (role === "speaker" && !local && entry.kind === "speaker") link.requestVideo();
   }
 
   function useful(id: string, entry: Entry): boolean {
@@ -245,13 +268,7 @@ export function createCameraMesh(options: CameraMeshCoreOptions): CameraMeshCore
     },
 
     reconnectPeer(participantId) {
-      const entry = links.get(participantId);
-      if (closed || !entry) return;
-      closeLink(participantId);
-      if (!useful(participantId, entry)) return;
-      const link = createLink(participantId, entry.kind);
-      // Without a camera of ours nothing would start a negotiation: ask for their video.
-      if (role === "speaker" && !local && entry.kind === "speaker") link.requestVideo();
+      rebuild(participantId);
     },
 
     async debug() {
