@@ -12,6 +12,8 @@ A browser meeting room where everyone speaks their own language and reads live s
 4. Everyone sees live subtitles in their own language with the speaker's name.
 5. When the meeting ends, the room offers a transcript download and a short summary with action items. Optionally, translations are read aloud with one ElevenLabs voice.
 
+**Try it without a team:** open the home page and click "Watch a live demo" (room `canli-demo`). Three virtual speakers (Serenay in Turkish, Mark in English, Lena in German) hold a short launch meeting from a saved recording that loops while someone is in the room: captions in your language, speaking indicators, read-aloud audio, the stage page (`/room/canli-demo/stage`) and the phone page (`/listen/canli-demo`) all work. Nothing is generated at replay time (no Whisper, NLLB or ElevenLabs call). The recording lives in `backend/app/demo/` and is rebuilt by hand with `python scripts/build_demo_recording.py`; `DEMO_ROOM_ENABLED=0` switches it off and `DEMO_ROOM_ID` renames the room.
+
 The app does not carry voice between people: participants sit in the same room or use Zoom/Discord, and this app is the translation screen next to it.
 
 ![The meeting room: live captions with the speaker's name, the newest line large, and auto-detected highlights on the right](docs/screenshots/room-desktop.png)

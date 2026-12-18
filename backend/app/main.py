@@ -242,6 +242,8 @@ async def _handle_join(websocket: WebSocket, services: Services, msg: JoinMessag
 
     rooms.cleanup_expired(time.time(), settings.room_ttl_minutes)
     room = rooms.get_or_create(msg.room_id)
+    if services.demo is not None:
+        services.demo.prepare(room)  # the saved demo meeting seats its virtual speakers
     try:
         if room.ended:
             await send_json(
@@ -259,7 +261,7 @@ async def _handle_join(websocket: WebSocket, services: Services, msg: JoinMessag
                 msg.language,
                 msg.tts,
                 send,
-                settings.max_participants,
+                settings.max_participants + (services.demo.seats_taken(room) if services.demo else 0),
                 viewer=msg.viewer,
                 stage=msg.stage,
                 max_viewers=settings.max_viewers,

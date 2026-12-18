@@ -49,6 +49,9 @@ class Settings(BaseSettings):
     # Live assistant panel (T-41): "auto" uses Gemini when a key is set (and models are not
     # mocked), "gemini" forces it, "mock" runs simple local rules (demos, tests), "off" disables.
     assistant_backend: str = "auto"
+    # The saved demo meeting (see app/demo/replay.py): a room that replays a recording.
+    demo_room_enabled: bool = True
+    demo_room_id: str = "canli-demo"
     tts_backend: str = "off"
     elevenlabs_api_key: str = ""
     elevenlabs_voice_id: str = "JBFqnCBsd6RMkjVDRZzb"

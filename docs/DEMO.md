@@ -4,6 +4,10 @@ Everything for the live demo in one file: a timed 3-minute script, the slide out
 
 Setup this script assumes (as in `docs/DESIGN.md` section 2 and `docs/FINAL-CHECK.md`): one laptop, backend with real models (`MOCK_MODELS=0`, `WHISPER_MODEL=small`), frontend with `npm run dev`, two browser windows side by side on the projector (left: a normal Chrome window, right: a private window or a second browser), headphones on. Button labels are those of the redesigned room screen and of the ready screen (the step between the join form and the room) (PR #26, `task/T-21-redesign`); if that PR is not merged on demo day, the labels are the same, only the look differs.
 
+## Saved demo room (no team needed)
+
+The room `canli-demo` replays a saved meeting (Mark in English, Serenay in Turkish, Lena in German; the price stays at 19 euros; two action items) while anyone is in it. Use it as a safe fallback when the live models or the network misbehave: open the home page, click "Watch a live demo", tick read-aloud. Listeners whose language is the speaker's hear the original speech, everyone else hears the dubbing. Nothing is computed during replay. Details: `backend/app/demo/replay.py`, rebuild with `backend/scripts/build_demo_recording.py`.
+
 ## Roles
 
 | Role | What they do | Person |
