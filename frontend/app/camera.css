@@ -491,6 +491,12 @@
     max-width: none;
   }
 
+  /* Two people: 4:3 (the camera is cropped a little) so the pair fills the stage instead of a thin strip. */
+  .cinema[data-hero="true"] .vgrid[data-count="2"] {
+    --ar: 4 / 3;
+    --arn: 1.3333;
+  }
+
   .cinema[data-hero="true"] .vtile {
     border-radius: 18px;
   }
@@ -517,14 +523,14 @@
   .cinema[data-hero="true"] > main:has(.cap)::before {
     content: "";
     position: absolute;
-    inset: -2.5rem 0 0 0;
-    background: linear-gradient(to top, rgb(8 9 11 / 0.94) 0, rgb(8 9 11 / 0.82) 45%, transparent);
+    inset: -4.5rem 0 0 0;
+    background: linear-gradient(to top, rgb(8 9 11 / 0.96) 0, rgb(8 9 11 / 0.88) 50%, transparent);
   }
 
   .cinema[data-hero="true"] > main > [role="log"] {
     flex: none;
     justify-content: flex-end;
-    padding: 0 2.5rem 8.25rem;
+    padding: 0 2.5rem 11.75rem;
     max-height: 40dvh;
   }
 
@@ -540,6 +546,10 @@
 
   .cinema[data-hero="true"] .cap[data-age="1"] {
     --o: 0.45;
+  }
+
+  .cinema[data-hero="true"] .cap[data-age="1"] .cap-meta {
+    display: none;
   }
 
   .cinema[data-hero="true"] .cap[data-age="1"] .cap-text {
@@ -570,15 +580,15 @@
     font-size: calc(var(--cap, 1) * clamp(1rem, 0.8rem + 0.5vw, 1.25rem));
   }
 
-  /* Nobody has spoken yet: a one-line hint, not the full-size empty stage. */
-  .cinema[data-hero="true"] > main h1 {
-    font-size: 1.5rem;
-  }
-  .cinema[data-hero="true"] > main h1 ~ p {
-    font-size: 1rem;
-  }
-  .cinema[data-hero="true"] > main [aria-hidden="true"].w-52 {
+  /* Nobody has spoken yet: the tiles are the show, so only the invite button is left. */
+  .cinema[data-hero="true"] > main:not(:has(.cap)) h1,
+  .cinema[data-hero="true"] > main:not(:has(.cap)) h1 ~ p,
+  .cinema[data-hero="true"] > main:not(:has(.cap)) [aria-hidden="true"].w-52 {
     display: none;
+  }
+
+  .cinema[data-hero="true"] > main:not(:has(.cap)) [role="log"] button {
+    pointer-events: auto;
   }
 }
 
