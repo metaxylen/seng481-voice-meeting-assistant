@@ -257,7 +257,10 @@
     slides.forEach(function (s) {
       stepsOf(s).forEach(function (e) { e.classList.add('shown'); });
       growCharts(s, true);
-      countersIn(s, false);
+      // print shows the final numbers at once: an animation would be frozen at 0 in the PDF
+      Array.prototype.forEach.call(s.querySelectorAll('[data-count]'), function (el) {
+        el.textContent = formatCount(parseFloat(el.getAttribute('data-count')), parseInt(el.getAttribute('data-decimals') || '0', 10));
+      });
     });
   });
   setTimeout(function () { hint.style.opacity = '0'; }, 6000);
