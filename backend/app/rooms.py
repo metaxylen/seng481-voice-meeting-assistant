@@ -25,6 +25,8 @@ class Participant:
     # late joiner hears the cameras oldest first.
     camera_on: bool = False
     camera_on_at: float = 0.0
+    # Microphone state as the speaker last reported it; None until they report (older clients).
+    mic_on: bool | None = None
 
 
 @dataclass

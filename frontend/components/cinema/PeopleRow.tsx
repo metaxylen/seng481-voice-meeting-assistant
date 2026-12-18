@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, type CSSProperties } from "react";
 import { initials, speakerTint } from "@/components/SpeakerChip";
+import { MicBadge, micBadgeState } from "@/components/cinema/MicBadge";
 import { TINT_VAR } from "@/components/cinema/tint";
 import { languageLabel } from "@/lib/languages";
 import { pickVisiblePeople } from "@/lib/people";
@@ -20,11 +21,14 @@ export function PeopleRow({
   selfId,
   speakingIds,
   subscribeLevel,
+  mics = {},
 }: {
   participants: ParticipantInfo[];
   selfId?: string | null;
   speakingIds: ReadonlySet<string>;
   subscribeLevel?: (fn: (level: number) => void) => () => void;
+  /** Mic state by participant id; a missing id is unknown (no badge). */
+  mics?: Readonly<Record<string, boolean>>;
 }) {
   const { shown, hidden } = pickVisiblePeople(participants, speakingIds, selfId, MAX_SHOWN);
   const talking = participants.filter((p) => speakingIds.has(p.participant_id));
@@ -39,6 +43,7 @@ export function PeopleRow({
             index={i}
             self={p.participant_id === selfId}
             speaking={speakingIds.has(p.participant_id)}
+            mic={mics[p.participant_id] ?? null}
             subscribeLevel={p.participant_id === selfId ? subscribeLevel : undefined}
           />
         ))}
@@ -61,16 +66,19 @@ function Person({
   index,
   self,
   speaking,
+  mic,
   subscribeLevel,
 }: {
   person: ParticipantInfo;
   index: number;
   self: boolean;
   speaking: boolean;
+  mic: boolean | null;
   subscribeLevel?: (fn: (level: number) => void) => () => void;
 }) {
   const glow = useRef<HTMLSpanElement>(null);
   const tint = speakerTint(person.name, self);
+  const micState = micBadgeState(mic, speaking);
 
   // Your own ring: the level goes straight to the style, no render per tick.
   useEffect(() => {
@@ -94,6 +102,11 @@ function Person({
         <span ref={glow} className="p-glow" />
         <span className="p-line" />
         <span className="avatar">{initials(person.name) || "?"}</span>
+        {micState ? (
+          <span className="p-mic">
+            <MicBadge state={micState} compact />
+          </span>
+        ) : null}
       </span>
       <span className="person-name">
         {self ? "You" : person.name}

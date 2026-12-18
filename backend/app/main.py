@@ -15,11 +15,14 @@ from app.assistant import (
 )
 from app.audience import audience_message, queue_reaction, schedule_audience
 from app.camera import (
+    MicLimiter,
     RtcLimiter,
     announce_departure,
     handle_camera,
+    handle_mic,
     relay_rtc,
     send_camera_snapshot,
+    send_mic_snapshot,
 )
 from app.config import Settings, get_settings
 from app.pipeline import process_utterance
@@ -35,6 +38,7 @@ from app.protocol import (
     JoinMessage,
     LeaveMessage,
     MeetingEndedMessage,
+    MicMessage,
     ParticipantsMessage,
     ProtocolError,
     ReactMessage,
@@ -290,6 +294,7 @@ async def _handle_join(websocket: WebSocket, services: Services, msg: JoinMessag
         await _announce_after_join(room, participant)
         # Cameras already on (T-49), right after the people list, oldest first.
         await send_camera_snapshot(room, participant)
+        await send_mic_snapshot(room, participant)
         await send_latest_live_summary(room, participant)
     except BaseException:
         room.remove_participant(participant.participant_id)
@@ -307,6 +312,7 @@ async def websocket_loop(websocket: WebSocket, services: Services) -> None:
     speaking = _SpeakingRelay()
     asks = AskLimiter()
     rtc = RtcLimiter()
+    mics = MicLimiter()
     tasks: set[asyncio.Task] = set()  # keeps utterance tasks referenced until they finish
     test_task: asyncio.Task | None = None  # the pre-join check in flight on this socket
     tests_started = 0
@@ -376,7 +382,8 @@ async def websocket_loop(websocket: WebSocket, services: Services) -> None:
                 me is not None
                 and me.viewer
                 and isinstance(
-                    msg, UtteranceMessage | EndMeetingMessage | SpeakingMessage | AskMessage
+                    msg,
+                    UtteranceMessage | EndMeetingMessage | SpeakingMessage | AskMessage | MicMessage,
                 )
             ):
                 await send_json(
@@ -425,6 +432,12 @@ async def websocket_loop(websocket: WebSocket, services: Services) -> None:
                     return
                 if not room.ended and speaking.accept(msg.active, time.monotonic()):
                     await _relay_speaking(room, speaker, msg.active)
+            elif isinstance(msg, MicMessage):
+                speaker = room.participants.get(participant_id)
+                if speaker is None:
+                    return
+                if not room.ended:
+                    await handle_mic(room, speaker, msg.on, mics)
             elif isinstance(msg, EndMeetingMessage):
                 speaker = room.participants.get(participant_id)
                 if speaker is None:

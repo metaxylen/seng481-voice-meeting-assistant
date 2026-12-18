@@ -110,3 +110,17 @@ export const SendIcon = ({ className = "size-5" }: P) => (
     <path d="M10 16V4M5 9l5-5 5 5" />
   </svg>
 );
+
+export const MicIcon = ({ className = "size-5" }: P) => (
+  <svg {...base} className={className}>
+    <rect x="7.5" y="2.5" width="5" height="9" rx="2.5" />
+    <path d="M4.5 9.5a5.5 5.5 0 0 0 11 0M10 15v2.5" />
+  </svg>
+);
+
+export const MicOffIcon = ({ className = "size-5" }: P) => (
+  <svg {...base} className={className}>
+    <path d="M7.5 5.5v1.2M12.5 7v1.5a2.5 2.5 0 0 1-3.8 2.1M4.5 9.5a5.5 5.5 0 0 0 8.6 4.5M15.5 9.5c0 .8-.2 1.5-.5 2.2M10 15v2.5M3 3l14 14" />
+    <path d="M7.5 6.7V5a2.5 2.5 0 0 1 4.6-1.3" />
+  </svg>
+);

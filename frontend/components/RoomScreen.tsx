@@ -380,6 +380,14 @@ function CinemaRoom({
     override: speakingOverride,
   });
 
+  // Everyone's mic state for the badges: others as they reported it, yours from your own mic.
+  const selfMic = mic.phase === "listening";
+  const mics = useMemo(() => (selfId ? { ...room.mics, [selfId]: selfMic } : room.mics), [room.mics, selfId, selfMic]);
+  const { setMic } = room;
+  useEffect(() => {
+    if (open && selfId) setMic(selfMic); // again after a reconnect: the new join starts unknown
+  }, [open, selfId, selfMic, setMic]);
+
   // Camera tiles (T-50): the provider picks the real engine (T-49) or the dev-only fake.
   const camera = useRoomCamera({
     selfId: selfId ?? null,
@@ -390,8 +398,8 @@ function CinemaRoom({
   });
   const tilePeople = useRoomCameraPeople(room.participants, selfId ?? null);
   const tiles = useMemo(
-    () => buildTiles({ participants: tilePeople, selfId, camera, speakingIds: speaking }),
-    [tilePeople, selfId, camera, speaking],
+    () => buildTiles({ participants: tilePeople, selfId, camera, speakingIds: speaking, mics }),
+    [tilePeople, selfId, camera, speaking, mics],
   );
   const showTiles = camera.camerasOn.length > 0;
   const cameraModel = cameraButtonModel(camera.status, camera.error, camera.supported, camera.roomFull);
@@ -523,7 +531,12 @@ function CinemaRoom({
   const transcriptUrl = buildTranscriptUrl(BACKEND_HTTP_URL, roomId, language);
 
   return (
-    <div className="cinema" data-card={assistantMode === "card" ? "open" : "closed"} style={{ "--glow": TINT_VAR[glowTint] } as CSSProperties}>
+    <div
+      className="cinema"
+      data-hero={!zenMode && showTiles ? "true" : undefined}
+      data-card={assistantMode === "card" ? "open" : "closed"}
+      style={{ "--glow": TINT_VAR[glowTint] } as CSSProperties}
+    >
       {!zenMode ? (
         <TopLine
           roomId={roomId}
@@ -574,6 +587,7 @@ function CinemaRoom({
             selfId={selfId}
             speakingIds={speaking}
             subscribeLevel={mic.subscribeLevel}
+            mics={mics}
           />
         </section>
       ) : null}

@@ -130,6 +130,13 @@ export type CameraMessage = {
   on: boolean;
 };
 
+/** Someone's microphone went on or off. Never about yourself; never sent to audience phones. */
+export type MicStatusMessage = {
+  type: "mic";
+  participant_id: string;
+  on: boolean;
+};
+
 /** WebRTC signaling relayed from one participant (`from`) to you only (T-49). */
 export type RtcOfferMessage = { type: "rtc_offer"; from: string; sdp: string };
 export type RtcAnswerMessage = { type: "rtc_answer"; from: string; sdp: string };
@@ -160,6 +167,7 @@ export type ServerMessage =
   | AudienceMessage
   | ReactionMessage
   | CameraMessage
+  | MicStatusMessage
   | RtcOfferMessage
   | RtcAnswerMessage
   | RtcIceMessage
@@ -224,6 +232,7 @@ const FIELD_CHECKS: Record<string, Record<string, (v: unknown) => boolean>> = {
   audience: { total: isNum, by_language: isCountMap },
   reaction: { counts: isCountMap },
   camera: { participant_id: isStr, on: isBool },
+  mic: { participant_id: isStr, on: isBool },
   rtc_offer: { from: isStr, sdp: isStr },
   rtc_answer: { from: isStr, sdp: isStr },
   rtc_ice: { from: isStr, candidate: isPlainObj },
@@ -325,6 +334,11 @@ export function buildAskMessage(questionId: string, question: string): string {
 /** Tell the room my camera is on or off (T-49). */
 export function buildCameraMessage(on: boolean): string {
   return JSON.stringify({ type: "camera", on });
+}
+
+/** Tell the room my microphone is on (hands-free listening) or off. */
+export function buildMicMessage(on: boolean): string {
+  return JSON.stringify({ type: "mic", on });
 }
 
 /** One signaling message for one participant (T-49), exactly in the wire format. */

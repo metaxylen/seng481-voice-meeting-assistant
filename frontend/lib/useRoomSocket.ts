@@ -10,6 +10,7 @@ import {
   buildJoinMessage,
   buildLeaveMessage,
   buildRtcMessage,
+  buildMicMessage,
   buildSpeakingMessage,
   buildUtteranceMessage,
   parseServerMessage,
@@ -53,6 +54,10 @@ export type RoomApi = {
   speakers: SpeakerActivity[];
   /** Tell the room that your microphone hears speech (true) or stopped hearing it (false). */
   setSpeaking(active: boolean): void;
+  /** Tell the room that your microphone is on or off, for the mic badge on your tile. */
+  setMic(on: boolean): void;
+  /** Other people's mic state as they reported it; an id that is missing is unknown. */
+  mics: Record<string, boolean>;
   /** The live AI assistant panel (T-41). */
   assistant: AssistantState;
   /** Unix seconds when the room was created, for the meeting clock (T-48); null if unknown. */
@@ -190,6 +195,13 @@ export function useRoomSocket(info: JoinInfo | null): RoomApi {
     [send],
   );
 
+  const setMic = useCallback(
+    (on: boolean) => {
+      send(buildMicMessage(on));
+    },
+    [send],
+  );
+
   const ask = useCallback(
     (question: string): boolean => {
       const id = crypto.randomUUID();
@@ -262,6 +274,8 @@ export function useRoomSocket(info: JoinInfo | null): RoomApi {
     speakers: state.speakers,
     startedAt: state.startedAt,
     setSpeaking,
+    setMic,
+    mics: state.mics,
     assistant: state.assistant,
     ask,
     sendUtterance,

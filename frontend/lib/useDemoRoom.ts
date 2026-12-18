@@ -81,6 +81,8 @@ export function useDemoRoom(): RoomApi {
     speakers: state.speakers,
     startedAt: state.startedAt,
     setSpeaking: noop,
+    setMic: noop,
+    mics: state.mics,
     // The scripted demo has no backend: `joined` without `assistant` shows the "needs a key" note.
     assistant: state.assistant,
     ask: useCallback(() => false, []),

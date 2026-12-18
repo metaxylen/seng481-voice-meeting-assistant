@@ -2,6 +2,7 @@
 
 import { useRef, type CSSProperties } from "react";
 import { initials, speakerTint } from "@/components/SpeakerChip";
+import { MicBadge, micBadgeState } from "@/components/cinema/MicBadge";
 import { TINT_VAR } from "@/components/cinema/tint";
 import type { Tile } from "@/lib/cameraTiles";
 import { languageLabel } from "@/lib/languages";
@@ -18,7 +19,8 @@ const STATE_WORDS: Record<Tile["state"], string> = {
 /** The screen-reader name of a tile, for example "Serenay, camera on, speaking". */
 export function tileName(tile: Tile): string {
   const who = tile.self ? `You (${tile.name})` : tile.name;
-  return `${who}, ${STATE_WORDS[tile.state]}${tile.speaking ? ", speaking" : ""}`;
+  const mic = micBadgeState(tile.mic, tile.speaking);
+  return `${who}, ${STATE_WORDS[tile.state]}${mic ? `, ${mic === "off" ? "mic off" : mic}` : ""}`;
 }
 
 /** One person in the video grid: live video, or their avatar while the video is missing. */
@@ -35,6 +37,7 @@ export function VideoTile({
   const video = useRef<HTMLVideoElement>(null);
   useAttachStream(video, tile.stream);
   const tint = speakerTint(tile.name, tile.self);
+  const mic = micBadgeState(tile.mic, tile.speaking);
   const showVideo = tile.stream !== null && (tile.state === "live" || tile.state === "reconnecting");
 
   return (
@@ -88,6 +91,11 @@ export function VideoTile({
         <span className="vtile-lang" title={languageLabel(tile.language)}>
           {tile.language.toUpperCase()}
         </span>
+        {mic ? (
+          <span className="vtile-mic">
+            <MicBadge state={mic} />
+          </span>
+        ) : null}
       </span>
     </li>
   );

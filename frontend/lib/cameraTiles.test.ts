@@ -22,8 +22,8 @@ describe("tileLayout", () => {
   it("follows the wide table", () => {
     expect(tileLayout(1, false)).toEqual({ columns: 1, rows: 1, lastRowCentered: false });
     expect(tileLayout(2, false)).toEqual({ columns: 2, rows: 1, lastRowCentered: false });
-    expect(tileLayout(3, false)).toEqual({ columns: 3, rows: 1, lastRowCentered: false });
-    expect(tileLayout(4, false)).toEqual({ columns: 4, rows: 1, lastRowCentered: false });
+    expect(tileLayout(3, false)).toEqual({ columns: 2, rows: 2, lastRowCentered: true });
+    expect(tileLayout(4, false)).toEqual({ columns: 2, rows: 2, lastRowCentered: false });
     expect(tileLayout(5, false)).toEqual({ columns: 3, rows: 2, lastRowCentered: true });
     expect(tileLayout(6, false)).toEqual({ columns: 3, rows: 2, lastRowCentered: false });
   });
@@ -33,14 +33,27 @@ describe("tileLayout", () => {
     expect(tileLayout(2, true)).toEqual({ columns: 2, rows: 1, lastRowCentered: false });
     expect(tileLayout(3, true)).toEqual({ columns: 2, rows: 2, lastRowCentered: true });
     expect(tileLayout(4, true)).toEqual({ columns: 2, rows: 2, lastRowCentered: false });
-    expect(tileLayout(5, true)).toEqual({ columns: 3, rows: 2, lastRowCentered: true });
-    expect(tileLayout(6, true)).toEqual({ columns: 3, rows: 2, lastRowCentered: false });
+    expect(tileLayout(5, true)).toEqual({ columns: 2, rows: 3, lastRowCentered: true });
+    expect(tileLayout(6, true)).toEqual({ columns: 2, rows: 3, lastRowCentered: false });
   });
 
   it("clamps 0 to one tile and 7 or more to six", () => {
     expect(tileLayout(0, false)).toEqual(tileLayout(1, false));
     expect(tileLayout(7, false)).toEqual(tileLayout(6, false));
     expect(tileLayout(12, true)).toEqual(tileLayout(6, true));
+  });
+});
+
+describe("tile mic state", () => {
+  it("is null until reported, then follows the reports and yours", () => {
+    const tiles = buildTiles({
+      participants: people,
+      selfId: "p_2",
+      camera: camera(),
+      speakingIds: new Set(),
+      mics: { p_2: true, p_1: false },
+    });
+    expect(Object.fromEntries(tiles.map((t) => [t.id, t.mic]))).toEqual({ p_2: true, p_1: false, p_3: null });
   });
 });
 
