@@ -6,7 +6,7 @@ import { RoomScreen } from "@/components/RoomScreen";
 import { DEMO_ENABLED } from "@/lib/config";
 import { DEMO_SELF_ID } from "@/lib/demo";
 import { isJoinErrorCode, JOIN_ERROR_KEY } from "@/lib/errorMessages";
-import { parseJoinInfo, readJoinInfoRaw, type JoinInfo } from "@/lib/session";
+import { parseJoinInfo, readJoinInfoRaw, withDemoReadAloud, type JoinInfo } from "@/lib/session";
 import { useDemoRoom } from "@/lib/useDemoRoom";
 import { useRoomSocket } from "@/lib/useRoomSocket";
 
@@ -22,7 +22,9 @@ function Loading() {
   );
 }
 
-function LiveRoom({ roomId, info }: { roomId: string; info: JoinInfo }) {
+function LiveRoom({ roomId, info: joined }: { roomId: string; info: JoinInfo }) {
+  // The demo room is all about hearing the dubbed voices: read-aloud starts on there.
+  const info = useMemo(() => withDemoReadAloud(joined), [joined]);
   const room = useRoomSocket(info);
   const router = useRouter();
   // A join that the server refused (name taken, room full, ...) belongs under the join form.

@@ -5,6 +5,14 @@ export type JoinInfo = {
   tts: boolean;
 };
 
+/** The recorded demo meeting (backend DEMO_ROOM_ID default). */
+export const DEMO_ROOM_ID = "canli-demo";
+
+/** Joining the demo room always reads aloud at first, however the visitor got there. */
+export function withDemoReadAloud(info: JoinInfo): JoinInfo {
+  return info.roomId === DEMO_ROOM_ID && !info.tts ? { ...info, tts: true } : info;
+}
+
 const KEY = "meeting-join-info";
 
 export function saveJoinInfo(info: JoinInfo): void {

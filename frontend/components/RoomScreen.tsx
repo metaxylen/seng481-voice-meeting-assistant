@@ -23,7 +23,7 @@ import { TINT_VAR } from "@/components/cinema/tint";
 import "@/app/cinema.css";
 import "@/app/camera.css";
 import { blobToBase64 } from "@/lib/audio";
-import { AudioQueue, createAudioPlayer, toDataUrl } from "@/lib/audioQueue";
+import { AudioQueue, createAudioPlayer, pendingClips, toDataUrl, unlockAudio } from "@/lib/audioQueue";
 import { hasFreshNotes } from "@/lib/assistant";
 import { useAssistantMinimised, useCardLayout } from "@/lib/useAssistantCard";
 import "@/app/assistant.css";
@@ -63,8 +63,10 @@ const PRESENCE_TOAST_MS = 3000;
  * Read-aloud for a participant who joined with `tts` (T-25): hands new `ttsQueue` clips to an
  * AudioQueue, offers Mute, and returns whether to show the "Read aloud unavailable" toast.
  */
-function useReadAloud(room: RoomApi, enabled: boolean) {
-  const [muted, setMuted] = useState(false);
+function useReadAloud(room: RoomApi, initial: boolean) {
+  // Read-aloud can be switched on or off any time (the header button); it starts as joined.
+  const [enabled, setEnabled] = useState(initial);
+  const muted = !enabled;
   const [unavailable, setUnavailable] = useState(false);
   // Dubbing (T-45): the utterance being read aloud now, for the badge on its caption.
   const [nowPlaying, setNowPlaying] = useState<string | null>(null);
@@ -81,7 +83,6 @@ function useReadAloud(room: RoomApi, enabled: boolean) {
   }, [audioCount]);
 
   useEffect(() => {
-    if (!enabled) return;
     const player = createAudioPlayer();
     playerRef.current = player;
     queueRef.current = new AudioQueue(
@@ -94,21 +95,24 @@ function useReadAloud(room: RoomApi, enabled: boolean) {
       queueRef.current?.clear();
       player.stop();
     };
-  }, [enabled]);
+  }, []);
 
   useEffect(() => {
     const queue = queueRef.current;
     const fresh = room.ttsQueue.slice(handedOver.current);
     handedOver.current = room.ttsQueue.length;
-    if (!enabled || muted || !queue) return;
-    fresh.forEach((msg) => queue.enqueue(toDataUrl(msg), msg.utterance_id));
-  }, [room.ttsQueue, enabled, muted]);
+    if (!enabled || !queue) return;
+    const clips = pendingClips(fresh);
+    // The voice must say what the newest caption says: clips still waiting are older, drop them.
+    if (clips.length > 0) queue.clear();
+    clips.forEach((msg) => queue.enqueue(toDataUrl(msg), msg.utterance_id));
+  }, [room.ttsQueue, enabled]);
 
   // Ducking (T-45): while someone else is talking live, the dubbed voice steps back.
   const othersSpeaking = room.speakers.length > 0;
   useEffect(() => {
     playerRef.current?.duck(dubbingVolume(othersSpeaking));
-  }, [othersSpeaking, enabled]);
+  }, [othersSpeaking]);
 
   // Only translated lines get audio (the server skips untranslated same-language text).
   useEffect(() => {
@@ -127,11 +131,16 @@ function useReadAloud(room: RoomApi, enabled: boolean) {
   }, [unavailable]);
 
   function toggleMute() {
-    if (!muted) {
+    if (enabled) {
       queueRef.current?.clear();
       playerRef.current?.stop();
+    } else {
+      unlockAudio(); // this click is the user gesture browsers want before they play sound
     }
-    setMuted(!muted);
+    // Clips that arrived while it was off are old news: only later ones are read.
+    handedOver.current = room.ttsQueue.length;
+    room.setTts(!enabled);
+    setEnabled(!enabled);
   }
 
   const nowPlayingVoice = nowPlaying
@@ -251,7 +260,6 @@ export function RoomScreen({
       selfId={selfId}
       demo={demo}
       language={language}
-      tts={tts}
       readAloud={readAloud}
       speakingOverride={speakingIds}
     />
@@ -282,7 +290,7 @@ function TopLine({
   inviteCopied: boolean;
   onInvite: () => void;
   onLeave: () => void;
-  /** Present when the participant joined with read-aloud. */
+  /** The read-aloud button: always there in a live room, on or off (muted). */
   readAloud?: { muted: boolean; toggle: () => void };
   isSpeaking?: boolean;
 }) {
@@ -342,8 +350,8 @@ function TopLine({
             type="button"
             onClick={readAloud.toggle}
             aria-pressed={readAloud.muted}
-            aria-label={readAloud.muted ? "Unmute read-aloud" : "Mute read-aloud"}
-            title={readAloud.muted ? "Unmute read-aloud" : "Mute read-aloud"}
+            aria-label={readAloud.muted ? "Turn read-aloud on" : "Turn read-aloud off"}
+            title={readAloud.muted ? "Turn read-aloud on (hear translations)" : "Turn read-aloud off"}
             className="glass flex size-11 items-center justify-center rounded-full text-fg transition-colors hover:bg-white/12 aria-pressed:text-muted"
           >
             <SpeakerIcon muted={readAloud.muted} className="size-5" />
@@ -438,7 +446,6 @@ function CinemaRoom({
   selfId,
   demo,
   language,
-  tts,
   readAloud,
   speakingOverride,
 }: {
@@ -447,7 +454,6 @@ function CinemaRoom({
   selfId?: string | null;
   demo?: boolean;
   language: string;
-  tts: boolean;
   readAloud: ReadAloud;
   speakingOverride?: ReadonlySet<string>;
 }) {
@@ -655,7 +661,7 @@ function CinemaRoom({
           inviteCopied={inviteCopied}
           onInvite={onCopyInvite}
           onLeave={room.leave}
-          readAloud={tts ? { muted: readAloud.muted, toggle: readAloud.toggleMute } : undefined}
+          readAloud={demo ? undefined : { muted: readAloud.muted, toggle: readAloud.toggleMute }}
           isSpeaking={speaking.size > 0}
           startedAt={room.startedAt}
         />

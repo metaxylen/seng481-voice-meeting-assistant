@@ -149,6 +149,13 @@ class MicMessage(BaseModel):
     on: StrictBool
 
 
+class TtsPreferenceMessage(BaseModel):
+    """Read-aloud on or off for me from now on (the join form's choice, changed mid-meeting)."""
+
+    type: Literal["tts"]
+    on: StrictBool
+
+
 _PeerId = Annotated[str, Field(min_length=1, max_length=40)]
 _Sdp = Annotated[str, Field(min_length=1, max_length=MAX_SDP_CHARS)]
 
@@ -193,6 +200,7 @@ ClientMessage = (
     | AskMessage
     | CameraMessage
     | MicMessage
+    | TtsPreferenceMessage
     | RtcOfferMessage
     | RtcAnswerMessage
     | RtcIceMessage

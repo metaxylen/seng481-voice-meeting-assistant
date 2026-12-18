@@ -74,6 +74,13 @@ def main() -> None:
                 chars += len(text)
                 print(f"rendered {out.name} ({len(text)} chars)")
         turn["duration_s"] = duration(AUDIO / f"{i:02d}_orig.mp3")
+        # Length of every clip a listener may hear, so the replay can wait for it to finish.
+        turn["audio_s"] = {
+            ("orig" if lang == turn["language"] else lang): duration(
+                AUDIO / f"{i:02d}_{'orig' if lang == turn['language'] else lang}.mp3"
+            )
+            for lang in turn["texts"]
+        }
     RECORDING.write_text(json.dumps(data, ensure_ascii=False, indent=1) + "\n", encoding="utf-8")
     print(f"done, {chars} ElevenLabs characters used")
 

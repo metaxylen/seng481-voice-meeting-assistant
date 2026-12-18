@@ -375,6 +375,11 @@ export function buildMicMessage(on: boolean): string {
   return JSON.stringify({ type: "mic", on });
 }
 
+/** Switch my read-aloud (dubbed voice) on or off without rejoining. */
+export function buildTtsMessage(on: boolean): string {
+  return JSON.stringify({ type: "tts", on });
+}
+
 /** One signaling message for one participant (T-49), exactly in the wire format. */
 export function buildRtcMessage(message: Exclude<CameraClientMessage, { type: "camera" }>): string {
   if (message.type === "rtc_ice") {

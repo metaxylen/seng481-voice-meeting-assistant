@@ -12,6 +12,7 @@ import {
   buildLeaveMessage,
   buildRtcMessage,
   buildMicMessage,
+  buildTtsMessage,
   buildSpeakingMessage,
   buildUtteranceMessage,
   parseServerMessage,
@@ -60,6 +61,8 @@ export type RoomApi = {
   setSpeaking(active: boolean): void;
   /** Tell the room that your microphone is on or off, for the mic badge on your tile. */
   setMic(on: boolean): void;
+  /** Switch read-aloud on or off for this participant. */
+  setTts(on: boolean): void;
   /** Other people's mic state as they reported it; an id that is missing is unknown. */
   mics: Record<string, boolean>;
   /** The live AI assistant panel (T-41). */
@@ -115,6 +118,8 @@ export function useRoomSocket(info: JoinInfo | null): RoomApi {
   const name = info?.name;
   const language = info?.language;
   const tts = info?.tts ?? false;
+  // The latest read-aloud choice, so a reconnect joins with it and not with the first one.
+  const ttsRef = useRef(tts);
 
   useEffect(() => {
     if (!roomId || !name || !language) return;
@@ -128,7 +133,7 @@ export function useRoomSocket(info: JoinInfo | null): RoomApi {
     // `join` is sent exactly once, and only after the socket is open.
     ws.onopen = () => {
       if (disposed) return;
-      ws.send(buildJoinMessage(roomId, name, language, tts));
+      ws.send(buildJoinMessage(roomId, name, language, ttsRef.current));
       dispatch({ type: "status", status: "open" });
     };
     ws.onmessage = (event) => {
@@ -230,6 +235,14 @@ export function useRoomSocket(info: JoinInfo | null): RoomApi {
     [send],
   );
 
+  const setTts = useCallback(
+    (on: boolean) => {
+      ttsRef.current = on;
+      send(buildTtsMessage(on));
+    },
+    [send],
+  );
+
   const ask = useCallback(
     (question: string): boolean => {
       const id = crypto.randomUUID();
@@ -304,6 +317,7 @@ export function useRoomSocket(info: JoinInfo | null): RoomApi {
     startedAt: state.startedAt,
     setSpeaking,
     setMic,
+    setTts,
     mics: state.mics,
     assistant: state.assistant,
     ask,

@@ -44,6 +44,25 @@ export function createAudioPlayer(): {
   return { play, stop, duck };
 }
 
+/** Only the newest clip of a batch is worth saying: older ones belong to captions already gone. */
+export function pendingClips<T>(fresh: T[]): T[] {
+  return fresh.length > 1 ? fresh.slice(-1) : fresh;
+}
+
+/** A silent 1-sample WAV. Playing it inside a click tells the browser sound is allowed here. */
+const SILENT_WAV =
+  "data:audio/wav;base64,UklGRiQAAABXQVZFZm10IBAAAAABAAEAESsAACJWAAACABAAZGF0YQAAAAA=";
+
+/** Call from a click or tap handler: later clips (which arrive without a gesture) may then play. */
+export function unlockAudio(): void {
+  if (typeof Audio === "undefined") return;
+  try {
+    void new Audio(SILENT_WAV).play().catch(() => {});
+  } catch {
+    // No audio support: nothing to unlock.
+  }
+}
+
 const defaultPlayer = typeof window === "undefined" ? null : createAudioPlayer();
 
 function defaultPlay(src: string): Promise<void> {

@@ -5,6 +5,7 @@ import {
   buildJoinMessage,
   buildLeaveMessage,
   buildReactMessage,
+  buildTtsMessage,
   buildRtcMessage,
   buildTestUtteranceMessage,
   buildUtteranceMessage,
@@ -228,5 +229,11 @@ describe("camera and WebRTC signaling messages (T-49)", () => {
       to: "p_4",
       candidate,
     });
+  });
+});
+
+describe("buildTtsMessage", () => {
+  it("is the tts message the server expects", () => {
+    expect(JSON.parse(buildTtsMessage(true))).toEqual({ type: "tts", on: true });
   });
 });
