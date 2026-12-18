@@ -1,19 +1,19 @@
 <!doctype html><html lang="en"><head><meta charset="utf-8"><title>Voice Translation Meeting Assistant - SENG 481 report</title><style>
-@page{size:A4;margin:22mm 20mm 22mm 20mm}
-body{font-family:Georgia,"Times New Roman",serif;font-size:10.4pt;line-height:1.4;color:#111}
+@page{size:A4;margin:20mm 20mm 20mm 20mm}
+body{font-family:Georgia,"Times New Roman",serif;font-size:10.2pt;line-height:1.4;color:#111}
 h1,h2,h3,table,figcaption,.title-page{font-family:Helvetica,Arial,sans-serif}
 h2{font-size:15pt;margin:20pt 0 6pt;border-bottom:1px solid #999;padding-bottom:2pt;break-after:avoid}
 h3{font-size:12pt;margin:14pt 0 4pt;break-after:avoid}
 p{margin:0 0 7pt;text-align:justify}
 ul,ol{margin:0 0 7pt;padding-left:18pt}li{margin-bottom:3pt}
-table{border-collapse:collapse;width:100%;font-size:8.8pt;margin:6pt 0 10pt}tr{break-inside:avoid}
+table{border-collapse:collapse;width:100%;font-size:8.8pt;margin:6pt 0 10pt}tr{break-inside:avoid}.keep{break-inside:avoid}
 th,td{border:1px solid #888;padding:3pt 5pt;vertical-align:top;text-align:left}
 th{background:#e8e8e8}
 code{font-family:Menlo,monospace;font-size:8.6pt;background:#f1f1f1;padding:0 2pt}
 img{max-width:100%;display:block;margin:6pt auto;border:1px solid #ccc}
 img[src$=".svg"]{border:none;max-height:none;width:100%}
 figure.fig{margin:8pt 0;break-inside:avoid;text-align:center}figure.fig img{max-height:100mm;width:auto}
-.pb{break-after:page}
+.keep{margin-top:4pt}ol{font-size:8.6pt}ol li{margin-bottom:1pt}.pb{break-after:page}
 .title-page{text-align:center;padding-top:50mm}
 .title-page .course{font-size:14pt;letter-spacing:.08em;text-transform:uppercase;color:#444}
 .title-page .doc-title{font-size:30pt;margin:18pt 0 8pt}
@@ -111,7 +111,7 @@ figcaption{font-size:9pt;color:#333;text-align:center}
 <td>Summary and assistant</td>
 <td>Gemini (free tier) with an extractive fallback</td>
 <td>A language model writes much better summaries than rules; the fallback keeps the product working with no key</td>
-<td>Needs an API key and internet; the real-key path was not tested by the team</td>
+<td>Needs an API key and internet; quota can run out, then the fallback answers</td>
 </tr>
 <tr>
 <td>Dubbing</td>
@@ -226,7 +226,7 @@ figcaption{font-size:9pt;color:#333;text-align:center}
 </tbody>
 </table>
 <p>The mean split for <code>small</code> was 1157 ms speech-to-text and 383 ms translation. A busy laptop (load average 4 to 10 from other processes) was used for all runs, so the numbers are pessimistic for that machine. The final integration run with all three languages (section 6) saw a median of 1.5 to 2.1 s per utterance and a first utterance of 7 to 14 s on a cold start, which is why the demo checklist warms the models up first. On the team's Windows laptop (i7, 16 GB) an early measurement gave a 4.3 s median, above the target; that machine was not re-measured after the speed work.</p>
-<p>Not measured: browser recording and upload, real network paths, speech synthesis, Gemini, and several simultaneous speakers.</p>
+<p>Not measured in the tables: browser recording and upload, real network paths, and several simultaneous speakers. Dubbing and Gemini timings from a single real-key run are given in section 7.</p>
 <h3 id="53-audience-load-test">5.3 Audience load test</h3>
 <p><code>backend/eval/run_load.py</code> opens a stage, two speakers and 80 viewer WebSockets (52 Turkish, 23 English, 5 German), sends six captions, and then has every viewer tap a reaction each second.</p>
 <table>
@@ -298,7 +298,7 @@ figcaption{font-size:9pt;color:#333;text-align:center}
 <h2 id="7-limitations-and-future-work">7. Limitations and future work</h2>
 <ul>
 <li><strong>Evaluation data.</strong> The WER set is synthetic and small, with one Turkish voice; a set of recorded human speech is the most valuable missing piece. BLEU uses 30 sentences and one reference.</li>
-<li><strong>Untested services.</strong> Per <code>docs/FINAL-CHECK.md</code> and <code>docs/submission-checklist.md</code>, the real Gemini summary, the live assistant with a real key and real ElevenLabs audio were not run with valid keys by the team. Their failure and no-key fallbacks were tested.</li>
+<li><strong>Real-key tests are light.</strong> On 2026-12-18 the team ran the real services once through the real backend: ElevenLabs dubbing end to end (6 dubbed clips, caption about 0.75 s and dubbed audio about 1.3 s after the sentence was sent, two distinct voices) and Gemini (<code>gemini-3.1-flash-lite</code>, with hard deadlines and backoff from PR #66): end-of-meeting summary in Turkish and English in about 6 to 7 s, live notes in about 4 s, assistant answers in about 3 to 4 s, with a fast extractive or failed-answer fallback when the quota is exceeded. These are single runs on one machine, not a measured benchmark, and they are not part of the evaluation tables.</li>
 <li><strong>Real microphone.</strong> No automated test used a real microphone, headphones or a noisy room; echo between a speaker and an open microphone is a known risk, which is why the guidance is to use headphones.</li>
 <li><strong>Latency is per sentence.</strong> A sentence appears after the speaker pauses; there is no word-by-word streaming. Cold start of the models takes 7 to 14 s (warm-up at start-up hides this).</li>
 <li><strong>No persistence or accounts.</strong> Rooms vanish when the backend restarts; anyone who knows a room name can join. A room whose meeting has ended refuses new joins.</li>
@@ -306,6 +306,7 @@ figcaption{font-size:9pt;color:#333;text-align:center}
 <li><strong>Camera mesh.</strong> Peer-to-peer video limits the number of cameras per room; crossing strict networks needs a TURN relay (configurable, not set up).</li>
 <li><strong>Future work.</strong> Streaming recognition for partial captions, a speaker-aware glossary, a hosted deployment, on-device models for phones, and a recorded human-voice evaluation set.</li>
 </ul>
+<div class="keep">
 <h2 id="8-team-contributions">8. Team contributions</h2>
 <p>Work was divided by task in <code>docs/PLAN.md</code>. The list below comes from task owners and from who authored each merged pull request and commit; it is factual and not a ranking. The plan's owner column was not a strict allocation, and in the last days any open task was picked up by whoever was available.</p>
 <table>
@@ -318,30 +319,31 @@ figcaption{font-size:9pt;color:#333;text-align:center}
 <tbody>
 <tr>
 <td>Alparslan Kılınç</td>
-<td>Repository, CI and commit rules; backend skeleton, rooms, WebSocket endpoint, speech-to-text and translation wiring, transcripts, summary; the evaluation scripts, report and final integration check; demo script; hands-free microphone, home and room redesign, faster translation, stage mode, audience phones with QR, reactions, highlights, recap analytics; review and integration of team pull requests</td>
+<td>Repository, CI and commit rules; backend skeleton, rooms, WebSocket endpoint, speech-to-text and translation wiring, transcripts, summary; the evaluation scripts, report and final integration check; demo script; hands-free microphone, home and room redesign, faster translation, stage mode, audience phones with QR, reactions, highlights, recap analytics; review and integration of team pull requests; merged PRs #1-#9, #19-#23, #26-#28, #34-#37, #39-#41, #44, #45, #56, #61 (plus the plan and camera follow-up PRs #58, #59, #63)</td>
 </tr>
 <tr>
 <td>Semiha Çıtırkı</td>
-<td>Visual polish (T-21), third language German (T-22), subtitle file download in SRT and VTT (T-47), live meeting clock (T-48)</td>
+<td>Visual polish (T-21), third language German (T-22), subtitle file download in SRT and VTT (T-47), live meeting clock (T-48); merged PRs #11, #13, #52, #54</td>
 </tr>
 <tr>
 <td>Serenay Kumandaveren</td>
-<td>BLEU script and sentence set (T-27), invite-link copy, live subtitle search, filter and line copy, recap export as Markdown, meeting timer pill, shortcuts dialog and focus mode, mobile dock fixes</td>
+<td>BLEU script and sentence set (T-27), invite-link copy, live subtitle search, filter and line copy, recap export as Markdown, meeting timer pill, shortcuts dialog and focus mode, mobile dock fixes; merged PRs #15, #29, #30, #31, #53, #55, #57</td>
 </tr>
 <tr>
 <td>Zerda Güngör</td>
-<td>Multi-device test over tunnels (T-33), live AI assistant panel (T-41), "who is talking" indicators (T-42), dubbing with a distinct voice per speaker (T-45), caption size control, summary failure labelling</td>
+<td>Multi-device test over tunnels (T-33), live AI assistant panel (T-41), "who is talking" indicators (T-42), dubbing with a distinct voice per speaker (T-45), caption size control, summary failure labelling; merged PRs #24, #25, #32, #33, #38, #42, #43, #46</td>
 </tr>
 <tr>
 <td>Doruk Bayram Kılıç</td>
-<td>Text-to-speech: synthesizer interface and ElevenLabs implementation (T-23), wiring of the <code>tts</code> flag and audio messages (T-24), read-aloud toggle and playback in the frontend (T-25)</td>
+<td>Text-to-speech: synthesizer interface and ElevenLabs implementation (T-23), wiring of the <code>tts</code> flag and audio messages (T-24), read-aloud toggle and playback in the frontend (T-25); merged PRs #16, #17, #18</td>
 </tr>
 <tr>
 <td>Yiğit Burak Çetin</td>
-<td>Frontend error handling and reconnect (T-20), camera signaling and WebRTC mesh engine (T-49), meeting-room camera UI (T-50)</td>
+<td>Frontend error handling and reconnect (T-20), camera signaling and WebRTC mesh engine (T-49), meeting-room camera UI (T-50); merged PRs #10, #60, #62</td>
 </tr>
 </tbody>
 </table>
+</div>
 <h2 id="9-use-of-ai-tools">9. Use of AI tools</h2>
 <p>The team used AI coding agents throughout the project. Most of the code, tests and documents in the repository were written by AI agents that team members directed, started from a written plan, and then reviewed and corrected. The repository contains an <code>AGENTS.md</code> operating manual and task descriptions written for such agents. Every task ended in a pull request with evidence (test output, screenshots) and CI had to pass; commits carry the identity of the team member who made them. The models at the heart of the product (Whisper, NLLB, Gemini, ElevenLabs) are described in sections 3 and 4. This report was drafted with the help of an AI agent from the project's own documents and checked against the repository.</p>
 <h2 id="10-references">10. References</h2>

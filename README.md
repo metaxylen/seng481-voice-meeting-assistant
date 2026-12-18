@@ -12,7 +12,7 @@ A browser meeting room where everyone speaks their own language and reads live s
 | --- | --- |
 | Written report (PDF, 10 pages) | [docs/report/report.pdf](docs/report/report.pdf) (source: [REPORT.md](docs/report/REPORT.md)) |
 | Presentation deck | [docs/presentation/](docs/presentation/) (HTML deck with speaker notes; added by PR #50) |
-| Launch trailer video | kept in the team drive (not in git because of its size) |
+| Launch trailer video | in the repo owner's local files (about 21 MB, not in git); it will be uploaded to the team drive |
 | Evaluation: WER, BLEU, latency, 80-phone load test | [docs/EVALUATION.md](docs/EVALUATION.md) |
 | Design: scope, architecture, WebSocket protocol, configuration | [docs/DESIGN.md](docs/DESIGN.md) |
 | Real-model integration check (3 languages, 4 runs) | [docs/FINAL-CHECK.md](docs/FINAL-CHECK.md) |
@@ -25,8 +25,8 @@ A browser meeting room where everyone speaks their own language and reads live s
 - **Hands-free microphone:** tap once, speak, and each sentence is cut at the pause and sent automatically.
 - **Stage mode:** a projector page with giant captions in two languages, a QR code and a live audience counter.
 - **Audience phones:** scan the QR code, pick a language, read along; tested with 80 simulated phones, limit 300 per room. Phones can send emoji reactions that show on the stage.
-- **Live AI assistant:** live notes, decisions and action items, and "ask the meeting" (Gemini; works without a key only as a mock or off).
-- **Dubbing:** translated sentences read aloud with a distinct ElevenLabs voice per speaker (optional, needs a key).
+- **Live AI assistant:** live notes, decisions and action items, and "ask the meeting" (Gemini; without a key the panel says it needs one).
+- **Dubbing:** translated sentences read aloud with a distinct ElevenLabs voice per speaker (optional, needs a key). Tested end to end with real ElevenLabs and Gemini keys on 2026-12-18; see the report, section 7.
 - **Highlights, recap and analytics:** decisions, actions, questions and dates are picked out of the captions; the end screen has a summary, action items, talk time and pace.
 - **Downloads:** transcript as TXT, SRT or VTT in any meeting language.
 - **Camera video** between speakers and the stage (WebRTC, peer to peer).

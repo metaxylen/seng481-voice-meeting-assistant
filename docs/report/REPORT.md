@@ -87,7 +87,7 @@ The full message protocol (join, utterance, translation, summary, reaction, came
 | --- | --- | --- | --- |
 | Speech to text | Whisper `small` through faster-whisper (CTranslate2) | Open weights (MIT), multilingual, much better Turkish than `base` (WER 15.6 % against 23.3 %), up to 4 times faster than the reference implementation, no system ffmpeg needed | `medium` and `large` would be more accurate but too slow on a laptop CPU |
 | Translation | NLLB-200 distilled 600M through CTranslate2 int8 | Covers 200 languages including Turkish and German, translates directly between any pair, small enough for a CPU, no per-request cost | The licence is CC-BY-NC 4.0 (fine for a course project, not for a commercial product); idioms and numbers are sometimes wrong |
-| Summary and assistant | Gemini (free tier) with an extractive fallback | A language model writes much better summaries than rules; the fallback keeps the product working with no key | Needs an API key and internet; the real-key path was not tested by the team |
+| Summary and assistant | Gemini (free tier) with an extractive fallback | A language model writes much better summaries than rules; the fallback keeps the product working with no key | Needs an API key and internet; quota can run out, then the fallback answers |
 | Dubbing | ElevenLabs Flash v2.5 | Low latency, Turkish, English and German voices | Paid service, needs a key; optional |
 | Transport | WebSocket, JSON, base64 audio | One message type per step, no binary framing to get wrong; about 33 % more bytes, irrelevant for short Opus clips | No streaming recognition: a sentence is recognised after it ends |
 | Camera video | WebRTC mesh | Peer to peer, no media server | Limited to a few cameras per room |
@@ -126,7 +126,7 @@ The design target was a median of at most about 3000 ms from the server receivin
 
 The mean split for `small` was 1157 ms speech-to-text and 383 ms translation. A busy laptop (load average 4 to 10 from other processes) was used for all runs, so the numbers are pessimistic for that machine. The final integration run with all three languages (section 6) saw a median of 1.5 to 2.1 s per utterance and a first utterance of 7 to 14 s on a cold start, which is why the demo checklist warms the models up first. On the team's Windows laptop (i7, 16 GB) an early measurement gave a 4.3 s median, above the target; that machine was not re-measured after the speed work.
 
-Not measured: browser recording and upload, real network paths, speech synthesis, Gemini, and several simultaneous speakers.
+Not measured in the tables: browser recording and upload, real network paths, and several simultaneous speakers. Dubbing and Gemini timings from a single real-key run are given in section 7.
 
 ### 5.3 Audience load test
 
@@ -160,7 +160,7 @@ Tests use mock models, so they download nothing and need no keys. Pure logic is 
 ## 7. Limitations and future work
 
 - **Evaluation data.** The WER set is synthetic and small, with one Turkish voice; a set of recorded human speech is the most valuable missing piece. BLEU uses 30 sentences and one reference.
-- **Untested services.** Per `docs/FINAL-CHECK.md` and `docs/submission-checklist.md`, the real Gemini summary, the live assistant with a real key and real ElevenLabs audio were not run with valid keys by the team. Their failure and no-key fallbacks were tested.
+- **Real-key tests are light.** On 2026-12-18 the team ran the real services once through the real backend: ElevenLabs dubbing end to end (6 dubbed clips, caption about 0.75 s and dubbed audio about 1.3 s after the sentence was sent, two distinct voices) and Gemini (`gemini-3.1-flash-lite`, with hard deadlines and backoff from PR #66): end-of-meeting summary in Turkish and English in about 6 to 7 s, live notes in about 4 s, assistant answers in about 3 to 4 s, with a fast extractive or failed-answer fallback when the quota is exceeded. These are single runs on one machine, not a measured benchmark, and they are not part of the evaluation tables.
 - **Real microphone.** No automated test used a real microphone, headphones or a noisy room; echo between a speaker and an open microphone is a known risk, which is why the guidance is to use headphones.
 - **Latency is per sentence.** A sentence appears after the speaker pauses; there is no word-by-word streaming. Cold start of the models takes 7 to 14 s (warm-up at start-up hides this).
 - **No persistence or accounts.** Rooms vanish when the backend restarts; anyone who knows a room name can join. A room whose meeting has ended refuses new joins.
@@ -168,18 +168,22 @@ Tests use mock models, so they download nothing and need no keys. Pure logic is 
 - **Camera mesh.** Peer-to-peer video limits the number of cameras per room; crossing strict networks needs a TURN relay (configurable, not set up).
 - **Future work.** Streaming recognition for partial captions, a speaker-aware glossary, a hosted deployment, on-device models for phones, and a recorded human-voice evaluation set.
 
+<div class="keep" markdown="1">
+
 ## 8. Team contributions
 
 Work was divided by task in `docs/PLAN.md`. The list below comes from task owners and from who authored each merged pull request and commit; it is factual and not a ranking. The plan's owner column was not a strict allocation, and in the last days any open task was picked up by whoever was available.
 
 | Member | Main contributions |
 | --- | --- |
-| Alparslan Kılınç | Repository, CI and commit rules; backend skeleton, rooms, WebSocket endpoint, speech-to-text and translation wiring, transcripts, summary; the evaluation scripts, report and final integration check; demo script; hands-free microphone, home and room redesign, faster translation, stage mode, audience phones with QR, reactions, highlights, recap analytics; review and integration of team pull requests |
-| Semiha Çıtırkı | Visual polish (T-21), third language German (T-22), subtitle file download in SRT and VTT (T-47), live meeting clock (T-48) |
-| Serenay Kumandaveren | BLEU script and sentence set (T-27), invite-link copy, live subtitle search, filter and line copy, recap export as Markdown, meeting timer pill, shortcuts dialog and focus mode, mobile dock fixes |
-| Zerda Güngör | Multi-device test over tunnels (T-33), live AI assistant panel (T-41), "who is talking" indicators (T-42), dubbing with a distinct voice per speaker (T-45), caption size control, summary failure labelling |
-| Doruk Bayram Kılıç | Text-to-speech: synthesizer interface and ElevenLabs implementation (T-23), wiring of the `tts` flag and audio messages (T-24), read-aloud toggle and playback in the frontend (T-25) |
-| Yiğit Burak Çetin | Frontend error handling and reconnect (T-20), camera signaling and WebRTC mesh engine (T-49), meeting-room camera UI (T-50) |
+| Alparslan Kılınç | Repository, CI and commit rules; backend skeleton, rooms, WebSocket endpoint, speech-to-text and translation wiring, transcripts, summary; the evaluation scripts, report and final integration check; demo script; hands-free microphone, home and room redesign, faster translation, stage mode, audience phones with QR, reactions, highlights, recap analytics; review and integration of team pull requests; merged PRs #1-#9, #19-#23, #26-#28, #34-#37, #39-#41, #44, #45, #56, #61 (plus the plan and camera follow-up PRs #58, #59, #63) |
+| Semiha Çıtırkı | Visual polish (T-21), third language German (T-22), subtitle file download in SRT and VTT (T-47), live meeting clock (T-48); merged PRs #11, #13, #52, #54 |
+| Serenay Kumandaveren | BLEU script and sentence set (T-27), invite-link copy, live subtitle search, filter and line copy, recap export as Markdown, meeting timer pill, shortcuts dialog and focus mode, mobile dock fixes; merged PRs #15, #29, #30, #31, #53, #55, #57 |
+| Zerda Güngör | Multi-device test over tunnels (T-33), live AI assistant panel (T-41), "who is talking" indicators (T-42), dubbing with a distinct voice per speaker (T-45), caption size control, summary failure labelling; merged PRs #24, #25, #32, #33, #38, #42, #43, #46 |
+| Doruk Bayram Kılıç | Text-to-speech: synthesizer interface and ElevenLabs implementation (T-23), wiring of the `tts` flag and audio messages (T-24), read-aloud toggle and playback in the frontend (T-25); merged PRs #16, #17, #18 |
+| Yiğit Burak Çetin | Frontend error handling and reconnect (T-20), camera signaling and WebRTC mesh engine (T-49), meeting-room camera UI (T-50); merged PRs #10, #60, #62 |
+
+</div>
 
 ## 9. Use of AI tools
 
