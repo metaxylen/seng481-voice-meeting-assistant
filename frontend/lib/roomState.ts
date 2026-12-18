@@ -23,6 +23,30 @@ export type SubtitleLine = {
   timings?: Timings;
 };
 
+/** What someone has said so far in a sentence that is not finished (live partial caption). */
+export type PartialCaption = {
+  participantId: string;
+  utteranceId: string;
+  name: string;
+  /** The spoken language: partials are never translated. */
+  language: string;
+  text: string;
+  own: boolean;
+  /** Milliseconds (Date.now) of the newest update; a partial nothing replaces is dropped later. */
+  at: number;
+};
+
+/** A partial that no update or final replaced for this long is dropped (the speaker went quiet). */
+export const PARTIAL_TTL_MS = 3000;
+/** How many finished utterance ids are remembered, so a late partial cannot bring a line back. */
+const DONE_IDS_KEPT = 40;
+
+/** Drop partials older than the time to live; the same array when none is. */
+export function expirePartials(partials: PartialCaption[], now: number): PartialCaption[] {
+  const kept = partials.filter((p) => now - p.at < PARTIAL_TTL_MS);
+  return kept.length === partials.length ? partials : kept;
+}
+
 export type SocketStatus = "connecting" | "open" | "closed";
 
 /**
@@ -47,6 +71,10 @@ export type RoomState = {
   error: ErrorMessage | null;
   ttsQueue: TtsAudioMessage[];
   speakers: SpeakerActivity[];
+  /** Live partial captions, at most one per speaker. */
+  partials: PartialCaption[];
+  /** Utterance ids whose final caption arrived (newest last). */
+  doneIds: string[];
   /** The live AI assistant panel: notes, and your questions with their answers (T-41). */
   assistant: AssistantState;
   /** Unix seconds when the room was created (T-48); null until joined or from older backends. */
@@ -62,6 +90,7 @@ export type RoomAction =
   | { type: "status"; status: SocketStatus }
   | { type: "clearError" }
   | { type: "ask"; questionId: string; question: string }
+  | { type: "expirePartials"; now: number }
   | { type: "localError"; code: string; message: string }
   /** Your own camera was announced (on) or stopped or refused (off): the server never echoes it. */
   | { type: "selfCamera"; on: boolean };
@@ -76,6 +105,8 @@ export const initialRoomState: RoomState = {
   error: null,
   ttsQueue: [],
   speakers: [],
+  partials: [],
+  doneIds: [],
   assistant: initialAssistantState,
   startedAt: null,
   cameras: [],
@@ -111,6 +142,14 @@ export function keepPresentMics(mics: Record<string, boolean>, participants: Par
   return kept.length === ids.length ? mics : Object.fromEntries(kept.map((id) => [id, mics[id]]));
 }
 
+/** The final caption of an utterance arrived: its partial makes way, and a late one is ignored. */
+function finishUtterance(state: RoomState, utteranceId: string): Pick<RoomState, "partials" | "doneIds"> {
+  return {
+    partials: state.partials.filter((p) => p.utteranceId !== utteranceId),
+    doneIds: [...state.doneIds, utteranceId].slice(-DONE_IDS_KEPT),
+  };
+}
+
 const without = (speakers: SpeakerActivity[], participantId: string) =>
   speakers.filter((s) => s.participantId !== participantId);
 
@@ -123,9 +162,14 @@ export function roomReducer(state: RoomState, action: RoomAction): RoomState {
       ...state,
       status: action.status,
       speakers: open ? state.speakers : [],
+      partials: open ? state.partials : [],
       cameras: open ? state.cameras : [],
       mics: open ? state.mics : {},
     };
+  }
+  if (action.type === "expirePartials") {
+    const partials = expirePartials(state.partials, action.now);
+    return partials === state.partials ? state : { ...state, partials };
   }
   if (action.type === "clearError") return { ...state, error: null };
   if (action.type === "selfCamera") {
@@ -206,9 +250,24 @@ export function roomReducer(state: RoomState, action: RoomAction): RoomState {
       };
       return { ...state, speakers: [...rest, entry] };
     }
+    case "caption_partial": {
+      if (state.ended || state.doneIds.includes(msg.utterance_id)) return state;
+      const entry: PartialCaption = {
+        participantId: msg.participant_id,
+        utteranceId: msg.utterance_id,
+        name: msg.name,
+        language: msg.language,
+        text: msg.text,
+        own: msg.participant_id === state.selfId,
+        at: Date.now(),
+      };
+      const rest = state.partials.filter((p) => p.participantId !== msg.participant_id);
+      return { ...state, partials: [...rest, entry] };
+    }
     case "transcript":
       return {
         ...state,
+        ...finishUtterance(state, msg.utterance_id),
         lines: [
           ...state.lines,
           {
@@ -224,8 +283,9 @@ export function roomReducer(state: RoomState, action: RoomAction): RoomState {
     case "translation":
       return {
         ...state,
-        // Their caption has landed: the "is speaking" line makes way for it.
+        // Their caption has landed: the "is speaking" line and the partial make way for it.
         speakers: without(state.speakers, msg.speaker_id),
+        ...finishUtterance(state, msg.utterance_id),
         lines: [
           ...state.lines,
           {
@@ -252,7 +312,7 @@ export function roomReducer(state: RoomState, action: RoomAction): RoomState {
     case "answer":
       return { ...state, assistant: addAnswer(state.assistant, msg) };
     case "meeting_ended":
-      return { ...state, ended: true, speakers: [], cameras: [] };
+      return { ...state, ended: true, speakers: [], partials: [], cameras: [] };
     case "audience":
     case "reaction":
       return state; // audience counts and reactions are for the stage and phone pages (viewerState.ts)

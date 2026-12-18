@@ -5,12 +5,12 @@
  *
  * Numbers (see docs/DESIGN.md section 8 for why):
  * - the first 300 ms measure the room noise; speech must rise above 2.5x that noise
- * - a segment ends after 800 ms below the threshold
+ * - a segment ends after 500 ms below the threshold
  * - spoken audio shorter than 400 ms is dropped (a cough, a click)
  * - one segment never runs longer than 28 s, so with pre-roll it stays under the 30 s server limit
  */
 export const CALIBRATION_MS = 300;
-export const SILENCE_MS = 800;
+export const SILENCE_MS = 500;
 export const MIN_SPEECH_MS = 400;
 export const MAX_SEGMENT_MS = 28_000;
 export const NOISE_FACTOR = 2.5;

@@ -27,6 +27,13 @@ class Participant:
     camera_on_at: float = 0.0
     # Microphone state as the speaker last reported it; None until they report (older clients).
     mic_on: bool | None = None
+    mic_sent: bool | None = None  # the last state actually relayed to the room
+    mic_flush: asyncio.Task | None = None  # trailing relay after a rate-limited change
+    # Live partial captions: one transcription per speaker at a time, a minimum gap between
+    # them, and the utterances whose final already arrived (their partials are stale).
+    partial_busy: bool = False
+    partial_last: float = float("-inf")  # monotonic
+    finished_ids: deque[str] = field(default_factory=lambda: deque(maxlen=64))
 
 
 @dataclass

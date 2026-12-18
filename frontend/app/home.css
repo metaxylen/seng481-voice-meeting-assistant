@@ -484,3 +484,46 @@
     animation: none;
   }
 }
+
+/* "Watch a live demo": a quiet pill under the join bar that opens the saved demo meeting. */
+.demo-link-row {
+  display: flex;
+  justify-content: center;
+  margin-top: -0.25rem;
+}
+
+.demo-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.6rem;
+  padding: 0.55rem 1.1rem;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  font-weight: 600;
+  color: var(--fg);
+  background: transparent;
+  cursor: pointer;
+  transition: border-color 150ms ease, background-color 150ms ease;
+}
+
+.demo-link:hover {
+  border-color: var(--muted);
+  background: rgb(242 170 60 / 0.07);
+}
+
+.demo-link-dot {
+  width: 0.5rem;
+  height: 0.5rem;
+  border-radius: 999px;
+  background: #e5484d;
+  box-shadow: 0 0 0 3px rgb(229 72 77 / 0.25);
+}
+
+.demo-link-alt {
+  font-weight: 400;
+  color: var(--muted);
+}
+
+.demo-link-alt::before {
+  content: "· ";
+}

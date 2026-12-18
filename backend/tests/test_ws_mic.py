@@ -112,3 +112,32 @@ def test_limiter_stops_a_flood_but_the_window_reopens():
     )
     now[0] += camera_module.MIC_WINDOW_S + 0.1
     assert limiter.allow()
+
+
+def test_a_rate_limited_change_is_relayed_after_the_window(monkeypatch):
+    monkeypatch.setattr(camera_module, "MIC_WINDOW_S", 0.05)
+
+    async def scenario():
+        room = Room("r")
+        got: list[dict] = []
+
+        async def collect(message: dict) -> None:
+            got.append(message)
+
+        async def silent(message: dict) -> None:
+            pass
+
+        sender = room.add_participant("Ayse", "en", False, silent, 6)
+        room.add_participant("Bob", "en", False, collect, 6)
+        limiter = MicLimiter()
+        for i in range(camera_module.MIC_MAX_CHANGES):
+            await handle_mic(room, sender, i % 2 == 0, limiter)
+        relayed = len(got)
+        final = not sender.mic_sent  # a change the limiter drops
+        await handle_mic(room, sender, final, limiter)
+        assert len(got) == relayed  # dropped for now
+        await asyncio.sleep(0.15)
+        return got[relayed:], final
+
+    later, final = asyncio.run(scenario())
+    assert later == [{"type": "mic", "participant_id": "p_1", "on": final}]

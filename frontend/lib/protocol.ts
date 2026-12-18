@@ -34,6 +34,16 @@ export type TranscriptMessage = {
   ts: number;
 };
 
+/** A speaker's words so far, in their own language; the final caption replaces it. */
+export type CaptionPartialMessage = {
+  type: "caption_partial";
+  participant_id: string;
+  name: string;
+  language: string;
+  utterance_id: string;
+  text: string;
+};
+
 export type Timings = { stt: number; translate: number; total: number };
 
 export type TranslationMessage = {
@@ -157,6 +167,7 @@ export type ServerMessage =
   | ParticipantsMessage
   | TranscriptMessage
   | TranslationMessage
+  | CaptionPartialMessage
   | TestResultMessage
   | TtsAudioMessage
   | SummaryMessage
@@ -215,6 +226,13 @@ const FIELD_CHECKS: Record<string, Record<string, (v: unknown) => boolean>> = {
     text: isStr,
     translated: isBool,
     ts: isNum,
+  },
+  caption_partial: {
+    participant_id: isStr,
+    name: isStr,
+    language: isStr,
+    utterance_id: isStr,
+    text: isStr,
   },
   test_result: {
     utterance_id: isStr,
@@ -292,6 +310,22 @@ export function buildUtteranceMessage(
 ): string {
   return JSON.stringify({
     type: "utterance",
+    utterance_id: utteranceId,
+    mime_type: mimeType,
+    audio_b64: audioB64,
+    duration_ms: durationMs,
+  });
+}
+
+/** The audio recorded so far of a sentence still being spoken (live partial caption). */
+export function buildPartialAudioMessage(
+  utteranceId: string,
+  mimeType: string,
+  audioB64: string,
+  durationMs: number,
+): string {
+  return JSON.stringify({
+    type: "partial_audio",
     utterance_id: utteranceId,
     mime_type: mimeType,
     audio_b64: audioB64,

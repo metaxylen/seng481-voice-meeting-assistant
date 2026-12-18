@@ -26,6 +26,10 @@ Fallback plan, in this order:
 
 If the backend crashes during the demo, the script restarts it within 2 seconds; speaker screens show "Reconnecting..." and rejoin by themselves with the same name and language, and the stage and audience phones do the same. Rooms live in memory, so a restart empties them: speakers rejoin, past captions are gone.
 
+## Saved demo room (no team needed)
+
+The room `canli-demo` replays a saved meeting (Mark in English, Serenay in Turkish, Lena in German; the price stays at 19 euros; two action items) while anyone is in it. Use it as a safe fallback when the live models or the network misbehave: open the home page, click "Watch a live demo", tick read-aloud. Listeners whose language is the speaker's hear the original speech, everyone else hears the dubbing. Nothing is computed during replay. Details: `backend/app/demo/replay.py`, rebuild with `backend/scripts/build_demo_recording.py`.
+
 ## Roles
 
 | Role | What they do | Person |

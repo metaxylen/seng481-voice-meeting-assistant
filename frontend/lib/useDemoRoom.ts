@@ -39,8 +39,8 @@ export function useDemoRoom(): RoomApi {
   }, [feed]);
 
   const sendUtterance = useCallback(
-    (): string => {
-      const id = crypto.randomUUID();
+    (_audioB64?: string, _mimeType?: string, _durationMs?: number, utteranceId?: string): string => {
+      const id = utteranceId ?? crypto.randomUUID();
       // Like the backend in mock mode: what you said comes back as your own line.
       timers.current.push(
         setTimeout(
@@ -79,6 +79,7 @@ export function useDemoRoom(): RoomApi {
     error: state.error,
     ttsQueue: state.ttsQueue,
     speakers: state.speakers,
+    partials: state.partials,
     startedAt: state.startedAt,
     setSpeaking: noop,
     setMic: noop,
@@ -87,6 +88,7 @@ export function useDemoRoom(): RoomApi {
     assistant: state.assistant,
     ask: useCallback(() => false, []),
     sendUtterance,
+    sendPartial: useCallback(() => false, []),
     endMeeting,
     leave: noop,
     reconnect: noop,

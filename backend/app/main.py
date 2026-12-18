@@ -25,7 +25,7 @@ from app.camera import (
     send_mic_snapshot,
 )
 from app.config import Settings, get_settings
-from app.pipeline import process_utterance
+from app.pipeline import process_partial, process_utterance
 from app.precheck import process_test_utterance
 from app.protocol import (
     _ROOM_ID_RE,
@@ -39,6 +39,7 @@ from app.protocol import (
     LeaveMessage,
     MeetingEndedMessage,
     MicMessage,
+    PartialAudioMessage,
     ParticipantsMessage,
     ProtocolError,
     ReactMessage,
@@ -246,6 +247,8 @@ async def _handle_join(websocket: WebSocket, services: Services, msg: JoinMessag
 
     rooms.cleanup_expired(time.time(), settings.room_ttl_minutes)
     room = rooms.get_or_create(msg.room_id)
+    if services.demo is not None:
+        services.demo.prepare(room)  # the saved demo meeting seats its virtual speakers
     try:
         if room.ended:
             await send_json(
@@ -263,7 +266,7 @@ async def _handle_join(websocket: WebSocket, services: Services, msg: JoinMessag
                 msg.language,
                 msg.tts,
                 send,
-                settings.max_participants,
+                settings.max_participants + (services.demo.seats_taken(room) if services.demo else 0),
                 viewer=msg.viewer,
                 stage=msg.stage,
                 max_viewers=settings.max_viewers,
@@ -383,7 +386,12 @@ async def websocket_loop(websocket: WebSocket, services: Services) -> None:
                 and me.viewer
                 and isinstance(
                     msg,
-                    UtteranceMessage | EndMeetingMessage | SpeakingMessage | AskMessage | MicMessage,
+                    UtteranceMessage
+                    | PartialAudioMessage
+                    | EndMeetingMessage
+                    | SpeakingMessage
+                    | AskMessage
+                    | MicMessage,
                 )
             ):
                 await send_json(
@@ -415,10 +423,16 @@ async def websocket_loop(websocket: WebSocket, services: Services) -> None:
                     return
                 if not room.ended:
                     await relay_rtc(room, sender, msg, rtc)
+            elif isinstance(msg, PartialAudioMessage):
+                speaker = room.participants.get(participant_id)
+                if speaker is None:
+                    return
+                _spawn(tasks, process_partial(room, speaker, msg, services))
             elif isinstance(msg, UtteranceMessage):
                 speaker = room.participants.get(participant_id)
                 if speaker is None:  # removed after a failed send to this socket
                     return
+                speaker.finished_ids.append(msg.utterance_id)  # its partials are stale now
                 # Run in the background so this loop keeps reading frames while models work.
                 _spawn(tasks, _utterance_then_notes(room, speaker, msg, services))
             elif isinstance(msg, AskMessage):
