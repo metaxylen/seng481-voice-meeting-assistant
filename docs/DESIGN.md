@@ -250,7 +250,7 @@ Backend variables are read in `backend/app/config.py` (`Settings`) from the proc
 | `BACKEND_HOST` | `127.0.0.1` | uvicorn bind address |
 | `BACKEND_PORT` | `8000` | uvicorn port |
 | `ALLOWED_ORIGINS` | `http://localhost:3000` | CORS origins, comma separated |
-| `SUPPORTED_LANGUAGES` | `tr,en` | Enabled language codes; add `de` etc. for the bonus language |
+| `SUPPORTED_LANGUAGES` | `tr,en,de` | Enabled language codes. Must contain every language the join form offers (`frontend/lib/languages.ts`); a test fails when the two drift |
 | `MAX_PARTICIPANTS` | `6` | Per room |
 | `MAX_VIEWERS` | `300` | Audience viewers per room (the stage is not counted); the next phone gets `room_full_viewers` |
 | `MAX_AUDIO_BYTES` | `2000000` | Largest accepted decoded audio |
@@ -281,7 +281,7 @@ Backend variables are read in `backend/app/config.py` (`Settings`) from the proc
 | `ELEVENLABS_API_KEY` | empty | ElevenLabs key, optional, local `.env` only |
 | `ELEVENLABS_VOICE_ID` | `JBFqnCBsd6RMkjVDRZzb` | The one pre-made voice ("George" in the ElevenLabs quickstart) |
 | `ELEVENLABS_DUB_VOICE_IDS` | George, Sarah, Brian, Charlotte (default voices) | Dubbing (T-45): one voice per speaker in join order, kept for the meeting; empty means everyone gets `ELEVENLABS_VOICE_ID` |
-| `ELEVENLABS_MODEL_ID` | `eleven_flash_v2_5` | Low-latency model that covers Turkish and English |
+| `ELEVENLABS_MODEL_ID` | `eleven_flash_v2_5` | Low-latency model that covers Turkish, English and German |
 | `HF_HOME` | Hugging Face default | Optional: where models are cached |
 
 Frontend variables (in `frontend/.env.local`, names start with `NEXT_PUBLIC_` because the browser reads them):

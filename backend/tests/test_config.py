@@ -28,7 +28,7 @@ def test_defaults_match_design(monkeypatch):
     assert s.max_participants == 6
     assert s.whisper_model == "small"
     assert s.nllb_model == "facebook/nllb-200-distilled-600M"
-    assert s.supported_language_codes == ["tr", "en"]
+    assert s.supported_language_codes == ["tr", "en", "de"]
     assert s.tts_backend == "off"
 
 
