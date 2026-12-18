@@ -69,6 +69,30 @@ export function useDemoRoom(): RoomApi {
 
   const noop = useCallback(() => {}, []);
 
+  // Text chat (T-60) without a backend: your message comes back as your own, untranslated.
+  const chatCount = useRef(0);
+  const sendChat = useCallback(
+    (text: string): boolean => {
+      const original = text.trim();
+      if (!original) return false;
+      chatCount.current += 1;
+      feed({
+        type: "chat",
+        id: `demo_chat_${chatCount.current}`,
+        participant_id: DEMO_SELF_ID,
+        name: "Doruk",
+        source_language: "en",
+        original,
+        text: original,
+        target_language: "en",
+        translated: false,
+        ts: Date.now() / 1000,
+      });
+      return true;
+    },
+    [feed],
+  );
+
   return {
     status: state.status,
     selfId: state.selfId,
@@ -88,6 +112,9 @@ export function useDemoRoom(): RoomApi {
     // The scripted demo has no backend: `joined` without `assistant` shows the "needs a key" note.
     assistant: state.assistant,
     ask: useCallback(() => false, []),
+    chat: state.chat,
+    chatLimited: state.chatLimited,
+    sendChat,
     sendUtterance,
     sendPartial: useCallback(() => false, []),
     endMeeting,

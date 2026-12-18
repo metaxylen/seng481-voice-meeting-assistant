@@ -11,11 +11,13 @@ import {
   buildPartialAudioMessage,
   buildLeaveMessage,
   buildRtcMessage,
+  buildChatMessage,
   buildMicMessage,
   buildTtsMessage,
   buildSpeakingMessage,
   buildUtteranceMessage,
   parseServerMessage,
+  type ChatServerMessage,
   type ErrorMessage,
   type ParticipantInfo,
   type SummaryMessage,
@@ -71,6 +73,12 @@ export type RoomApi = {
   startedAt: number | null;
   /** Ask the meeting; false when the socket is not open. The answer lands in `assistant`. */
   ask(question: string): boolean;
+  /** Text chat (T-60): every message in your language, oldest first. */
+  chat: ChatServerMessage[];
+  /** Goes up each time the server refused a chat message for the rate limit. */
+  chatLimited: number;
+  /** Send a chat message in your language; false when the socket is not open. */
+  sendChat(text: string): boolean;
   /**
    * Returns the utterance id, or null when the socket is not open (a local error is shown).
    * Pass the id the partials of this sentence used, so the final caption replaces them.
@@ -253,6 +261,8 @@ export function useRoomSocket(info: JoinInfo | null): RoomApi {
     [send],
   );
 
+  const sendChat = useCallback((text: string): boolean => send(buildChatMessage(text)), [send]);
+
   const endMeeting = useCallback(() => {
     send(buildEndMeetingMessage());
   }, [send]);
@@ -321,6 +331,9 @@ export function useRoomSocket(info: JoinInfo | null): RoomApi {
     mics: state.mics,
     assistant: state.assistant,
     ask,
+    chat: state.chat,
+    chatLimited: state.chatLimited,
+    sendChat,
     sendUtterance,
     sendPartial,
     endMeeting,

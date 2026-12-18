@@ -1,5 +1,7 @@
 import { addAnswer, addQuestion, initialAssistantState, type AssistantState } from "@/lib/assistant";
+import { appendChat } from "@/lib/chat";
 import type {
+  ChatServerMessage,
   ErrorMessage,
   ParticipantInfo,
   ServerMessage,
@@ -83,6 +85,10 @@ export type RoomState = {
   cameras: string[];
   /** Who has their microphone on, as each person reported it; a missing id means unknown. */
   mics: Record<string, boolean>;
+  /** Text chat (T-60), oldest first, each message already in your language. */
+  chat: ChatServerMessage[];
+  /** Counts the server's `chat_limit` refusals, so the chat panel can show its note each time. */
+  chatLimited: number;
 };
 
 export type RoomAction =
@@ -111,6 +117,8 @@ export const initialRoomState: RoomState = {
   startedAt: null,
   cameras: [],
   mics: {},
+  chat: [],
+  chatLimited: 0,
 };
 
 const keepPresent = (speakers: SpeakerActivity[], participants: ParticipantInfo[]) =>
@@ -206,6 +214,8 @@ export function roomReducer(state: RoomState, action: RoomAction): RoomState {
         // A new join: the server sends the cameras already on right after `participants`.
         cameras: [],
         mics: {},
+        // The server sends the chat history right after joining; ids restart with a new room.
+        chat: [],
       };
     case "participants":
       return {
@@ -316,7 +326,12 @@ export function roomReducer(state: RoomState, action: RoomAction): RoomState {
     case "audience":
     case "reaction":
       return state; // audience counts and reactions are for the stage and phone pages (viewerState.ts)
+    case "chat":
+      if (state.ended) return state;
+      return { ...state, chat: appendChat(state.chat, msg) };
     case "error":
+      // Too many chat messages: a calm note in the chat panel, not the red banner (T-60).
+      if (msg.code === "chat_limit") return { ...state, chatLimited: state.chatLimited + 1 };
       return { ...state, error: msg };
   }
 }

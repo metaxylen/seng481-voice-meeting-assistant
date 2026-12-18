@@ -134,3 +134,10 @@ export const MicOffIcon = ({ className = "size-5" }: P) => (
     <path d="M7.5 6.7V5a2.5 2.5 0 0 1 4.6-1.3" />
   </svg>
 );
+
+export const ChatIcon = ({ className = "size-6" }: P) => (
+  <svg {...base} className={className}>
+    <path d="M4 4.5h12a1.5 1.5 0 0 1 1.5 1.5v6.5A1.5 1.5 0 0 1 16 14H9l-4 3v-3H4a1.5 1.5 0 0 1-1.5-1.5V6A1.5 1.5 0 0 1 4 4.5Z" />
+    <path d="M6.5 8.5h7M6.5 11h4" />
+  </svg>
+);

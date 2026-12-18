@@ -147,6 +147,24 @@ export type MicStatusMessage = {
   on: boolean;
 };
 
+/**
+ * One chat message for you (T-60): `text` is in your language (`target_language`); `original` is
+ * what the sender typed. `translated: false` means `text` is the original (same language, or the
+ * translation failed).
+ */
+export type ChatServerMessage = {
+  type: "chat";
+  id: string;
+  participant_id: string;
+  name: string;
+  source_language: string;
+  original: string;
+  text: string;
+  target_language: string;
+  translated: boolean;
+  ts: number;
+};
+
 /** WebRTC signaling relayed from one participant (`from`) to you only (T-49). */
 /** `channel: "voice"` marks the live-voice connection between speakers; missing means camera video. */
 export type RtcOfferMessage = { type: "rtc_offer"; from: string; sdp: string; channel?: "voice" };
@@ -180,6 +198,7 @@ export type ServerMessage =
   | ReactionMessage
   | CameraMessage
   | MicStatusMessage
+  | ChatServerMessage
   | RtcOfferMessage
   | RtcAnswerMessage
   | RtcIceMessage
@@ -252,6 +271,17 @@ const FIELD_CHECKS: Record<string, Record<string, (v: unknown) => boolean>> = {
   reaction: { counts: isCountMap },
   camera: { participant_id: isStr, on: isBool },
   mic: { participant_id: isStr, on: isBool },
+  chat: {
+    id: isStr,
+    participant_id: isStr,
+    name: isStr,
+    source_language: isStr,
+    original: isStr,
+    text: isStr,
+    target_language: isStr,
+    translated: isBool,
+    ts: isNum,
+  },
   rtc_offer: { from: isStr, sdp: isStr },
   rtc_answer: { from: isStr, sdp: isStr },
   rtc_ice: { from: isStr, candidate: isPlainObj },
@@ -369,6 +399,11 @@ export function buildAskMessage(questionId: string, question: string): string {
 /** Tell the room my camera is on or off (T-49). */
 export function buildCameraMessage(on: boolean): string {
   return JSON.stringify({ type: "camera", on });
+}
+
+/** A chat message in my own language (T-60); the server translates it for everyone else. */
+export function buildChatMessage(text: string): string {
+  return JSON.stringify({ type: "chat", text: text.trim() });
 }
 
 /** Tell the room my microphone is on (hands-free listening) or off. */

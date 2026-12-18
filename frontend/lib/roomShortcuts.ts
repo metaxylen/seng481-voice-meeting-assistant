@@ -1,7 +1,7 @@
 /** Pure key-handling rules for the room's keyboard shortcuts (kept out of the component to test them). */
 
-export type ShortcutAction = "shortcuts" | "zen" | "transcript" | "assistant" | "original" | "camera" | "people";
-export type Layer = "end" | "shortcuts" | "people" | "assistant" | "transcript" | "cameraNote";
+export type ShortcutAction = "shortcuts" | "zen" | "transcript" | "assistant" | "original" | "camera" | "people" | "chat";
+export type Layer = "end" | "shortcuts" | "people" | "chat" | "assistant" | "transcript" | "cameraNote";
 
 type Closest = { closest?: (selector: string) => unknown };
 
@@ -45,6 +45,8 @@ export function resolveShortcut(input: KeyInput): ShortcutAction | null {
       return "camera";
     case "p":
       return "people";
+    case "c":
+      return "chat";
     default:
       return null;
   }
@@ -55,6 +57,6 @@ export function resolveShortcut(input: KeyInput): ShortcutAction | null {
  * the side panels, then the camera note.
  */
 export function topmostLayer(open: Record<Layer, boolean>): Layer | null {
-  const order: Layer[] = ["end", "shortcuts", "people", "assistant", "transcript", "cameraNote"];
+  const order: Layer[] = ["end", "shortcuts", "people", "chat", "assistant", "transcript", "cameraNote"];
   return order.find((layer) => open[layer]) ?? null;
 }

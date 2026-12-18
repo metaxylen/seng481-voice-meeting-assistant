@@ -5,13 +5,14 @@ import re
 import threading
 import time
 from collections import Counter
+from collections.abc import Sequence
 from concurrent.futures import Future, ThreadPoolExecutor
 from concurrent.futures import TimeoutError as FutureTimeout
 from dataclasses import dataclass
 
 from app.config import Settings
 from app.languages import LANGUAGES
-from app.rooms import TranscriptEntry
+from app.rooms import ChatEntry, TranscriptEntry
 
 logger = logging.getLogger(__name__)
 
@@ -210,14 +211,27 @@ def _use_gemini(settings: Settings) -> bool:
     )
 
 
-def summarize_meeting(
-    entries: list[TranscriptEntry], language: str, settings: Settings
-) -> SummaryResult:
-    if not entries:
-        return SummaryResult(NO_SPEECH_TEXT, [], "extractive")
-    lines = [
-        f"{e.speaker_name}: {e.translations.get(language, e.source_text)}" for e in entries
+def summary_lines(
+    entries: list[TranscriptEntry], language: str, chat: Sequence[ChatEntry] = ()
+) -> list[str]:
+    """What the summary reads: captions and chat (T-60) in time order, in `language`."""
+    rows = [(e.ts, f"{e.speaker_name}: {e.translations.get(language, e.source_text)}") for e in entries]
+    rows += [
+        (c.ts, f"{c.name} (chat): {c.translations.get(language, c.original)}") for c in chat
     ]
+    rows.sort(key=lambda row: row[0])
+    return [line for _, line in rows]
+
+
+def summarize_meeting(
+    entries: list[TranscriptEntry],
+    language: str,
+    settings: Settings,
+    chat: Sequence[ChatEntry] = (),
+) -> SummaryResult:
+    if not entries and not chat:
+        return SummaryResult(NO_SPEECH_TEXT, [], "extractive")
+    lines = summary_lines(entries, language, chat)
     reason = "ai_off"
     if _use_gemini(settings):
         try:
