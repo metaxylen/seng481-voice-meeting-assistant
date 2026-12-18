@@ -11,7 +11,8 @@
   --px: calc(min(100vw, 177.78vh) / 1920);
   position: relative;
   display: grid;
-  grid-template-rows: auto minmax(0, 1fr) auto;
+  /* header, speaker video (a zero-height row until a video plays), captions, footer */
+  grid-template-rows: auto auto minmax(0, 1fr) auto;
   height: 100dvh;
   overflow: hidden;
   padding: calc(40 * var(--px)) calc(72 * var(--px)) calc(44 * var(--px));
@@ -21,6 +22,10 @@
     var(--page);
   color: var(--fg);
 }
+.stage > .st-top { grid-row: 1; }
+.stage > .st-video { grid-row: 2; }
+.stage > .st-main { grid-row: 3; }
+.stage > .st-bottom { grid-row: 4; }
 .st-glow {
   position: absolute;
   inset: 0;
@@ -225,6 +230,38 @@
 .st-item[data-tier="3"] .st-text {
   font-size: calc(56 * var(--px));
 }
+/* Fit (T-51): the stage shrinks a live caption that would not fit, by --st-fit. */
+.st-item[data-role="live"] .st-text {
+  font-size: calc(68 * var(--px) * var(--st-fit, 1));
+  transition: none; /* the fit measures the new size at once */
+}
+.st-item[data-role="live"][data-tier="2"] .st-text {
+  font-size: calc(60 * var(--px) * var(--st-fit, 1));
+}
+.st-item[data-role="live"][data-tier="3"] .st-text {
+  font-size: calc(56 * var(--px) * var(--st-fit, 1));
+}
+/* History lines give way before the live caption does. */
+.st-item[data-role="hist"] {
+  flex-shrink: 1;
+  min-height: 0;
+  overflow: hidden;
+}
+.st-item[data-role="live"] {
+  flex-shrink: 0;
+}
+.st-pair-off {
+  margin-left: calc(2 * var(--px));
+  padding-left: calc(14 * var(--px));
+  border-left: 1px solid var(--line);
+  color: var(--muted);
+  font-weight: 600;
+}
+.st-pair-off ~ .st-pair-off {
+  margin-left: 0;
+  border-left: 0;
+  padding-left: 0;
+}
 .st-item[data-role="hist"] .st-text {
   font-size: calc(32 * var(--px));
   font-weight: 500;
@@ -240,7 +277,7 @@
   display: flex;
   align-items: center;
   gap: calc(16 * var(--px));
-  margin-top: calc(26 * var(--px));
+  margin-top: calc(16 * var(--px));
   font-size: calc(22 * var(--px));
   font-weight: 600;
   letter-spacing: 0.12em;
@@ -516,6 +553,216 @@
   100% { transform: translateY(calc(-60 * var(--px))) scale(0.96); opacity: 0; }
 }
 
+/* ---- speaker video above the captions (T-51) ----
+   A 16:9 box in its own grid row between the header and the captions. The row has no height
+   until a video has played, so a room without cameras looks exactly as before. The box is
+   centred in the free middle of the header band (the room name sits left, the language switch
+   right), so it costs only a little height and the giant captions keep the rest of the
+   screen at the same size as without video. */
+.stage {
+  --st-fade: 250ms;
+  --st-head: calc(48 * var(--px)); /* the header band the box rises into */
+  --st-vh: min(calc(296 * var(--px)), 31vh);
+}
+/* The QR tile scales with the screen like everything else (200 px at 1080p), so a 720p
+   projector keeps the same proportions and the captions keep their room. */
+.stage .st-join .join-qr {
+  width: calc(200 * var(--px)) !important;
+}
+.stage .st-join .join-qr-tile {
+  width: calc(200 * var(--px));
+  height: calc(200 * var(--px));
+}
+.stage:has(.st-video[data-shown="true"]) .st-main {
+  mask-image: linear-gradient(to bottom, transparent 0, #000 calc(40 * var(--px)));
+}
+.stage:has(.st-video[data-shown="true"]) .st-room {
+  max-width: calc(420 * var(--px));
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.stage .st-video {
+  position: relative;
+  justify-self: center;
+  z-index: 1;
+  height: var(--st-vh);
+  aspect-ratio: 16 / 9;
+  margin: calc(-1 * var(--st-head)) 0 calc(26 * var(--px));
+  border-radius: calc(22 * var(--px));
+  border: 1px solid var(--line);
+  background: #101113;
+  overflow: hidden;
+  isolation: isolate;
+  box-shadow:
+    0 calc(36 * var(--px)) calc(80 * var(--px)) calc(-34 * var(--px)) rgb(0 0 0 / 0.85),
+    0 0 0 1px rgb(255 255 255 / 0.03);
+  animation: st-vbox-in 360ms cubic-bezier(0.2, 0.7, 0.2, 1) both;
+}
+/* Loading out of sight: the first frame must play before the box takes any room. */
+.stage .st-video[data-shown="false"] {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 2px;
+  height: 2px;
+  margin: 0;
+  opacity: 0;
+  border: 0;
+  box-shadow: none;
+  pointer-events: none;
+  animation: none;
+}
+.stage .st-vlayer {
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  transition: opacity var(--st-fade) ease;
+}
+.stage .st-vlayer[data-role="front"] {
+  z-index: 2;
+  opacity: 1;
+}
+.stage .st-vlayer[data-role="leaving"] {
+  z-index: 1;
+  opacity: 1;
+}
+.stage .st-vlayer[data-role="leaving"][data-out="true"] {
+  z-index: 2;
+  opacity: 0;
+}
+.stage .st-vlayer[data-role="loading"] {
+  z-index: 3;
+}
+.stage .st-vvideo {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover; /* a 16:9 box filled edge to edge: no black bars on a projector */
+  background: #101113;
+}
+.stage .st-vshade {
+  position: absolute;
+  inset: 0;
+  background:
+    linear-gradient(to top, rgb(8 9 10 / 0.78) 0, rgb(8 9 10 / 0.35) 24%, transparent 46%),
+    radial-gradient(120% 100% at 50% 40%, transparent 62%, rgb(0 0 0 / 0.28));
+  pointer-events: none;
+}
+/* The ring in the speaker's tint, the same colour as their name in the captions. */
+.stage .st-vlayer::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  box-shadow:
+    inset 0 0 0 calc(4 * var(--px)) var(--tint, var(--amber)),
+    inset 0 0 calc(34 * var(--px)) color-mix(in srgb, var(--tint, var(--amber)) 30%, transparent);
+  pointer-events: none;
+}
+.stage .st-vlabel {
+  position: absolute;
+  left: calc(26 * var(--px));
+  bottom: calc(20 * var(--px));
+  right: calc(26 * var(--px));
+  display: flex;
+  align-items: center;
+  gap: calc(14 * var(--px));
+  min-width: 0;
+  color: var(--fg);
+}
+.stage .st-vname {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: calc(32 * var(--px));
+  font-weight: 650;
+  letter-spacing: -0.01em;
+  text-shadow: 0 1px calc(6 * var(--px)) rgb(0 0 0 / 0.7);
+}
+.stage .st-vlang {
+  flex-shrink: 0;
+  padding: calc(2 * var(--px)) calc(10 * var(--px));
+  border-radius: calc(8 * var(--px));
+  background: rgb(255 255 255 / 0.16);
+  font-size: calc(19 * var(--px));
+  font-weight: 700;
+  letter-spacing: 0.06em;
+}
+.stage .st-vlang:empty {
+  display: none;
+}
+.stage .st-vlive {
+  flex-shrink: 0;
+  width: calc(14 * var(--px));
+  height: calc(14 * var(--px));
+  border-radius: 999px;
+  background: var(--amber);
+  box-shadow: 0 0 calc(12 * var(--px)) rgb(242 170 60 / 0.8);
+  animation: st-blink 1.8s ease-in-out infinite;
+}
+@keyframes st-vbox-in {
+  from { opacity: 0; transform: translateY(calc(-10 * var(--px))) scale(0.97); }
+}
+/* A small projector (1280x720 and below): a smaller box, the captions keep their room. */
+@media (max-height: 699px) {
+  .stage {
+    --st-vh: min(30vh, 18rem);
+  }
+}
+
+/* ---- a phone or a narrow window (T-51) ----
+   The projector design is scaled by --px = width / 1920, which is far too small below 700 px.
+   Here the page scales from 760 px, the two languages stack, and the QR card (useless on the
+   device that shows it) gives way to the audience counter. */
+@media (max-width: 700px) {
+  .stage {
+    --px: calc(100vw / 760);
+    --st-vh: calc(220 * var(--px));
+    padding: calc(28 * var(--px)) calc(34 * var(--px)) calc(30 * var(--px));
+  }
+  .stage .st-main {
+    padding-right: 0;
+  }
+  .stage .st-cols {
+    grid-template-columns: minmax(0, 1fr);
+    gap: calc(22 * var(--px));
+  }
+  .stage .st-col + .st-col::before {
+    display: none;
+  }
+  .stage .st-join {
+    display: none;
+  }
+  .stage .st-bottom {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .stage .st-audience {
+    padding-bottom: 0;
+  }
+  .stage .st-count {
+    font-size: calc(30 * var(--px));
+  }
+  .stage .st-num {
+    font-size: calc(48 * var(--px));
+  }
+  .stage .st-video {
+    width: 100%;
+    height: auto;
+    aspect-ratio: 16 / 9;
+    --st-head: calc(0 * var(--px));
+    margin: calc(14 * var(--px)) 0;
+  }
+  .stage .st-room {
+    max-width: 40vw;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+}
+
 /* Reduced motion: lines appear in place, nothing slides, floats or pulses. */
 @media (prefers-reduced-motion: reduce) {
   .st-item,
@@ -528,9 +775,24 @@
   .st-text {
     transition: none;
   }
+  .stage .st-video,
+  .stage .st-vlive {
+    animation: none;
+  }
+  .stage .st-vlayer {
+    transition: none;
+  }
   .st-bars i {
     transform: scaleY(0.6);
   }
+}
+/* The same, when the page itself asks for it (data-reduced comes from the media query too). */
+.stage[data-reduced="true"] .st-vlayer {
+  transition: none;
+}
+.stage[data-reduced="true"] .st-video,
+.stage[data-reduced="true"] .st-vlive {
+  animation: none;
 }
 
 /* =====================================================================
