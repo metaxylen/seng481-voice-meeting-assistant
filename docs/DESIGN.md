@@ -260,7 +260,7 @@ Backend variables are read in `backend/app/config.py` (`Settings`) from the proc
 | `BACKEND_HOST` | `127.0.0.1` | uvicorn bind address |
 | `BACKEND_PORT` | `8000` | uvicorn port |
 | `ALLOWED_ORIGINS` | `http://localhost:3000` | CORS origins, comma separated |
-| `SUPPORTED_LANGUAGES` | `tr,en,de` | Enabled language codes. Must contain every language the join form offers (`frontend/lib/languages.ts`); a test fails when the two drift |
+| `SUPPORTED_LANGUAGES` | `tr,en,de,es,fr` | Enabled language codes. Must contain every language the join form offers (`frontend/lib/languages.ts`); a test fails when the two drift |
 | `MAX_PARTICIPANTS` | `6` | Per room |
 | `MAX_VIEWERS` | `300` | Audience viewers per room (the stage is not counted); the next phone gets `room_full_viewers` |
 | `MAX_CAMERAS` | `4` | Cameras on at once per room (minimum 1, T-49); the next `camera` `on: true` gets `camera_limit` |
