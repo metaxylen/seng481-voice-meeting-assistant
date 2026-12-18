@@ -11,7 +11,6 @@ from app.demo import replay
 from app.main import create_app
 from app.services import build_services
 
-
 _RealRecording = replay.Recording  # the fixture below swaps in a fast copy
 
 
