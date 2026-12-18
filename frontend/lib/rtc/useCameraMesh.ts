@@ -4,6 +4,7 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { TURN_CREDENTIAL, TURN_URL, TURN_USERNAME } from "@/lib/config";
+import { visibleCameraStatus } from "@/lib/rtc/cameraLimit";
 import { cameraError, cameraSupported, openCamera, statusForError, stopStream } from "@/lib/rtc/camera";
 import type {
   CameraError,
@@ -296,14 +297,17 @@ export const useCameraMesh: UseCameraMesh = (room: CameraRoomInput, options = {}
   const debug = useCallback(() => holder.debug(), [holder]);
   const peerStates = usePeerStatesForSocket(snapshot.peerStates, room.status === "open");
 
-  const shownStatus: CameraStatus = ended && (status === "on" || status === "starting") ? "off" : status;
   const others = camera.cameras.filter((id) => id !== selfId).length;
-  const roomFull = shownStatus === "limit" && limitCount !== null && others >= limitCount;
+  // "limit" ends by itself when another camera turns off (no press needed).
+  const liveStatus = visibleCameraStatus(status, limitCount, others);
+  const shownStatus: CameraStatus = ended && (liveStatus === "on" || liveStatus === "starting") ? "off" : liveStatus;
+  const roomFull = shownStatus === "limit";
+  const shownError = ended || (status === "limit" && !roomFull) ? null : error;
 
   return useMemo<CameraMesh>(
     () => ({
       status: shownStatus,
-      error: ended ? null : error,
+      error: shownError,
       localStream: shownStatus === "on" ? localStream : null,
       remoteStreams: snapshot.remoteStreams,
       peerStates,
@@ -319,8 +323,7 @@ export const useCameraMesh: UseCameraMesh = (room: CameraRoomInput, options = {}
     }),
     [
       shownStatus,
-      ended,
-      error,
+      shownError,
       localStream,
       snapshot.remoteStreams,
       peerStates,
