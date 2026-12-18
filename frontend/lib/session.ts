@@ -3,6 +3,10 @@ export type JoinInfo = {
   name: string;
   language: string;
   tts: boolean;
+  /** Ready page choice (T-57): the room starts with the camera on. Missing means off. */
+  camera?: boolean;
+  /** Ready page choice (T-57): the room starts with the hands-free mic listening. Missing means on. */
+  mic?: boolean;
 };
 
 /** The recorded demo meeting (backend DEMO_ROOM_ID default). */
@@ -51,6 +55,8 @@ export function parseJoinInfo(raw: string): JoinInfo | null {
         name: v.name,
         language: v.language,
         tts: v.tts === true,
+        camera: v.camera === true,
+        mic: v.mic !== false,
       };
     }
     return null;

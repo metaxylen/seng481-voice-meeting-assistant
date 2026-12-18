@@ -117,6 +117,16 @@ describe("no camera code outside the rooms", () => {
     }
   });
 
+  it.each(["components/ListenScreen.tsx", "components/StageScreen.tsx"])(
+    "%s does not load the ready page's camera preview (T-57)",
+    (file) => {
+      const closure = importClosure([file]);
+      expect(closure).not.toContain("components/LobbyPreview.tsx");
+      expect(closure).not.toContain("lib/useLobbyPreview.ts");
+      expect(source(file)).not.toMatch(/LobbyPreview|useLobbyPreview/);
+    },
+  );
+
   it("the microphone hook knows nothing about video", () => {
     expect(source("lib/useHandsFreeMic.ts")).not.toContain("video");
   });

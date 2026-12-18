@@ -71,6 +71,8 @@ function LiveRoom({
       selfId={room.selfId}
       language={info.language}
       tts={info.tts}
+      startCamera={info.camera === true}
+      startMic={info.mic === true}
     />
   );
 }
@@ -101,6 +103,9 @@ export function RoomClient() {
       name: p.name ?? stored?.name ?? guestName(rand),
       language: p.lang ?? stored?.language ?? pickLanguage(navigator.languages ?? [navigator.language]),
       tts: stored?.tts ?? true,
+      // No ready page on a direct link: the room starts as before, camera and mic off until tapped.
+      camera: false,
+      mic: false,
     } satisfies JoinInfo;
   }, [raw, demo, stored, roomId, seed, attempt]);
   const info = direct ?? stored;

@@ -1,0 +1,175 @@
+/*
+  Ready page camera and mic preview (T-57). Scoped under .ready-page.
+  The box is 16:9 and full width of its column (the whole screen width at 390 px). The toggles
+  borrow the room dock's round button look (cinema.css .dock-btn), redrawn here because the
+  ready page does not load the room's styles.
+*/
+
+.ready-page .lobby-col {
+  display: grid;
+  min-width: 0;
+  gap: 1rem;
+  align-content: start;
+}
+
+.ready-page .lobby {
+  display: grid;
+  gap: 0.75rem;
+}
+
+.ready-page .lobby-box {
+  position: relative;
+  overflow: hidden;
+  aspect-ratio: 16 / 9;
+  width: 100%;
+  border: 1px solid var(--line);
+  border-radius: 1.25rem;
+  background: radial-gradient(120% 120% at 50% 0%, rgb(54 56 60 / 0.9), rgb(22 23 24));
+  box-shadow: 0 24px 60px -34px rgb(0 0 0 / 0.8);
+}
+
+.ready-page .lobby-video {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  /* A mirror for you only: what the room receives is not flipped. */
+  transform: scaleX(-1);
+}
+
+.ready-page .lobby-video[hidden] {
+  display: none;
+}
+
+.ready-page .lobby-off {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 0.75rem;
+}
+
+.ready-page .lobby-avatar {
+  width: 4.5rem;
+  height: 4.5rem;
+  font-size: 1.5rem;
+}
+
+.ready-page .lobby-status {
+  color: var(--muted);
+  font-size: 0.9375rem;
+}
+
+.ready-page .lobby-name {
+  position: absolute;
+  left: 0.75rem;
+  bottom: 0.75rem;
+  max-width: calc(100% - 1.5rem);
+  overflow: hidden;
+  border-radius: 9999px;
+  background: rgb(22 23 24 / 0.7);
+  padding: 0.25rem 0.75rem;
+  color: var(--fg);
+  font-size: 0.875rem;
+  font-weight: 600;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  backdrop-filter: blur(8px);
+}
+
+.ready-page .lobby-controls {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 0.75rem 1.5rem;
+}
+
+.ready-page .lobby-control {
+  display: flex;
+  align-items: center;
+  gap: 0.625rem;
+}
+
+.ready-page .lobby-btn {
+  display: flex;
+  width: 3rem;
+  height: 3rem;
+  flex-shrink: 0;
+  align-items: center;
+  justify-content: center;
+  border-radius: 9999px;
+  background: rgb(242 121 108 / 0.9);
+  color: var(--page);
+  transition:
+    background-color 160ms,
+    color 160ms,
+    transform 160ms;
+}
+
+.ready-page .lobby-btn[aria-pressed="true"] {
+  background: rgb(255 255 255 / 0.9);
+  color: var(--page);
+}
+
+.ready-page .lobby-btn:hover:not(:disabled) {
+  filter: brightness(1.08);
+}
+
+.ready-page .lobby-btn:active:not(:disabled) {
+  transform: scale(0.94);
+}
+
+.ready-page .lobby-btn:disabled {
+  cursor: not-allowed;
+  background: rgb(255 255 255 / 0.06);
+  color: var(--muted);
+}
+
+.ready-page .lobby-btn:focus-visible {
+  outline: 2px solid var(--amber);
+  outline-offset: 3px;
+}
+
+.ready-page .lobby-label {
+  min-width: 4.5rem;
+  color: var(--soft);
+  font-size: 0.9375rem;
+  font-weight: 600;
+}
+
+.ready-page .lobby-bars {
+  display: flex;
+  height: 1.25rem;
+  align-items: flex-end;
+  gap: 3px;
+}
+
+.ready-page .lobby-bar {
+  width: 4px;
+  border-radius: 2px;
+  background: rgb(255 255 255 / 0.14);
+  transition: background-color 80ms;
+}
+
+.ready-page .lobby-bar[data-on="true"] {
+  background: var(--mint);
+}
+
+.ready-page .lobby-note {
+  border-radius: 0.75rem;
+  background: rgb(242 170 60 / 0.1);
+  padding: 0.5rem 0.875rem;
+  color: var(--sand);
+  font-size: 0.9375rem;
+  text-align: center;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ready-page .lobby-btn,
+  .ready-page .lobby-bar {
+    transition: none;
+  }
+}

@@ -224,6 +224,8 @@ export function RoomScreen({
   demo,
   language,
   tts = false,
+  startCamera = false,
+  startMic = false,
   speakingIds,
 }: {
   roomId: string;
@@ -233,6 +235,9 @@ export function RoomScreen({
   language: string;
   /** The participant ticked "Read translations aloud" on the join form. */
   tts?: boolean;
+  /** The ready page's choice (T-57): open the camera / start listening once the room is joined. */
+  startCamera?: boolean;
+  startMic?: boolean;
   /**
    * Who is talking right now, by participant id. Leave it out: the room builds it from the real
    * `speaking` events and your mic (`lib/useSpeakingIds.ts`). Pass a set to force one (tests).
@@ -271,6 +276,8 @@ export function RoomScreen({
       demo={demo}
       language={language}
       readAloud={readAloud}
+      startCamera={startCamera}
+      startMic={startMic}
       speakingOverride={speakingIds}
     />
   );
@@ -473,6 +480,8 @@ function CinemaRoom({
   demo,
   language,
   readAloud,
+  startCamera = false,
+  startMic = false,
   speakingOverride,
 }: {
   roomId: string;
@@ -481,6 +490,8 @@ function CinemaRoom({
   demo?: boolean;
   language: string;
   readAloud: ReadAloud;
+  startCamera?: boolean;
+  startMic?: boolean;
   speakingOverride?: ReadonlySet<string>;
 }) {
   const router = useRouter();
@@ -570,6 +581,18 @@ function CinemaRoom({
     }
     void toggleCamera();
   }, [cameraModel.problem, cameraModel.action, retryCamera, toggleCamera]);
+
+  // The ready page's choice (T-57), applied once, the first time the room is joined: the same
+  // start paths as the dock buttons, so nothing about the camera or the mic is duplicated here.
+  const appliedLobbyChoice = useRef(false);
+  const { toggle: toggleMic, phase: micPhase } = mic;
+  const { start: startCameraNow, status: cameraStatus } = camera;
+  useEffect(() => {
+    if (appliedLobbyChoice.current || !open || !selfId) return;
+    appliedLobbyChoice.current = true;
+    if (startMic && micPhase === "off") toggleMic();
+    if (startCamera && cameraStatus === "off") void startCameraNow();
+  }, [open, selfId, startMic, startCamera, micPhase, cameraStatus, toggleMic, startCameraNow]);
 
   // Tell the room when your mic hears you (T-42). Only real changes are sent.
   const sentSpeaking = useRef(false);
