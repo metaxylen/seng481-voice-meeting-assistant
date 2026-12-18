@@ -23,6 +23,7 @@ import { TINT_VAR } from "@/components/cinema/tint";
 import "@/app/cinema.css";
 import "@/app/camera.css";
 import { blobToBase64 } from "@/lib/audio";
+import { DEMO_ROOM_ID } from "@/lib/session";
 import { AudioQueue, createAudioPlayer, pendingClips, toDataUrl, unlockAudio } from "@/lib/audioQueue";
 import { hasFreshNotes } from "@/lib/assistant";
 import { useAssistantMinimised, useCardLayout } from "@/lib/useAssistantCard";
@@ -95,6 +96,13 @@ function useReadAloud(room: RoomApi, initial: boolean) {
       queueRef.current?.clear();
       player.stop();
     };
+  }, []);
+
+  // Direct-join visitors start with read-aloud on: their first click anywhere unlocks audio.
+  useEffect(() => {
+    const unlock = () => unlockAudio();
+    window.addEventListener("pointerdown", unlock, { once: true });
+    return () => window.removeEventListener("pointerdown", unlock);
   }, []);
 
   useEffect(() => {
@@ -779,7 +787,7 @@ function CinemaRoom({
           onZenMode={() => setZenMode((v) => !v)}
           onShortcuts={() => setShortcutsOpen(true)}
           onEnd={() => setEndOpen(true)}
-          endDisabled={!open}
+          endDisabled={!open || roomId === DEMO_ROOM_ID}
         />
         <MicStatus mic={mic} disabled={!open} />
       </div>

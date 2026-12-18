@@ -178,6 +178,9 @@ class RoomManager:
     def get(self, room_id: str) -> Room | None:
         return self._rooms.get(room_id)
 
+    def delete(self, room_id: str) -> None:
+        self._rooms.pop(room_id, None)
+
     def delete_if_empty(self, room_id: str) -> None:
         room = self._rooms.get(room_id)
         if room is not None and not room.participants and not room.entries:

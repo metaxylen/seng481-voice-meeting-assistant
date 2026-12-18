@@ -138,8 +138,8 @@ async def _announce_participants(room: Room) -> None:
 
 async def _end_meeting(room: Room, requester: Participant, services: Services) -> None:
     """Mark the room ended, tell everyone, then send each participant a summary in their language."""
-    if room.ended:
-        return
+    if room.ended or room.room_id == services.settings.demo_room_id:
+        return  # the shared demo room is never ended: one click would lock it for everyone
     room.ended = True
     room.touch()
     await room.broadcast(to_json(MeetingEndedMessage()))
@@ -248,6 +248,10 @@ async def _handle_join(websocket: WebSocket, services: Services, msg: JoinMessag
 
     rooms.cleanup_expired(time.time(), settings.room_ttl_minutes)
     room = rooms.get_or_create(msg.room_id)
+    if room.ended and not room.participants:
+        # Everyone left the ended meeting: the same room name starts a fresh meeting.
+        rooms.delete(msg.room_id)
+        room = rooms.get_or_create(msg.room_id)
     if services.demo is not None:
         services.demo.prepare(room)  # the saved demo meeting seats its virtual speakers
     try:
