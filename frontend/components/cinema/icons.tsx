@@ -56,6 +56,16 @@ export const SpeakerIcon = ({ muted, className = "size-6" }: P & { muted: boolea
   </svg>
 );
 
+/** "Hear voices": headphones, slashed when the other speakers are muted. */
+export const VoicesIcon = ({ muted, className = "size-5" }: P & { muted: boolean }) => (
+  <svg {...base} className={className}>
+    <path d="M4 12v-1.5a6 6 0 0 1 12 0V12" />
+    <rect x="3" y="11.5" width="3.5" height="5" rx="1.2" />
+    <rect x="13.5" y="11.5" width="3.5" height="5" rx="1.2" />
+    {muted ? <path d="M3 3l14 14" /> : null}
+  </svg>
+);
+
 export const SearchIcon = ({ className = "size-5" }: P) => (
   <svg {...base} className={className}>
     <circle cx="9" cy="9" r="5.5" />

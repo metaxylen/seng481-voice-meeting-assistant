@@ -15,7 +15,8 @@ import { ControlDock } from "@/components/cinema/ControlDock";
 import { EndDialog } from "@/components/cinema/EndDialog";
 import { LiveStatusPill } from "@/components/cinema/LiveStatusPill";
 import { ShortcutsModal } from "@/components/cinema/ShortcutsModal";
-import { CheckIcon, LinkIcon, PeopleIcon, SpeakerIcon } from "@/components/cinema/icons";
+import { CheckIcon, LinkIcon, PeopleIcon, SpeakerIcon, VoicesIcon } from "@/components/cinema/icons";
+import { VoiceAudio } from "@/components/VoiceAudio";
 import { PeopleRow } from "@/components/cinema/PeopleRow";
 import { TranscriptDrawer } from "@/components/cinema/TranscriptDrawer";
 import { VideoGrid } from "@/components/cinema/VideoGrid";
@@ -39,6 +40,7 @@ import { buildTranscriptUrl } from "@/lib/transcriptUrl";
 import { isInteractiveTarget, resolveShortcut, topmostLayer } from "@/lib/roomShortcuts";
 import type { CameraStatus } from "@/lib/rtc/contract";
 import { useRoomCamera, useRoomCameraPeople } from "@/lib/rtc/cameraProvider";
+import { useVoiceMesh } from "@/lib/rtc/useVoiceMesh";
 import { useCaptionSize } from "@/lib/useCaptionSize";
 import { useHandsFreeMic } from "@/lib/useHandsFreeMic";
 import type { RecordedAudio } from "@/lib/useRecorder";
@@ -285,6 +287,7 @@ function TopLine({
   onInvite,
   onLeave,
   readAloud,
+  voices,
   isSpeaking,
   startedAt,
 }: {
@@ -300,6 +303,8 @@ function TopLine({
   onLeave: () => void;
   /** The read-aloud button: always there in a live room, on or off (muted). */
   readAloud?: { muted: boolean; toggle: () => void };
+  /** The "Hear voices" switch: the other speakers' live voices (off for in-person demos). */
+  voices?: { hear: boolean; toggle: () => void };
   isSpeaking?: boolean;
 }) {
   const live = status === "open";
@@ -353,6 +358,19 @@ function TopLine({
           <PeopleIcon />
           {people}
         </span>
+        {voices ? (
+          <button
+            type="button"
+            onClick={voices.toggle}
+            aria-pressed={!voices.hear}
+            aria-label={voices.hear ? "Mute other people's voices" : "Hear other people's voices"}
+            title={voices.hear ? "Hear voices: on (tap to mute the other speakers)" : "Hear voices: off"}
+            className="glass flex min-h-11 min-w-11 items-center justify-center gap-1.5 rounded-full px-3 text-sm font-bold text-fg transition-colors hover:bg-white/12 aria-pressed:text-muted"
+          >
+            <VoicesIcon muted={!voices.hear} className="size-5" />
+            <span className="max-lg:sr-only">Hear voices</span>
+          </button>
+        ) : null}
         {readAloud ? (
           <button
             type="button"
@@ -517,6 +535,16 @@ function CinemaRoom({
     ended: room.ended,
     camera: room.camera,
   });
+  // Live voice (remote speakers hear each other): the mic stream is the one the captions use.
+  const [hearVoices, setHearVoices] = useState(true);
+  const voice = useVoiceMesh({
+    selfId: selfId ?? null,
+    participants: room.participants,
+    ended: room.ended,
+    camera: room.camera,
+    micStream: mic.stream,
+    enabled: !demo,
+  });
   const tilePeople = useRoomCameraPeople(room.participants, selfId ?? null);
   const tiles = useMemo(
     () => buildTiles({ participants: tilePeople, selfId, camera, speakingIds: speaking, mics }),
@@ -670,6 +698,7 @@ function CinemaRoom({
           onInvite={onCopyInvite}
           onLeave={room.leave}
           readAloud={demo ? undefined : { muted: readAloud.muted, toggle: readAloud.toggleMute }}
+          voices={demo ? undefined : { hear: hearVoices, toggle: () => setHearVoices((on) => !on) }}
           isSpeaking={speaking.size > 0}
           startedAt={room.startedAt}
         />
@@ -700,6 +729,8 @@ function CinemaRoom({
           </kbd>
         </button>
       )}
+
+      <VoiceAudio streams={voice.remoteStreams} hear={hearVoices} ducked={readAloud.dubbing !== null} />
 
       {!zenMode && showTiles ? <VideoGrid tiles={tiles} onReconnect={camera.reconnectPeer} /> : null}
 

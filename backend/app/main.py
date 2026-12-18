@@ -320,6 +320,7 @@ async def websocket_loop(websocket: WebSocket, services: Services) -> None:
     speaking = _SpeakingRelay()
     asks = AskLimiter()
     rtc = RtcLimiter()
+    voice_rtc = RtcLimiter()
     mics = MicLimiter()
     tasks: set[asyncio.Task] = set()  # keeps utterance tasks referenced until they finish
     test_task: asyncio.Task | None = None  # the pre-join check in flight on this socket
@@ -427,7 +428,7 @@ async def websocket_loop(websocket: WebSocket, services: Services) -> None:
                 if sender is None:
                     return
                 if not room.ended:
-                    await relay_rtc(room, sender, msg, rtc)
+                    await relay_rtc(room, sender, msg, rtc, voice_rtc)
             elif isinstance(msg, PartialAudioMessage):
                 speaker = room.participants.get(participant_id)
                 if speaker is None:

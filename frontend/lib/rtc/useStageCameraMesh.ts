@@ -5,6 +5,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import type { StageCameraInput, StageCameraMesh, UseStageCameraMesh } from "@/lib/rtc/contract";
 import { createCameraMesh } from "@/lib/rtc/mesh";
+import { isVoiceEvent } from "@/lib/rtc/voice";
 import {
   browserMeshDeps,
   createMeshHolder,
@@ -38,7 +39,9 @@ export const useStageCameraMesh: UseStageCameraMesh = (viewer: StageCameraInput,
     });
     holder.set(mesh);
     mesh.setRoster(rosterRef.current);
-    const unsubscribe = subscribe((event) => mesh.handleEvent(event));
+    const unsubscribe = subscribe((event) => {
+      if (!isVoiceEvent(event)) mesh.handleEvent(event);
+    });
     return () => {
       unsubscribe();
       mesh.close();

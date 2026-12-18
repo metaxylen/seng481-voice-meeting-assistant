@@ -101,12 +101,21 @@ async def handle_camera(room: Room, me: Participant, on: bool, max_cameras: int)
     return None
 
 
-async def relay_rtc(room: Room, me: Participant, msg: RtcMessage, limiter: RtcLimiter) -> None:
-    """Pass one signaling message to the participant named in `to`, or drop it silently."""
+async def relay_rtc(
+    room: Room,
+    me: Participant,
+    msg: RtcMessage,
+    limiter: RtcLimiter,
+    voice_limiter: RtcLimiter | None = None,
+) -> None:
+    """Pass one signaling message to the participant named in `to`, or drop it silently.
+
+    Live-voice signaling (`channel: "voice"`) has its own budget so it never starves video.
+    """
     target = room.participants.get(msg.to)
     if target is None or target.participant_id == me.participant_id or not rtc_capable(target):
         return
-    if not limiter.allow():
+    if not (voice_limiter if msg.channel == "voice" and voice_limiter else limiter).allow():
         return
     if isinstance(msg, RtcOfferMessage):
         relayed = RtcOfferRelay(from_id=me.participant_id, sdp=msg.sdp)
@@ -115,8 +124,11 @@ async def relay_rtc(room: Room, me: Participant, msg: RtcMessage, limiter: RtcLi
     else:
         assert isinstance(msg, RtcIceMessage)
         relayed = RtcIceRelay(from_id=me.participant_id, candidate=msg.candidate)
+    payload = to_json(relayed)
+    if msg.channel == "voice":
+        payload["channel"] = "voice"  # video relays stay exactly as before
     try:
-        await target.send(to_json(relayed))
+        await target.send(payload)
     except Exception:  # noqa: BLE001 - the target's own loop notices its closed socket
         room.remove_participant(target.participant_id)
 

@@ -20,13 +20,13 @@ export type PeerState = "connecting" | "connected" | "reconnecting" | "failed";
 /** Messages the camera engine sends to the room socket (wire format, snake_case). */
 export type CameraClientMessage =
   | { type: "camera"; on: boolean }
-  | { type: "rtc_offer" | "rtc_answer"; to: string; sdp: string }
-  | { type: "rtc_ice"; to: string; candidate: RTCIceCandidateInit };
+  | { type: "rtc_offer" | "rtc_answer"; to: string; sdp: string; channel?: "voice" }
+  | { type: "rtc_ice"; to: string; candidate: RTCIceCandidateInit; channel?: "voice" };
 
 /** Messages the room socket hands to the camera engine. `camera` state arrives as `CameraChannel.cameras`. */
 export type RtcServerEvent =
-  | { type: "rtc_offer" | "rtc_answer"; from: string; sdp: string }
-  | { type: "rtc_ice"; from: string; candidate: RTCIceCandidateInit }
+  | { type: "rtc_offer" | "rtc_answer"; from: string; sdp: string; channel?: "voice" }
+  | { type: "rtc_ice"; from: string; candidate: RTCIceCandidateInit; channel?: "voice" }
   | { type: "rtc_close"; participant_id: string }
   /** The server refused your camera because the room already has the maximum number on (error camera_limit). */
   | { type: "camera_limit" };

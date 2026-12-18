@@ -209,6 +209,23 @@ def test_offer_is_relayed_only_to_the_target_with_from(room3):
     sentinel_from(ws["b"], ws["c"], ws["stage"])  # Cem and the stage got nothing before it
 
 
+def test_voice_signaling_keeps_its_channel_and_video_relays_stay_unchanged(room3):
+    ws, ids = room3
+    ws["a"].send_json({**offer(ids["b"]), "channel": "voice"})
+    assert next_real(ws["b"]) == {
+        "type": "rtc_offer",
+        "from": ids["a"],
+        "sdp": SDP,
+        "channel": "voice",
+    }
+    ws["a"].send_json({"type": "rtc_ice", "to": ids["b"], "candidate": CANDIDATE, "channel": "voice"})
+    relayed = next_real(ws["b"])
+    assert relayed["channel"] == "voice" and relayed["from"] == ids["a"]
+    ws["a"].send_json({**offer(ids["b"]), "channel": "video"})
+    assert next_real(ws["b"]) == {"type": "rtc_offer", "from": ids["a"], "sdp": SDP}
+    sentinel_from(ws["b"], ws["c"], ws["stage"])
+
+
 def test_answer_is_relayed_only_to_the_target(room3):
     ws, ids = room3
     ws["b"].send_json({"type": "rtc_answer", "to": ids["a"], "sdp": "answer"})

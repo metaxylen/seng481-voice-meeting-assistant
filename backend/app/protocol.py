@@ -160,22 +160,29 @@ _PeerId = Annotated[str, Field(min_length=1, max_length=40)]
 _Sdp = Annotated[str, Field(min_length=1, max_length=MAX_SDP_CHARS)]
 
 
+# "voice" marks the live-voice connection between speakers; the server only relays it.
+RtcChannel = Literal["video", "voice"]
+
+
 class RtcOfferMessage(BaseModel):
     type: Literal["rtc_offer"]
     to: _PeerId
     sdp: _Sdp
+    channel: RtcChannel = "video"
 
 
 class RtcAnswerMessage(BaseModel):
     type: Literal["rtc_answer"]
     to: _PeerId
     sdp: _Sdp
+    channel: RtcChannel = "video"
 
 
 class RtcIceMessage(BaseModel):
     type: Literal["rtc_ice"]
     to: _PeerId
     candidate: dict
+    channel: RtcChannel = "video"
 
     @field_validator("candidate")
     @classmethod
