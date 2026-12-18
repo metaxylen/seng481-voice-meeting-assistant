@@ -30,6 +30,7 @@ figure.fig{margin:8pt 0;break-inside:avoid;text-align:center}figure.fig img{max-
 .title-page .date{margin-top:30pt;font-size:12pt;text-align:center}.repo{font-size:10pt;color:#555;text-align:center}
 .figrow{display:flex;gap:14pt;align-items:flex-start;justify-content:center;break-inside:avoid}
 .figrow figure{margin:0;flex:1}.figrow figure.narrow{flex:0 0 22%}.figrow figure img{max-height:60mm;width:auto}
+figure.fig img[src$='.svg']{width:100%;max-height:none}
 figcaption{font-size:9pt;color:#333;text-align:center}
 '''
 html=f'<!doctype html><html lang="en"><head><meta charset="utf-8"><title>Voice Translation Meeting Assistant - SENG 481 report</title><style>{css}</style></head><body>{body}</body></html>'
