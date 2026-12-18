@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { videoBitrateForPeers } from "@/lib/rtc/cameraQuality";
 import type { CameraClientMessage, PeerState } from "@/lib/rtc/contract";
 import { GATHER_TIMEOUT_MS, NEGOTIATION_TIMEOUT_MS, PeerLink, type PeerLinkOptions } from "@/lib/rtc/peerLink";
 import {
@@ -387,12 +388,22 @@ describe("PeerLink media", () => {
     expect(sent.filter((m) => m.type === "rtc_offer")).toHaveLength(1);
   });
 
-  it("sets a 500 kbps cap and maintain-framerate", async () => {
+  it("sets the bitrate cap for the number of connections and maintain-framerate", async () => {
     const { link, pc } = makeLink();
     await link.setLocalStream(asStream(fakeCameraStream()));
     const parameters = pc.getSenders()[0].parameters;
-    expect(parameters.encodings[0].maxBitrate).toBe(500_000);
+    expect(parameters.encodings[0].maxBitrate).toBe(videoBitrateForPeers(1));
     expect(parameters.degradationPreference).toBe("maintain-framerate");
+  });
+
+  it("lowers the cap when more connections send, and refreshBitrate applies it", async () => {
+    let peers = 1;
+    const { link, pc } = makeLink({ peerCount: () => peers });
+    await link.setLocalStream(asStream(fakeCameraStream()));
+    expect(pc.getSenders()[0].parameters.encodings[0].maxBitrate).toBe(videoBitrateForPeers(1));
+    peers = 3;
+    await link.refreshBitrate();
+    expect(pc.getSenders()[0].parameters.encodings[0].maxBitrate).toBe(videoBitrateForPeers(3));
   });
 
   it("does not throw when the browser refuses the parameters", async () => {

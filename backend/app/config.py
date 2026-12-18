@@ -45,7 +45,7 @@ class Settings(BaseSettings):
     warm_up_models: bool = True
     summary_backend: str = "auto"
     gemini_api_key: str = ""
-    gemini_model: str = "gemini-4-hydrogen"
+    gemini_model: str = "gemini-3.1-flash-lite"
     # Live assistant panel (T-41): "auto" uses Gemini when a key is set (and models are not
     # mocked), "gemini" forces it, "mock" runs simple local rules (demos, tests), "off" disables.
     assistant_backend: str = "auto"
