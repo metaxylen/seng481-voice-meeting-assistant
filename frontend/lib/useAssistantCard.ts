@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useSyncExternalStore } from "react";
-import { CARD_MEDIA_QUERY, loadMinimised, saveMinimised } from "@/lib/assistant";
+import { CARD_MEDIA_QUERY, CARD_ROOM_QUERY, loadMinimisedChoice, saveMinimised } from "@/lib/assistant";
 
 function browserStorage(): Storage | null {
   try {
@@ -15,14 +15,22 @@ let chosen: boolean | null = null;
 const listeners = new Set<() => void>();
 function subscribe(listener: () => void): () => void {
   listeners.add(listener);
-  return () => listeners.delete(listener);
+  const mq = window.matchMedia(CARD_ROOM_QUERY);
+  mq.addEventListener("change", listener);
+  return () => {
+    listeners.delete(listener);
+    mq.removeEventListener("change", listener);
+  };
 }
 
-/** Whether the reader collapsed the corner card to a pill (kept in this browser). */
+/**
+ * Whether the corner card is a pill: the reader's own choice (kept in this browser), or, when they
+ * never chose, a pill on screens too narrow to show the card beside the captions and dock.
+ */
 export function useAssistantMinimised(): [boolean, (minimised: boolean) => void] {
   const minimised = useSyncExternalStore(
     subscribe,
-    () => chosen ?? loadMinimised(browserStorage()),
+    () => chosen ?? loadMinimisedChoice(browserStorage()) ?? !window.matchMedia(CARD_ROOM_QUERY).matches,
     () => false,
   );
   const set = useCallback((next: boolean) => {

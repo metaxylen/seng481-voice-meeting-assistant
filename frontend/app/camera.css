@@ -466,9 +466,9 @@
   ---- video hero (desktop >= 1024 px, one or more cameras on) ----
   The grid is about 60% of the screen height, centred, and the captions become a lower-third
   band over the foot of the stage with a dark gradient behind. Names move to the top of each tile
-  so the captions never cover them. While the assistant card is open (.cinema[data-card="open"],
-  assistant.css) the cinema itself is padded, so the grid centres in the space left of the card
-  and the caption band is pulled in by the same column.
+  so the captions never cover them. The assistant card (assistant.css) floats over the bottom-right
+  corner and reserves no column: the grid keeps the full width and only the caption band and the
+  dock make room for it.
 */
 @media (min-width: 1024px) {
   .cinema[data-hero="true"] .vgrid-wrap {
@@ -514,10 +514,6 @@
     z-index: 15;
     flex: none;
     pointer-events: none;
-  }
-
-  .cinema[data-hero="true"][data-card="open"] > main {
-    right: var(--card-col, 0px);
   }
 
   .cinema[data-hero="true"] > main:has(.cap)::before,

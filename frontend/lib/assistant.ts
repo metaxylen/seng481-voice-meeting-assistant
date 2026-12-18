@@ -93,6 +93,10 @@ export function hasFreshNotes(notes: LiveSummaryMessage | null, seenTs: number):
 export const CARD_MIN_WIDTH = 1024;
 export const CARD_MEDIA_QUERY = `(min-width: ${CARD_MIN_WIDTH}px)`;
 
+/** Below this width the card has no room beside the captions and dock, so it starts as a pill (opening it floats it over the room). */
+export const CARD_ROOM_WIDTH = 1280;
+export const CARD_ROOM_QUERY = `(min-width: ${CARD_ROOM_WIDTH}px)`;
+
 /** An answer that takes longer than this counts as failed on screen (the backend may never reply). */
 export const ANSWER_TIMEOUT_MS = 15_000;
 export const TIMEOUT_NOTICE = "Couldn't answer right now, try again";
@@ -106,6 +110,33 @@ export function loadMinimised(storage: Pick<Storage, "getItem"> | null | undefin
   } catch {
     return false;
   }
+}
+
+/** The reader's saved choice, or null when they never made one (storage may throw). */
+export function loadMinimisedChoice(storage: Pick<Storage, "getItem"> | null | undefined): boolean | null {
+  try {
+    const v = storage?.getItem(ASSISTANT_MINIMISED_KEY);
+    return v === "1" ? true : v === "0" ? false : null;
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Where the card's top may sit: the viewport height left under the lowest camera tile or avatar that
+ * shares its columns (bottoms are viewport y values), less the gap above and the margin below.
+ * Never below minHeight, so the header and the question box always stay.
+ */
+export function cardMaxHeight(
+  viewportHeight: number,
+  obstacleBottoms: readonly number[],
+  gap = 16,
+  bottomMargin = 24,
+  minHeight = 176,
+): number | null {
+  if (obstacleBottoms.length === 0) return null;
+  const lowest = Math.max(...obstacleBottoms);
+  return Math.max(minHeight, Math.floor(viewportHeight - lowest - gap - bottomMargin));
 }
 
 export function saveMinimised(storage: Pick<Storage, "setItem"> | null | undefined, minimised: boolean): void {
