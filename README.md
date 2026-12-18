@@ -11,7 +11,7 @@ A browser meeting room where everyone speaks their own language and reads live s
 | What | Where |
 | --- | --- |
 | Written report (PDF, 10 pages) | [docs/report/report.pdf](docs/report/report.pdf) (source: [REPORT.md](docs/report/REPORT.md)) |
-| Presentation deck | [docs/presentation/](docs/presentation/) (HTML deck with speaker notes; added by PR #50) |
+| Presentation deck | [docs/presentation/](docs/presentation/) (HTML deck, PDF export and speaker notes) |
 | Launch trailer video | in the repo owner's local files (about 21 MB, not in git); it will be uploaded to the team drive |
 | Evaluation: WER, BLEU, latency, 80-phone load test | [docs/EVALUATION.md](docs/EVALUATION.md) |
 | Design: scope, architecture, WebSocket protocol, configuration | [docs/DESIGN.md](docs/DESIGN.md) |
