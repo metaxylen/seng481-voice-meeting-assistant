@@ -13,6 +13,19 @@ describe("resolveShortcut", () => {
     expect(resolveShortcut({ ...base, key: "?" })).toBe("shortcuts");
   });
 
+  it("maps v and V to the camera", () => {
+    expect(resolveShortcut({ ...base, key: "v" })).toBe("camera");
+    expect(resolveShortcut({ ...base, key: "V" })).toBe("camera");
+  });
+
+  it("leaves v alone with a modifier (Ctrl+V is paste), in a field and with a dialog open", () => {
+    expect(resolveShortcut({ ...base, key: "v", ctrlKey: true })).toBeNull();
+    expect(resolveShortcut({ ...base, key: "v", metaKey: true })).toBeNull();
+    expect(resolveShortcut({ ...base, key: "v", altKey: true })).toBeNull();
+    expect(resolveShortcut({ ...base, key: "v", interactive: true })).toBeNull();
+    expect(resolveShortcut({ ...base, key: "v", modalOpen: true })).toBeNull();
+  });
+
   it("ignores other keys, including Space and Escape", () => {
     expect(resolveShortcut({ ...base, key: " " })).toBeNull();
     expect(resolveShortcut({ ...base, key: "Escape" })).toBeNull();
@@ -37,7 +50,7 @@ describe("resolveShortcut", () => {
 });
 
 describe("topmostLayer", () => {
-  const none = { end: false, shortcuts: false, assistant: false, transcript: false };
+  const none = { end: false, shortcuts: false, assistant: false, transcript: false, cameraNote: false };
 
   it("is null when nothing is open", () => {
     expect(topmostLayer(none)).toBeNull();
@@ -48,6 +61,17 @@ describe("topmostLayer", () => {
     expect(topmostLayer({ ...none, shortcuts: true, transcript: true })).toBe("shortcuts");
     expect(topmostLayer({ ...none, assistant: true, transcript: true })).toBe("assistant");
     expect(topmostLayer({ ...none, transcript: true })).toBe("transcript");
+  });
+
+  it("closes the camera note last, one layer per call", () => {
+    const open = { end: true, shortcuts: true, assistant: true, transcript: true, cameraNote: true };
+    const closed: string[] = [];
+    for (let layer = topmostLayer(open); layer; layer = topmostLayer(open)) {
+      closed.push(layer);
+      open[layer] = false;
+    }
+    expect(closed).toEqual(["end", "shortcuts", "assistant", "transcript", "cameraNote"]);
+    expect(topmostLayer({ ...none, cameraNote: true })).toBe("cameraNote");
   });
 });
 
