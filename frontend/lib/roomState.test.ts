@@ -100,3 +100,63 @@ describe("roomReducer", () => {
     expect(s.ended).toBe(true);
   });
 });
+
+describe("roomReducer cameras (T-49)", () => {
+  const people = (...ids: string[]) =>
+    ids.map((id) => ({ participant_id: id, name: id.toUpperCase(), language: "en" }));
+  const joined = roomReducer(
+    roomReducer(initialRoomState, { type: "status", status: "open" }),
+    { type: "server", msg: { type: "joined", participant_id: "p_1", room_id: "r", participants: people("p_1", "p_2", "p_3") } },
+  );
+  const cam = (id: string, on: boolean) => ({ type: "server" as const, msg: { type: "camera" as const, participant_id: id, on } });
+
+  it("adds on, ignores a duplicate on, removes off, and keeps the order", () => {
+    let s = roomReducer(joined, cam("p_3", true));
+    s = roomReducer(s, cam("p_2", true));
+    expect(s.cameras).toEqual(["p_3", "p_2"]);
+    const same = roomReducer(s, cam("p_3", true));
+    expect(same).toBe(s);
+    s = roomReducer(s, cam("p_3", false));
+    expect(s.cameras).toEqual(["p_2"]);
+    expect(roomReducer(s, cam("p_3", false))).toBe(s);
+  });
+
+  it("records your own camera through selfCamera (the server never echoes it)", () => {
+    let s = roomReducer(joined, cam("p_2", true));
+    s = roomReducer(s, { type: "selfCamera", on: true });
+    expect(s.cameras).toEqual(["p_2", "p_1"]);
+    s = roomReducer(s, { type: "selfCamera", on: false });
+    expect(s.cameras).toEqual(["p_2"]);
+    expect(roomReducer(initialRoomState, { type: "selfCamera", on: true })).toBe(initialRoomState);
+  });
+
+  it("drops a departed id when participants arrive, but keeps your own", () => {
+    let s = roomReducer(joined, cam("p_2", true));
+    s = roomReducer(s, cam("p_3", true));
+    s = roomReducer(s, { type: "selfCamera", on: true });
+    s = roomReducer(s, { type: "server", msg: { type: "participants", participants: people("p_3") } });
+    expect(s.cameras).toEqual(["p_3", "p_1"]);
+  });
+
+  it("resets on joined, and clears on a closed socket and when the meeting ends", () => {
+    const on = roomReducer(joined, cam("p_2", true));
+    const again = roomReducer(on, {
+      type: "server",
+      msg: { type: "joined", participant_id: "p_7", room_id: "r", participants: people("p_2", "p_7") },
+    });
+    expect(again.cameras).toEqual([]);
+    expect(roomReducer(on, { type: "status", status: "closed" }).cameras).toEqual([]);
+    expect(roomReducer(on, { type: "server", msg: { type: "meeting_ended" } }).cameras).toEqual([]);
+  });
+
+  it("leaves the state object identical for rtc_* and rtc_close", () => {
+    const s = roomReducer(joined, cam("p_2", true));
+    const events = [
+      { type: "rtc_offer" as const, from: "p_2", sdp: "v=0" },
+      { type: "rtc_answer" as const, from: "p_2", sdp: "v=0" },
+      { type: "rtc_ice" as const, from: "p_2", candidate: { candidate: "c" } },
+      { type: "rtc_close" as const, participant_id: "p_2" },
+    ];
+    for (const msg of events) expect(roomReducer(s, { type: "server", msg })).toBe(s);
+  });
+});

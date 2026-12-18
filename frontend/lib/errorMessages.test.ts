@@ -20,13 +20,14 @@ const PROTOCOL_CODES = [
   "test_busy",
   "test_limit",
   "test_after_join",
+  "camera_limit",
 ];
 
 const FALLBACK = "Something went wrong.";
 
 describe("friendlyError", () => {
   it("covers every protocol error code", () => {
-    expect(PROTOCOL_CODES).toHaveLength(17);
+    expect(PROTOCOL_CODES).toHaveLength(18);
     for (const code of PROTOCOL_CODES) {
       const text = friendlyError(code);
       expect(text.trim(), code).not.toBe("");
@@ -65,5 +66,13 @@ describe("isJoinErrorCode", () => {
       expect(isJoinErrorCode(code), code).toBe(true);
     }
     expect(isJoinErrorCode("no_speech")).toBe(false);
+  });
+});
+
+describe("camera_limit (T-49)", () => {
+  it("says the room is at its camera limit and what to do", () => {
+    expect(friendlyError("camera_limit")).toBe(
+      "The room already has 4 cameras on. Ask someone to turn theirs off first.",
+    );
   });
 });

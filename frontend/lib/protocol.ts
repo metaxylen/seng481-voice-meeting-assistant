@@ -1,5 +1,6 @@
 // WebSocket message types. Field names are the wire format (snake_case) and
 // match docs/DESIGN.md section 6 exactly. Do not rename them here alone.
+import type { CameraClientMessage } from "@/lib/rtc/contract";
 
 export type ParticipantInfo = {
   participant_id: string;
@@ -122,6 +123,21 @@ export type ReactionMessage = {
   counts: Record<string, number>;
 };
 
+/** Someone's camera went on or off (T-49). Never about yourself; never sent to audience phones. */
+export type CameraMessage = {
+  type: "camera";
+  participant_id: string;
+  on: boolean;
+};
+
+/** WebRTC signaling relayed from one participant (`from`) to you only (T-49). */
+export type RtcOfferMessage = { type: "rtc_offer"; from: string; sdp: string };
+export type RtcAnswerMessage = { type: "rtc_answer"; from: string; sdp: string };
+export type RtcIceMessage = { type: "rtc_ice"; from: string; candidate: RTCIceCandidateInit };
+
+/** A speaker or the stage left: close the video connection with this id (T-49). */
+export type RtcCloseMessage = { type: "rtc_close"; participant_id: string };
+
 export type ErrorMessage = {
   type: "error";
   code: string;
@@ -143,6 +159,11 @@ export type ServerMessage =
   | MeetingEndedMessage
   | AudienceMessage
   | ReactionMessage
+  | CameraMessage
+  | RtcOfferMessage
+  | RtcAnswerMessage
+  | RtcIceMessage
+  | RtcCloseMessage
   | ErrorMessage;
 
 type Rec = Record<string, unknown>;
@@ -152,6 +173,7 @@ const isBool = (v: unknown) => typeof v === "boolean";
 const isArr = (v: unknown) => Array.isArray(v);
 const isObj = (v: unknown) => typeof v === "object" && v !== null;
 const isStrOrNull = (v: unknown) => v === null || isStr(v);
+const isPlainObj = (v: unknown) => isObj(v) && !isArr(v);
 const isCountMap = (v: unknown) =>
   isObj(v) && !isArr(v) && Object.values(v as Rec).every((n) => isNum(n) && Number.isFinite(n));
 const isStrArray = (v: unknown) => isArr(v) && (v as unknown[]).every(isStr);
@@ -201,6 +223,11 @@ const FIELD_CHECKS: Record<string, Record<string, (v: unknown) => boolean>> = {
   meeting_ended: {},
   audience: { total: isNum, by_language: isCountMap },
   reaction: { counts: isCountMap },
+  camera: { participant_id: isStr, on: isBool },
+  rtc_offer: { from: isStr, sdp: isStr },
+  rtc_answer: { from: isStr, sdp: isStr },
+  rtc_ice: { from: isStr, candidate: isPlainObj },
+  rtc_close: { participant_id: isStr },
   error: { code: isStr, message: isStr, utterance_id: isStrOrNull },
 };
 
@@ -293,6 +320,19 @@ export function buildSpeakingMessage(active: boolean): string {
 
 export function buildAskMessage(questionId: string, question: string): string {
   return JSON.stringify({ type: "ask", question_id: questionId, question });
+}
+
+/** Tell the room my camera is on or off (T-49). */
+export function buildCameraMessage(on: boolean): string {
+  return JSON.stringify({ type: "camera", on });
+}
+
+/** One signaling message for one participant (T-49), exactly in the wire format. */
+export function buildRtcMessage(message: Exclude<CameraClientMessage, { type: "camera" }>): string {
+  if (message.type === "rtc_ice") {
+    return JSON.stringify({ type: "rtc_ice", to: message.to, candidate: message.candidate });
+  }
+  return JSON.stringify({ type: message.type, to: message.to, sdp: message.sdp });
 }
 
 export function buildLeaveMessage(): string {

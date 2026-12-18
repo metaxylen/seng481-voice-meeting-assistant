@@ -51,6 +51,8 @@ export type RoomState = {
   assistant: AssistantState;
   /** Unix seconds when the room was created (T-48); null until joined or from older backends. */
   startedAt: number | null;
+  /** Participant ids whose camera is on (yourself included), oldest first (T-49). */
+  cameras: string[];
 };
 
 export type RoomAction =
@@ -58,7 +60,9 @@ export type RoomAction =
   | { type: "status"; status: SocketStatus }
   | { type: "clearError" }
   | { type: "ask"; questionId: string; question: string }
-  | { type: "localError"; code: string; message: string };
+  | { type: "localError"; code: string; message: string }
+  /** Your own camera was announced (on) or stopped or refused (off): the server never echoes it. */
+  | { type: "selfCamera"; on: boolean };
 
 export const initialRoomState: RoomState = {
   status: "connecting",
@@ -72,10 +76,30 @@ export const initialRoomState: RoomState = {
   speakers: [],
   assistant: initialAssistantState,
   startedAt: null,
+  cameras: [],
 };
 
 const keepPresent = (speakers: SpeakerActivity[], participants: ParticipantInfo[]) =>
   speakers.filter((s) => participants.some((p) => p.participant_id === s.participantId));
+
+/** Add (once, at the end) or remove one id; the same array when nothing changes. */
+export function setCamera(cameras: string[], participantId: string, on: boolean): string[] {
+  const has = cameras.includes(participantId);
+  if (on) return has ? cameras : [...cameras, participantId];
+  return has ? cameras.filter((id) => id !== participantId) : cameras;
+}
+
+/** Keep only cameras of people still in the list (and your own id). */
+export function keepPresentCameras(
+  cameras: string[],
+  participants: ParticipantInfo[],
+  selfId: string | null,
+): string[] {
+  const kept = cameras.filter(
+    (id) => id === selfId || participants.some((p) => p.participant_id === id),
+  );
+  return kept.length === cameras.length ? cameras : kept;
+}
 
 const without = (speakers: SpeakerActivity[], participantId: string) =>
   speakers.filter((s) => s.participantId !== participantId);
@@ -84,13 +108,20 @@ const without = (speakers: SpeakerActivity[], participantId: string) =>
 export function roomReducer(state: RoomState, action: RoomAction): RoomState {
   if (action.type === "status") {
     // A dropped connection hears nothing more, so nobody can still be shown as talking.
+    const open = action.status === "open";
     return {
       ...state,
       status: action.status,
-      speakers: action.status === "open" ? state.speakers : [],
+      speakers: open ? state.speakers : [],
+      cameras: open ? state.cameras : [],
     };
   }
   if (action.type === "clearError") return { ...state, error: null };
+  if (action.type === "selfCamera") {
+    if (!state.selfId || (action.on && (state.ended || state.status !== "open"))) return state;
+    const cameras = setCamera(state.cameras, state.selfId, action.on);
+    return cameras === state.cameras ? state : { ...state, cameras };
+  }
   if (action.type === "ask") {
     return { ...state, assistant: addQuestion(state.assistant, action.questionId, action.question) };
   }
@@ -117,13 +148,26 @@ export function roomReducer(state: RoomState, action: RoomAction): RoomState {
         assistant: { ...state.assistant, available: msg.assistant ?? false },
         startedAt: typeof msg.started_at === "number" ? msg.started_at : null,
         error: null,
+        // A new join: the server sends the cameras already on right after `participants`.
+        cameras: [],
       };
     case "participants":
       return {
         ...state,
         participants: msg.participants,
         speakers: keepPresent(state.speakers, msg.participants),
+        cameras: keepPresentCameras(state.cameras, msg.participants, state.selfId),
       };
+    case "camera": {
+      if (state.ended) return state;
+      const cameras = setCamera(state.cameras, msg.participant_id, msg.on);
+      return cameras === state.cameras ? state : { ...state, cameras };
+    }
+    case "rtc_offer":
+    case "rtc_answer":
+    case "rtc_ice":
+    case "rtc_close":
+      return state; // signaling is for the camera engine (lib/rtc/routing.ts), never for the UI state
     case "speaking": {
       if (state.ended) return state;
       const rest = without(state.speakers, msg.participant_id);
@@ -192,7 +236,7 @@ export function roomReducer(state: RoomState, action: RoomAction): RoomState {
     case "answer":
       return { ...state, assistant: addAnswer(state.assistant, msg) };
     case "meeting_ended":
-      return { ...state, ended: true, speakers: [] };
+      return { ...state, ended: true, speakers: [], cameras: [] };
     case "audience":
     case "reaction":
       return state; // audience counts and reactions are for the stage and phone pages (viewerState.ts)

@@ -1,13 +1,15 @@
 "use client";
 
-import { useCallback, useEffect, useReducer, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useReducer, useRef, useState } from "react";
 import { BACKEND_WS_URL } from "@/lib/config";
 import type { AssistantState } from "@/lib/assistant";
 import {
   buildAskMessage,
+  buildCameraMessage,
   buildEndMeetingMessage,
   buildJoinMessage,
   buildLeaveMessage,
+  buildRtcMessage,
   buildSpeakingMessage,
   buildUtteranceMessage,
   parseServerMessage,
@@ -23,6 +25,8 @@ import {
   type SpeakerActivity,
   type SubtitleLine,
 } from "@/lib/roomState";
+import type { CameraChannel, CameraClientMessage, RtcServerEvent } from "@/lib/rtc/contract";
+import { routeServerMessage } from "@/lib/rtc/routing";
 import type { JoinInfo } from "@/lib/session";
 
 export type { SocketStatus, SpeakerActivity, SubtitleLine };
@@ -53,13 +57,29 @@ export type RoomApi = {
   leave(): void;
   reconnect(): void;
   clearError(): void;
+  /** The socket side of camera video (T-49): cameras on, signaling out, signaling in. */
+  camera: CameraChannel;
 };
+
+export type CameraListener = (event: RtcServerEvent) => void;
+
+/** Hand one event to every listener; one failing listener never breaks the socket handler. */
+export function notifyListeners(listeners: Iterable<CameraListener>, event: RtcServerEvent): void {
+  for (const listener of [...listeners]) {
+    try {
+      listener(event);
+    } catch (err) {
+      console.warn("[camera] listener failed", err);
+    }
+  }
+}
 
 export function useRoomSocket(info: JoinInfo | null): RoomApi {
   const [state, dispatch] = useReducer(roomReducer, initialRoomState);
   const [attempt, setAttempt] = useState(0);
   const wsRef = useRef<WebSocket | null>(null);
   const leavingRef = useRef(false);
+  const cameraListeners = useRef(new Set<CameraListener>());
 
   // Primitive dependencies: a new `info` object with the same values must not reconnect.
   const roomId = info?.roomId;
@@ -83,7 +103,14 @@ export function useRoomSocket(info: JoinInfo | null): RoomApi {
     ws.onmessage = (event) => {
       if (disposed) return;
       const msg = parseServerMessage(String(event.data));
-      if (msg) dispatch({ type: "server", msg });
+      if (!msg) return;
+      const routed = routeServerMessage(msg);
+      if (routed.state) dispatch({ type: "server", msg: routed.state });
+      if (routed.event) {
+        // The server refused our camera: it is not on in the room's view either.
+        if (routed.event.type === "camera_limit") dispatch({ type: "selfCamera", on: false });
+        notifyListeners(cameraListeners.current, routed.event);
+      }
     };
     ws.onclose = () => {
       if (!disposed && !leavingRef.current) dispatch({ type: "status", status: "closed" });
@@ -159,6 +186,32 @@ export function useRoomSocket(info: JoinInfo | null): RoomApi {
 
   const clearError = useCallback(() => dispatch({ type: "clearError" }), []);
 
+  const sendCamera = useCallback(
+    (message: CameraClientMessage): boolean => {
+      if (message.type === "camera") {
+        if (!send(buildCameraMessage(message.on))) return false;
+        // The server never echoes our own camera, so record it here (`cameras` includes us).
+        dispatch({ type: "selfCamera", on: message.on });
+        return true;
+      }
+      return send(buildRtcMessage(message));
+    },
+    [send],
+  );
+
+  const subscribeCamera = useCallback((listener: CameraListener) => {
+    const listeners = cameraListeners.current;
+    listeners.add(listener);
+    return () => {
+      listeners.delete(listener);
+    };
+  }, []);
+
+  const camera = useMemo<CameraChannel>(
+    () => ({ cameras: state.cameras, send: sendCamera, subscribe: subscribeCamera }),
+    [state.cameras, sendCamera, subscribeCamera],
+  );
+
   return {
     status: state.status,
     selfId: state.selfId,
@@ -178,5 +231,6 @@ export function useRoomSocket(info: JoinInfo | null): RoomApi {
     leave,
     reconnect,
     clearError,
+    camera,
   };
 }
