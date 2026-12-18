@@ -111,6 +111,7 @@ Priority: **Must** = core pipeline, rooms, subtitles, transcript, CI, evaluation
 | T-46 | Launch trailer video for the demo opening | 6 | Should | T-36, T-37 | IN PROGRESS | Alparslan | - | 2026-12-15 |
 | T-47 | Subtitle file download (.srt and .vtt) | 6 | Could | T-16, T-19 | DONE | Semiha Çıtırkı | task/T-47-subtitle-download | 2026-12-18 |
 | T-48 | Live meeting clock in the room header | 6 | Could | T-37 | DONE | Semiha Çıtırkı | task/T-48-meeting-clock | 2026-12-18 |
+| T-49 | Live camera video between speakers (WebRTC) | 6 | Must | T-37, T-42 | TODO | - | - | 2026-12-18 |
 
 ## Phases and parallel work
 
@@ -122,7 +123,7 @@ Priority: **Must** = core pipeline, rooms, subtitles, transcript, CI, evaluation
 | 3 Text-to-speech | ElevenLabs read-aloud | T-23 can start right after T-02, even during Phase 1; T-24 after T-10; T-25 after T-24 |
 | 4 Evaluation | WER, BLEU, latency, report | T-26, T-27 start as soon as T-05 and T-06 are DONE; T-28 after T-10 and T-26; T-29 last |
 | 5 Demo | Integration test, script, checklist, rehearsal | T-30, then T-31 |
-| 6 Wow | What the 80 people in the room see and use: the audience joins on their phones, giant captions on the projector, live reactions, an AI assistant | T-35 to T-38 run now; T-39, T-40, T-41, T-43 start any time (new files, plug-in notes); T-42 after T-35; T-44 after T-39 and T-40; T-45 any time; T-46 last |
+| 6 Wow | What the 80 people in the room see and use: the audience joins on their phones, giant captions on the projector, live reactions, an AI assistant | T-35 to T-38 run now; T-39, T-40, T-41, T-43 start any time (new files, plug-in notes); T-42 after T-35; T-44 after T-39 and T-40; T-45 any time; T-49 after T-37 and T-42; T-46 last |
 
 Interface summary used by many tasks (details in each task):
 
@@ -1588,6 +1589,47 @@ The first plan is done, but the plan was only a draft: the product is judged by 
 **Verify:** `cd backend && python -m pytest -q && ruff check . && cd ../frontend && npm run lint && npm test && npm run build`
 
 **Common mistakes:** each client counting from its own join (late joiners see a different time); a timer that re-renders the whole room every second (keep the tick inside the clock component); `aria-live` on the ticking text.
+
+
+### T-49: Live camera video between speakers (WebRTC)
+
+**Goal:** a meeting needs faces. Without them the room looks like a caption tool, not a meeting. Speakers in a room see each other's camera tiles; the captions stay in the cinema style at the bottom; the active speaker's tile glows (reuse the T-42 speaking signal); the stage (projector) screen shows the current speaker's video above the giant captions. Audience viewers on `/listen` never send a camera and only see captions.
+
+**Depends on:** T-37, T-42 (and T-39 for the stage part). **Workstream:** B and D.
+
+**Design decisions (fixed, do not reopen):**
+- Peer-to-peer WebRTC mesh, **video only**. No WebRTC audio: everyone is in the same hall, so sending audio would echo. Translation keeps using the existing hands-free microphone pipeline (T-35); the same `getUserMedia` stream may be reused (ask for audio and video once, send only the video track to peers, keep the audio track for `useHandsFreeMic.ts`).
+- Signaling goes over the existing room WebSocket. The server only relays; it never touches media.
+- At most 4 cameras per room. Further speakers join without video (they still see the tiles). Viewers never send or receive video, except the stage, which only receives.
+- STUN: a public server (`stun:stun.l.google.com:19302`) for the demo. Devices on different networks may need a TURN server (free tiers exist); for the presentation the speaker laptops should be on the same Wi-Fi. TURN is optional, read from env vars (`NEXT_PUBLIC_TURN_URL`, `NEXT_PUBLIC_TURN_USERNAME`, `NEXT_PUBLIC_TURN_CREDENTIAL`), documented in `frontend/.env.local.example` with empty values, and never committed with a real secret.
+- A camera that is denied, missing or busy must never block the microphone or the captions: the room works exactly as before, with a small "Camera off" state and a way to retry.
+- It must look like a real product: before designing, open Google Meet and Zoom (and Jitsi) in the browser and study their tile layouts (1, 2, 3 and 4 tiles, the active speaker highlight, the name label, the camera-off avatar tile); note what you copied in the PR. 390 px phone and desktop layouts both; `prefers-reduced-motion` respected (no tile animations, no glow pulse).
+
+**Files:**
+- Modify: `backend/app/protocol.py`, `backend/app/main.py` (relay the new messages below to exactly one participant, rate-limited, camera cap; viewers and the stage may not send them), `frontend/lib/protocol.ts`, `frontend/lib/roomState.ts`, `frontend/lib/useRoomSocket.ts`, `frontend/lib/useViewerSocket.ts` (stage receives only), `frontend/lib/useHandsFreeMic.ts` (expose the shared stream), `frontend/components/RoomScreen.tsx`, `frontend/components/cinema/ControlDock.tsx` (camera button), `frontend/components/cinema/PeopleRow.tsx` (tiles), `frontend/components/StageScreen.tsx` (speaker video above the captions), `frontend/app/globals.css`, `docs/DESIGN.md` section 6, `frontend/.env.local.example`.
+- Create: `frontend/lib/peerMesh.ts` (peer connection manager: one `RTCPeerConnection` per remote speaker, offer/answer/ICE handling, cleanup), `frontend/lib/useCamera.ts` (permission, on/off, error state), `frontend/lib/peerMesh.test.ts`, `frontend/components/cinema/VideoTile.tsx`, `backend/tests/test_camera_signaling.py`.
+
+**Interfaces** (add all of them to `docs/DESIGN.md` section 6, in both tables):
+- Client to server: `camera` `{on: bool}` (my camera started or stopped; the server stores it per participant and counts cameras); `rtc_offer` `{to: participant_id, sdp: str}`; `rtc_answer` `{to: participant_id, sdp: str}`; `rtc_ice` `{to: participant_id, candidate: object}`.
+- Server to client: the same three `rtc_*` messages with `from: participant_id` instead of `to`, delivered only to the `to` participant; `camera` `{participant_id, on}` to everyone in the room except audience phones (stage included), also after `joined` for every camera already on (so a late joiner knows who to call).
+- Limits: more than 4 cameras on gives `error` code `camera_limit` to the sender and `camera: on` is not relayed; `rtc_*` to an unknown, ended or self `to` is dropped silently; `sdp` and `candidate` are size-capped (for example 16 KB) and rate-limited per sender (for example 30 messages a second, extra ones dropped without an error); `rtc_*` and `camera` from a viewer or the stage are `bad_message`; after `end_meeting` nothing is relayed.
+- Who calls whom: the participant with the larger `participant_id` string sends the offer, so two peers never offer at once. The stage is a receive-only peer: it offers nothing and answers the current speaker's offer (decide in the design note how the speaker learns the stage exists, for example the stage sends `camera`-style `{on: false}` presence, or the speaker offers to the stage when it appears in the relayed `participants` list).
+- Stage: shows the video of the person from the T-42 `speaking` state (falls back to the last speaker, then to the first camera), with a quick cross-fade between speakers, above the giant captions; no video yet means the stage looks exactly like today.
+
+- [ ] **Step 1:** Study Google Meet, Zoom and Jitsi tiles in the browser; write the layout decision (tile grid for 1 to 4, active speaker glow, name label, camera-off avatar) in the PR description before coding the UI.
+- [ ] **Step 2:** Write failing backend tests (`test_camera_signaling.py`): relay to one participant only, unknown `to` dropped, self `to` dropped, fifth camera gets `camera_limit`, viewer and stage senders get `bad_message`, oversized `sdp` rejected, rate limit drops extras, `camera` state sent to a late joiner, camera cleared when the person leaves. Then implement `protocol.py` and `main.py`.
+- [ ] **Step 3:** Update `docs/DESIGN.md` section 6 and `frontend/lib/protocol.ts` with the new messages and their runtime guards.
+- [ ] **Step 4:** Write tests for `peerMesh.ts` with a fake `RTCPeerConnection` (offer direction rule, ICE candidates queued until the remote description is set, peer closed when the person leaves or turns the camera off, cap respected), then implement it and `useCamera.ts`.
+- [ ] **Step 5:** Add the camera button to the control dock (on, off, denied, no camera states; accessible labels; keyboard shortcut in `roomShortcuts.ts`) and the video tiles to the room; the speaking glow reuses `useSpeakingIds.ts`.
+- [ ] **Step 6:** Stage: show the speaker video above the giant captions; viewers on `/listen` get no video code path at all.
+- [ ] **Step 7:** Add the optional TURN env vars to `frontend/.env.local.example` and a short "network" note to `docs/DEMO.md` (same Wi-Fi, how to enable TURN).
+- [ ] **Step 8:** Real check with two browsers (or a laptop and a phone on the same Wi-Fi): two camera tiles plus captions, the glow moving between speakers, the stage view, a denied-permission run, 390 px and 1440 px screenshots (or a GIF); attach them to the PR.
+
+**Tests:** backend `backend/tests/test_camera_signaling.py` as in Step 2; frontend `peerMesh.test.ts` and `roomState` tests for `camera` messages; a test that a denied camera leaves the microphone state untouched.
+
+**Verify:** `cd backend && python -m pytest -q && ruff check . && cd ../frontend && npm run lint && npm test && npm run build`; then the real two-browser check of Step 8 with screenshots or a GIF of two camera tiles plus captions, and one of the stage view.
+
+**Common mistakes:** sending WebRTC audio too (echo in the hall and a second copy of the voice that Whisper hears); both sides sending an offer at once (glare); adding ICE candidates before the remote description is set; not stopping camera tracks and closing peers on leave (the camera light stays on); asking `getUserMedia` twice for the microphone (two permission prompts, two streams); letting a denied camera show a blocking error; hard-coding a TURN password in the repo; tile animations that ignore `prefers-reduced-motion`.
 
 
 ---
