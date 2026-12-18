@@ -367,10 +367,15 @@ function CinemaRoom({
 
   async function onRecorded(audio: RecordedAudio): Promise<void> {
     const b64 = await blobToBase64(audio.blob);
-    room.sendUtterance(b64, audio.mimeType, audio.durationMs);
+    room.sendUtterance(b64, audio.mimeType, audio.durationMs, audio.utteranceId);
+  }
+  async function onPartial(audio: RecordedAudio): Promise<void> {
+    if (!audio.utteranceId) return;
+    const b64 = await blobToBase64(audio.blob);
+    room.sendPartial(b64, audio.mimeType, audio.durationMs, audio.utteranceId);
   }
   const open = room.status === "open";
-  const mic = useHandsFreeMic(onRecorded, !open);
+  const mic = useHandsFreeMic(onRecorded, !open, { onPartial });
   const speaking = useSpeakingIds({
     selfId,
     selfSpeaking: mic.speaking,
@@ -581,6 +586,7 @@ function CinemaRoom({
       <main className="relative flex min-h-0 flex-1 flex-col">
         <CaptionStage
           lines={room.lines}
+          partials={room.partials}
           size={captionSize}
           marks={marks}
           showOriginal={showOriginal}

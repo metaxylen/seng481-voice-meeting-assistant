@@ -8,8 +8,10 @@ import time
 import weakref
 
 from app.protocol import (
+    CaptionPartialMessage,
     ErrorCode,
     ErrorMessage,
+    PartialAudioMessage,
     Timings,
     TranscriptMessage,
     TranslationMessage,
@@ -256,3 +258,61 @@ async def process_utterance(
     await asyncio.gather(*(_send_quietly(p, m) for p, m in deliveries))
 
     await _send_tts(services, utterance_id, tts_recipients, speaker)
+
+
+# Live partial captions. A partial is a cheap, best-effort transcription of the audio so far:
+# one per speaker at a time, never queued behind the final, never translated or spoken.
+PARTIAL_MIN_GAP_S = 0.5
+PARTIAL_MAX_MS = 15_000
+
+
+async def process_partial(
+    room: Room, speaker: Participant, msg: PartialAudioMessage, services: Services
+) -> None:
+    """Transcribe the audio so far and show the text to the room. Every failure is silent."""
+    settings = services.settings
+    utterance_id = msg.utterance_id
+    now = time.monotonic()
+    if (
+        room.ended
+        or speaker.partial_busy
+        or now - speaker.partial_last < PARTIAL_MIN_GAP_S
+        or utterance_id in speaker.finished_ids
+        or msg.duration_ms > PARTIAL_MAX_MS
+        or len(msg.audio_b64) > (settings.max_audio_bytes // 3 + 1) * 4 + 4
+    ):
+        return
+    audio = _decode_audio(msg.audio_b64)
+    if not audio or len(audio) > settings.max_audio_bytes:
+        return
+    semaphore = get_model_semaphore(settings.model_concurrency)
+    if semaphore.locked():
+        return  # a final (or a test) is using the model: a partial never makes it wait longer
+    speaker.partial_busy = True
+    speaker.partial_last = now
+    try:
+        async with semaphore:
+            result = await asyncio.to_thread(
+                services.transcriber.transcribe, audio, msg.mime_type, speaker.language
+            )
+    except Exception:  # noqa: BLE001 - undecodable audio or a model error: just no partial
+        logger.debug("partial transcription failed for utterance %s", utterance_id)
+        return
+    finally:
+        speaker.partial_busy = False
+    text = result.text.strip()
+    # The final may have been received while the model ran: then this partial is stale.
+    if not text or room.ended or utterance_id in speaker.finished_ids:
+        return
+    message = to_json(
+        CaptionPartialMessage(
+            participant_id=speaker.participant_id,
+            name=speaker.name,
+            language=speaker.language,
+            utterance_id=utterance_id,
+            text=text,
+        )
+    )
+    # Speakers and the projector; audience phones skip partials to save their data.
+    recipients = [p for p in list(room.participants.values()) if not p.viewer or p.stage]
+    await asyncio.gather(*(_send_quietly(p, message) for p in recipients))

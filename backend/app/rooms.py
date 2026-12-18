@@ -25,6 +25,11 @@ class Participant:
     # late joiner hears the cameras oldest first.
     camera_on: bool = False
     camera_on_at: float = 0.0
+    # Live partial captions: one transcription per speaker at a time, a minimum gap between
+    # them, and the utterances whose final already arrived (their partials are stale).
+    partial_busy: bool = False
+    partial_last: float = float("-inf")  # monotonic
+    finished_ids: deque[str] = field(default_factory=lambda: deque(maxlen=64))
 
 
 @dataclass

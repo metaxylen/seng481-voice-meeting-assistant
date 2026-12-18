@@ -1,6 +1,6 @@
 """The saved demo meeting: a recording replayed in a room, with no model or TTS calls.
 
-The room (default "canli-demo") shows three virtual speakers. While at least one real client
+The room (default "canli-demo") shows five virtual speakers. While at least one real client
 is in it, the recording plays in a loop and sends exactly the normal protocol messages
 (participants, speaking, translation, tts_audio) from the files in this folder. When the last
 real client leaves, the virtual speakers leave too. See scripts/build_demo_recording.py.
