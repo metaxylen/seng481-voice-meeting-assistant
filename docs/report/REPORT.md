@@ -1,0 +1,202 @@
+<div class="title-page">
+<p class="course">SENG 481 Introduction to Generative AI</p>
+<h1 class="doc-title">Voice Translation Meeting Assistant</h1>
+<p class="subtitle">Live translated subtitles for multilingual meetings, built from open speech and translation models</p>
+<p class="topic">Assigned topic: P01, Voice translation assistant, this will be a meeting assistant</p>
+<p class="team-title">Team 25</p>
+<ul class="team">
+<li>Semiha Çıtırkı</li>
+<li>Serenay Kumandaveren</li>
+<li>Zerda Güngör</li>
+<li>Alparslan Kılınç</li>
+<li>Doruk Bayram Kılıç</li>
+<li>Yiğit Burak Çetin</li>
+</ul>
+<p class="date">18 December 2026</p>
+<p class="repo">Repository: github.com/metaxylen/seng481-voice-meeting-assistant</p>
+</div>
+
+<div class="pb"></div>
+
+## Abstract
+
+We built a browser meeting room in which every participant speaks their own language and reads live subtitles in theirs. Turkish, English and German are supported. A voice-activity detector in the browser cuts speech into sentences. The server transcribes each sentence with Whisper (through faster-whisper), translates the text once per target language with Meta's NLLB-200 (distilled, 600M parameters, run through CTranslate2), and sends the result to every reader at the same moment. Around this core the project adds a projector "stage" view, audience phones that join by QR code, live emoji reactions, auto-detected highlights, a live AI assistant, a recap with analytics, subtitle and transcript downloads, optional dubbing with ElevenLabs voices, and peer-to-peer camera video.
+
+On an Apple M4 Pro laptop (CPU only) a spoken sentence of two to three seconds reaches the other participants in a median of 740 ms. Whisper `small` reaches a word error rate (WER) of 15.6 % on Turkish and 11.4 % on English test clips; NLLB-600M reaches BLEU 46.2 (Turkish to English) and 32.0 (English to Turkish) on 30 sentences. These numbers come from small, partly synthetic test sets and we say so wherever they appear. The backend has 396 automated tests and the frontend 412; a test with 80 simulated phones showed no missed or wrong-language captions. The AI coding agents we used are listed in the AI tools statement in section 9.
+
+## 1. Problem and goals
+
+People who do not share a language still have to sit in the same meeting. Human interpreters are expensive and slow to arrange, and generic translation apps work on one phone, one person at a time. The task assigned to our team was a voice translation assistant for meetings.
+
+We turned the topic into five goals.
+
+1. **Everyone reads in their own language.** A participant joins a room with a name and a language and sees every other speaker's sentences in that language, labelled with the speaker's name.
+2. **Fast enough to follow.** The design target is at most about 3 seconds from the end of a sentence to the subtitle, on a laptop CPU, without a GPU and without paid APIs.
+3. **Works in front of a class.** The same meeting can be shown on a projector, read on 80 audience phones, and survive a flaky network.
+4. **Useful after the meeting.** The room offers a transcript (TXT, SRT, VTT), a summary with action items, and recap statistics.
+5. **Measured honestly.** WER, BLEU and latency are measured with scripts that live in the repository, and their limits are written down.
+
+Non-goals are decisions, not omissions: the app carries no voice between people (participants sit in the same room or use a call tool next to it, and the app is the translation screen), there is no voice cloning, no database, no accounts, and no cloud deployment. A room is joined by knowing its name.
+
+## 2. System architecture
+
+The system is one FastAPI backend process and one Next.js frontend. Each participant keeps one WebSocket open to the backend. There is no queue and no database; rooms live in memory. Figure 1 shows the main data paths.
+
+![Figure 1: System architecture. Solid arrows are the caption path, dashed arrows are optional services and peer-to-peer video.](architecture.svg)
+
+**Life of one sentence.** (1) The participant taps the microphone once. The browser asks for the microphone a single time and keeps the stream open. (2) A segmenter reads the signal level every 50 ms, learns the room noise in the first 300 ms, starts a sentence when the level rises above 2.5 times the noise and ends it after 800 ms of quiet; clips shorter than 400 ms are dropped, and a short pre-roll keeps the first syllable. (3) The clip is sent as one JSON `utterance` message with base64 audio. (4) The backend checks limits, runs speech-to-text in a worker thread behind a semaphore, and sends the speaker a `transcript` message so they can see what the model heard. (5) For each distinct target language among the other readers it runs the translator once, however many people read that language. (6) It sends one `translation` message per reader, concurrently, with the timings of each stage, and stores the line in the transcript.
+
+The full message protocol (join, utterance, translation, summary, reaction, camera and signaling messages, error codes) is specified in `docs/DESIGN.md` section 6 and is covered by protocol tests on both sides.
+
+## 3. Components
+
+**Hands-free microphone and voice-activity detection.** The first version needed a held button. We replaced it with a single-tap microphone and an automatic sentence cutter because holding a key during a meeting was unnatural. The segmenter is a pure function with its own unit tests; a browser without `AudioContext` falls back to tap-to-record.
+
+**Speech to text.** faster-whisper runs Whisper `small` on the CPU with greedy decoding; on Apple Silicon it uses float32, elsewhere int8. The built-in voice-activity filter removes silence. Safari-style MP4 audio and Chrome WebM/Opus were both decoded in our integration test.
+
+**Translation.** NLLB-200 distilled 600M converted once to CTranslate2 int8 (about 600 MB on disk), four CPU threads, beam size 2. The plain transformers engine remains available as a fallback.
+
+**Rooms and live captions.** Speakers see the newest line large and older lines fading, a participant list with "who is speaking" indicators that appear before the caption arrives, adjustable caption size, search and copy, and an invite link. A meeting clock and keyboard shortcuts (Space for the microphone) round out the screen.
+
+**Dubbing.** With "read translations aloud" on, each translated sentence is synthesised with ElevenLabs (Flash v2.5, covering Turkish, English and German). Each speaker gets a distinct voice for the whole meeting, so the listener can tell who is talking without looking.
+
+**Summary and live AI assistant.** At the end of the meeting every participant gets a summary and action items in their own language, from Gemini when a key is configured and from a rule-based extractive fallback otherwise (the screen says which one it is). During the meeting an assistant panel shows live notes, decisions and action items with owners, refreshed at most every 30 seconds, and lets anyone ask a question about what was said so far.
+
+**Stage, audience phones and reactions.** The stage page is a projector view with giant captions, two languages side by side, a QR code, and a live count of the audience per language. Audience members scan the QR code, choose a language and read along on their phones without installing anything; they cannot speak. They can tap emoji reactions, which the server batches every 250 ms for the stage. Translation still runs once per language, not once per viewer, so 80 or 300 phones cost almost nothing extra.
+
+**Recap and downloads.** The end-of-meeting screen shows length, utterances, words, talk time per person, languages and pace, plus the summary. The transcript downloads as TXT, SRT or VTT in any meeting language; subtitle cues are timed from the room start so they line up with a recording.
+
+**Camera video.** Speakers can switch on a camera. Video travels peer to peer over WebRTC between speakers and to the stage; the backend only relays offers, answers and ICE candidates and limits the number of cameras per room. Audience phones never receive video.
+
+**German.** German is a third language through the same pipeline (Whisper and NLLB support it). One bug found during testing was that the German summary used English keywords and listed "Ich will ..." as an action item; it now has its own list.
+
+### Screens
+
+![Figure 2: Join screen with the live translation preview.](img/home.png)
+
+![Figure 3: Meeting room in demo mode (scripted fake meeting, fake cameras). The newest caption is large, the dock holds microphone, camera, assistant and end-meeting controls.](img/room.png)
+
+<div class="figrow">
+<figure><img src="img/stage.png" alt="Stage"><figcaption>Figure 4: Stage (projector) with QR code.</figcaption></figure>
+<figure class="narrow"><img src="img/phone.png" alt="Phone"><figcaption>Figure 5: Room at 390 px width.</figcaption></figure>
+</div>
+
+## 4. Model choices and why
+
+| Part | Choice | Reasons | What we gave up |
+| --- | --- | --- | --- |
+| Speech to text | Whisper `small` through faster-whisper (CTranslate2) | Open weights (MIT), multilingual, much better Turkish than `base` (WER 15.6 % against 23.3 %), up to 4 times faster than the reference implementation, no system ffmpeg needed | `medium` and `large` would be more accurate but too slow on a laptop CPU |
+| Translation | NLLB-200 distilled 600M through CTranslate2 int8 | Covers 200 languages including Turkish and German, translates directly between any pair, small enough for a CPU, no per-request cost | The licence is CC-BY-NC 4.0 (fine for a course project, not for a commercial product); idioms and numbers are sometimes wrong |
+| Summary and assistant | Gemini (free tier) with an extractive fallback | A language model writes much better summaries than rules; the fallback keeps the product working with no key | Needs an API key and internet; the real-key path was not tested by the team |
+| Dubbing | ElevenLabs Flash v2.5 | Low latency, Turkish, English and German voices | Paid service, needs a key; optional |
+| Transport | WebSocket, JSON, base64 audio | One message type per step, no binary framing to get wrong; about 33 % more bytes, irrelevant for short Opus clips | No streaming recognition: a sentence is recognised after it ends |
+| Camera video | WebRTC mesh | Peer to peer, no media server | Limited to a few cameras per room |
+
+**Speed work.** The first end-to-end build felt slow on a busy laptop. We measured the old set-up (plain transformers NLLB, Whisper beam 5, models loaded at first use) against the new one. Moving translation to CTranslate2 (int8, 4 threads, beam 2), decoding Whisper greedily in float32 on Apple Silicon, and loading both models at start-up cut the median from 2061 ms to 740 ms for a short sentence and the worst case from 5008 ms to 868 ms. We believe the main cause of the earlier spread was two CPU thread pools (torch and CTranslate2) competing inside one process; we did not isolate this further.
+
+## 5. Evaluation
+
+All numbers below are reproducible with the scripts in `backend/eval/` and come from `docs/EVALUATION.md`. The full method, the setup (Apple M4 Pro, 24 GB, CPU, faster-whisper 1.2.1, NLLB-600M, jiwer 4.0.0, sacrebleu 2.6.0) and the discussion are in that file.
+
+**Honest caveat.** The WER and latency clips are 20 *synthetic* clips (10 Turkish, 10 English) made with macOS text-to-speech voices, not recordings of people. All Turkish clips use a single voice. The BLEU set has 30 sentence pairs with one reference each. One sentence can move a WER by several points. Treat every number as indicative, not final. Recordings of human voices by four teammates were planned but are not part of the measured results.
+
+### 5.1 Speech recognition (WER) and translation (BLEU)
+
+| Metric | Configuration | Result | Test set |
+| --- | --- | --- | --- |
+| WER, Turkish | Whisper `base` | 23.3 % | 10 synthetic clips |
+| WER, Turkish | Whisper `small` | 15.6 % | 10 synthetic clips |
+| WER, English | Whisper `base` | 10.5 % | 10 synthetic clips |
+| WER, English | Whisper `small` | 11.4 % | 10 synthetic clips |
+| BLEU, Turkish to English | NLLB-600M | 46.22 | 30 sentence pairs |
+| BLEU, English to Turkish | NLLB-600M | 32.0 | 30 sentence pairs |
+
+Turkish recognition is clearly worse than English, and Whisper `small` helps Turkish much more than English (the 11.4 % against 10.5 % English difference is within noise). Many errors are numerals written as digits against words, names ("Serenay", "Doruk") and word splits. A known stable error is "Bütçe" (budget), heard as "Büyükçe" in every run, so the demo script avoids it. English to Turkish scores lower than Turkish to English, which is typical for a morphologically rich target language.
+
+### 5.2 Latency
+
+The design target was a median of at most about 3000 ms from the server receiving a sentence to the last translation being sent (`timings_ms.total`).
+
+| Configuration | p50 | p90 | Utterances |
+| --- | --- | --- | --- |
+| Whisper `base` + NLLB, first set-up | 732 ms | 812 ms | 60 |
+| Whisper `small` + NLLB, first set-up | 1449 ms | 1648 ms | 60 |
+| Before speed work (transformers, beam 5) | 2061 ms median, max 5008 ms | | 20 |
+| After speed work (CTranslate2, greedy, warm-up) | 740 ms median, max 868 ms | | 20 |
+
+The mean split for `small` was 1157 ms speech-to-text and 383 ms translation. A busy laptop (load average 4 to 10 from other processes) was used for all runs, so the numbers are pessimistic for that machine. The final integration run with all three languages (section 6) saw a median of 1.5 to 2.1 s per utterance and a first utterance of 7 to 14 s on a cold start, which is why the demo checklist warms the models up first. On the team's Windows laptop (i7, 16 GB) an early measurement gave a 4.3 s median, above the target; that machine was not re-measured after the speed work.
+
+Not measured: browser recording and upload, real network paths, speech synthesis, Gemini, and several simultaneous speakers.
+
+### 5.3 Audience load test
+
+`backend/eval/run_load.py` opens a stage, two speakers and 80 viewer WebSockets (52 Turkish, 23 English, 5 German), sends six captions, and then has every viewer tap a reaction each second.
+
+| Check | Mock models | Real models |
+| --- | --- | --- |
+| Viewers that missed, doubled or got a wrong-language caption | 0 | 0 |
+| Spread between first and last viewer receiving one caption (median / max) | 4.4 / 5.2 ms | 1.3 / 1.5 ms |
+| Reactions sent / received by the stage | 798 / 798 | 400 / 400 |
+| Errors | 0 | 0 |
+
+The 80 viewers add a few milliseconds, because translation runs per language and delivery is concurrent. The limit of this test is that client and server share one machine, so real phone networks are not included. The default limit is 300 viewers per room.
+
+## 6. Testing
+
+| Check | Result |
+| --- | --- |
+| Backend unit and integration tests (`MOCK_MODELS=1 pytest -q`) | 396 passed, 5 skipped (the skipped ones load real models and need `RUN_SLOW=1`) |
+| Backend lint (`ruff check .`) | no findings |
+| Frontend tests (`npm test`, vitest) | 412 tests in 44 files passed |
+| Frontend lint and production build | passed |
+| Continuous integration (GitHub Actions) | three jobs on every pull request: backend, frontend, and a commit-message check |
+
+Tests use mock models, so they download nothing and need no keys. Pure logic is tested directly (sentence segmenter, protocol validation, reactions, recap analytics, camera tile layout, room shortcuts).
+
+**Final integration check with real models.** On a fresh clone, Whisper `small` and NLLB ran a three-person meeting (Turkish, English, German; Chromium twice and WebKit) for 15 utterances, four times in a row. All runs passed with no timeouts or errors; speech-to-text was exact on 14 of 15 sentences in every run, the one miss being the "Bütçe" sentence. The summary appeared within about 100 ms of pressing End on every screen, and the transcript downloaded in all three languages. The check found and fixed three bugs (German action items, tests reading a developer's `.env`, a missing `.env.local.example`). Its limit is that the audio came from text-to-speech played into a stubbed microphone, not from a person in a room; Chrome's real permission prompt and room noise were not exercised.
+
+**Several devices.** A Windows laptop plus an iPhone on mobile data joined one room through two Cloudflare tunnels (mock models), and subtitles flowed both ways (`docs/MULTI-DEVICE.md`).
+
+## 7. Limitations and future work
+
+- **Evaluation data.** The WER set is synthetic and small, with one Turkish voice; a set of recorded human speech is the most valuable missing piece. BLEU uses 30 sentences and one reference.
+- **Untested services.** Per `docs/FINAL-CHECK.md` and `docs/submission-checklist.md`, the real Gemini summary, the live assistant with a real key and real ElevenLabs audio were not run with valid keys by the team. Their failure and no-key fallbacks were tested.
+- **Real microphone.** No automated test used a real microphone, headphones or a noisy room; echo between a speaker and an open microphone is a known risk, which is why the guidance is to use headphones.
+- **Latency is per sentence.** A sentence appears after the speaker pauses; there is no word-by-word streaming. Cold start of the models takes 7 to 14 s (warm-up at start-up hides this).
+- **No persistence or accounts.** Rooms vanish when the backend restarts; anyone who knows a room name can join. A room whose meeting has ended refuses new joins.
+- **Translation quality.** NLLB sometimes mistranslates domain words ("slides" became "Diagramme" in German) and renders numbers as digits; a larger model or a glossary would help.
+- **Camera mesh.** Peer-to-peer video limits the number of cameras per room; crossing strict networks needs a TURN relay (configurable, not set up).
+- **Future work.** Streaming recognition for partial captions, a speaker-aware glossary, a hosted deployment, on-device models for phones, and a recorded human-voice evaluation set.
+
+## 8. Team contributions
+
+Work was divided by task in `docs/PLAN.md`. The list below comes from task owners and from who authored each merged pull request and commit; it is factual and not a ranking. The plan's owner column was not a strict allocation, and in the last days any open task was picked up by whoever was available.
+
+| Member | Main contributions |
+| --- | --- |
+| Alparslan Kılınç | Repository, CI and commit rules; backend skeleton, rooms, WebSocket endpoint, speech-to-text and translation wiring, transcripts, summary; the evaluation scripts, report and final integration check; demo script; hands-free microphone, home and room redesign, faster translation, stage mode, audience phones with QR, reactions, highlights, recap analytics; review and integration of team pull requests |
+| Semiha Çıtırkı | Visual polish (T-21), third language German (T-22), subtitle file download in SRT and VTT (T-47), live meeting clock (T-48) |
+| Serenay Kumandaveren | BLEU script and sentence set (T-27), invite-link copy, live subtitle search, filter and line copy, recap export as Markdown, meeting timer pill, shortcuts dialog and focus mode, mobile dock fixes |
+| Zerda Güngör | Multi-device test over tunnels (T-33), live AI assistant panel (T-41), "who is talking" indicators (T-42), dubbing with a distinct voice per speaker (T-45), caption size control, summary failure labelling |
+| Doruk Bayram Kılıç | Text-to-speech: synthesizer interface and ElevenLabs implementation (T-23), wiring of the `tts` flag and audio messages (T-24), read-aloud toggle and playback in the frontend (T-25) |
+| Yiğit Burak Çetin | Frontend error handling and reconnect (T-20), camera signaling and WebRTC mesh engine (T-49), meeting-room camera UI (T-50) |
+
+## 9. Use of AI tools
+
+The team used AI coding agents throughout the project. Most of the code, tests and documents in the repository were written by AI agents that team members directed, started from a written plan, and then reviewed and corrected. The repository contains an `AGENTS.md` operating manual and task descriptions written for such agents. Every task ended in a pull request with evidence (test output, screenshots) and CI had to pass; commits carry the identity of the team member who made them. The models at the heart of the product (Whisper, NLLB, Gemini, ElevenLabs) are described in sections 3 and 4. This report was drafted with the help of an AI agent from the project's own documents and checked against the repository.
+
+## 10. References
+
+1. Radford, A., Kim, J. W., Xu, T., Brockman, G., McLeavey, C., Sutskever, I. Robust Speech Recognition via Large-Scale Weak Supervision (Whisper), 2022. https://arxiv.org/abs/2212.04356
+2. NLLB Team. No Language Left Behind: Scaling Human-Centered Machine Translation, 2022. https://arxiv.org/abs/2207.04672
+3. NLLB-200 distilled 600M model card. https://huggingface.co/facebook/nllb-200-distilled-600M
+4. SYSTRAN. faster-whisper. https://github.com/SYSTRAN/faster-whisper
+5. OpenNMT. CTranslate2. https://github.com/OpenNMT/CTranslate2
+6. Post, M. A Call for Clarity in Reporting BLEU Scores (sacreBLEU), 2018. https://aclanthology.org/W18-6319/
+7. jiwer, word error rate library. https://github.com/jitsi/jiwer
+8. FastAPI documentation, WebSockets. https://fastapi.tiangolo.com/advanced/websockets/
+9. Next.js documentation. https://nextjs.org/docs
+10. MDN Web Docs: MediaRecorder, AnalyserNode, WebRTC API. https://developer.mozilla.org/
+11. Google AI for Developers, Gemini API. https://ai.google.dev/gemini-api/docs
+12. ElevenLabs documentation. https://elevenlabs.io/docs
+13. Project documents in the repository: `docs/DESIGN.md`, `docs/EVALUATION.md`, `docs/FINAL-CHECK.md`, `docs/MULTI-DEVICE.md`, `docs/TECH-NOTES.md`, `docs/DEMO.md`.
