@@ -120,6 +120,7 @@ PIDS+=($!)
 PUBLIC_URL=""
 TUNNEL_NOTE=""
 TUNNEL_PID=""
+LAST_URL=""
 start_tunnel() { # start_tunnel <protocol-args...>; sets PUBLIC_URL when the tunnel registered
   local log="$LOGDIR/cloudflared.log" i url
   : >"$log"
@@ -127,8 +128,8 @@ start_tunnel() { # start_tunnel <protocol-args...>; sets PUBLIC_URL when the tun
   TUNNEL_PID=$!
   PIDS+=("$TUNNEL_PID")
   for ((i = 0; i < 30; i++)); do
-    url="$(grep -Eo 'https://[a-z0-9-]+\.trycloudflare\.com' "$log" | head -1)"
-    [ -n "$url" ] && { PUBLIC_URL="$url"; return 0; }
+    url="$(grep -aEo 'https://[a-z0-9-]+\.trycloudflare\.com' "$log" | head -1)"
+    [ -n "$url" ] && { PUBLIC_URL="$url"; LAST_URL="$url"; return 0; }
     kill -0 "$TUNNEL_PID" 2>/dev/null || return 1
     sleep 1
   done
@@ -214,7 +215,7 @@ if [ -n "$PUBLIC_URL" ]; then
     fi
   fi
   if [ "$ok" = 0 ]; then
-    TUNNEL_NOTE="The tunnel address ${PUBLIC_URL:-} did not resolve or answer within ${TUNNEL_TIMEOUT}s (Cloudflare quick tunnels are best effort)."
+    TUNNEL_NOTE="The tunnel address ${LAST_URL:-} did not resolve or answer within ${TUNNEL_TIMEOUT}s (Cloudflare quick tunnels are best effort)."
     stop_tunnel
   fi
 fi
