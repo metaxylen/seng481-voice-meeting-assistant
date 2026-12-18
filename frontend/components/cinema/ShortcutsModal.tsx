@@ -8,6 +8,7 @@ const SHORTCUTS = [
   { key: "T", label: "Toggle transcript drawer" },
   { key: "A", label: "Toggle AI assistant panel" },
   { key: "O", label: "Show or hide original words" },
+  { key: "V", label: "Turn the camera on or off" },
   { key: "Z", label: "Toggle Zen focus mode" },
   { key: "?", label: "Open keyboard shortcuts" },
   { key: "Esc", label: "Close open panels & dialogs" },

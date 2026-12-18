@@ -9,6 +9,7 @@ import { ErrorBanner } from "@/components/ErrorBanner";
 import { MeetingEndedPanel } from "@/components/MeetingEndedPanel";
 import { MicControl, MicStatus } from "@/components/MicControl";
 import { speakerTint } from "@/components/SpeakerChip";
+import { CameraButton, CameraNote } from "@/components/cinema/CameraButton";
 import { CaptionStage } from "@/components/cinema/CaptionStage";
 import { ControlDock } from "@/components/cinema/ControlDock";
 import { EndDialog } from "@/components/cinema/EndDialog";
@@ -17,22 +18,31 @@ import { ShortcutsModal } from "@/components/cinema/ShortcutsModal";
 import { CheckIcon, LinkIcon, PeopleIcon, SpeakerIcon } from "@/components/cinema/icons";
 import { PeopleRow } from "@/components/cinema/PeopleRow";
 import { TranscriptDrawer } from "@/components/cinema/TranscriptDrawer";
+import { VideoGrid } from "@/components/cinema/VideoGrid";
 import { TINT_VAR } from "@/components/cinema/tint";
 import "@/app/cinema.css";
+import "@/app/camera.css";
 import { blobToBase64 } from "@/lib/audio";
 import { AudioQueue, createAudioPlayer, toDataUrl } from "@/lib/audioQueue";
 import { hasFreshNotes } from "@/lib/assistant";
+import { cameraButtonModel } from "@/lib/cameraButton";
+import { buildTiles } from "@/lib/cameraTiles";
 import { BACKEND_HTTP_URL } from "@/lib/config";
 import { dubbingVolume, voiceLabel } from "@/lib/dubbing";
 import { collectHighlights } from "@/lib/highlights";
 import { buildInviteUrl } from "@/lib/invite";
 import { buildTranscriptUrl } from "@/lib/transcriptUrl";
 import { isInteractiveTarget, resolveShortcut, topmostLayer } from "@/lib/roomShortcuts";
+import type { CameraStatus } from "@/lib/rtc/contract";
+import { useRoomCamera, useRoomCameraPeople } from "@/lib/rtc/cameraProvider";
 import { useCaptionSize } from "@/lib/useCaptionSize";
 import { useHandsFreeMic } from "@/lib/useHandsFreeMic";
 import type { RecordedAudio } from "@/lib/useRecorder";
 import type { RoomApi } from "@/lib/useRoomSocket";
 import { useSpeakingIds } from "@/lib/useSpeakingIds";
+
+/** Camera states that explain themselves in the note above the dock (T-50). */
+const CAMERA_PROBLEMS: readonly CameraStatus[] = ["denied", "unavailable", "busy", "limit"];
 
 const STATUS_TEXT = {
   open: "Live",
@@ -365,6 +375,40 @@ function CinemaRoom({
     override: speakingOverride,
   });
 
+  // Camera tiles (T-50): the provider picks the real engine (T-49) or the dev-only fake.
+  const camera = useRoomCamera({
+    selfId: selfId ?? null,
+    status: room.status,
+    participants: room.participants,
+    ended: room.ended,
+    camera: room.camera,
+  });
+  const tilePeople = useRoomCameraPeople(room.participants, selfId ?? null);
+  const tiles = useMemo(
+    () => buildTiles({ participants: tilePeople, selfId, camera, speakingIds: speaking }),
+    [tilePeople, selfId, camera, speaking],
+  );
+  const showTiles = camera.camerasOn.length > 0;
+  const cameraModel = cameraButtonModel(camera.status, camera.error, camera.supported, camera.roomFull);
+  // The note opens by itself when the camera ends in a problem and closes once it is on or off.
+  const [cameraNoteOpen, setCameraNoteOpen] = useState(false);
+  const [seenCameraStatus, setSeenCameraStatus] = useState<CameraStatus>(camera.status);
+  if (seenCameraStatus !== camera.status) {
+    setSeenCameraStatus(camera.status);
+    if (CAMERA_PROBLEMS.includes(camera.status)) setCameraNoteOpen(true);
+    else if (camera.status === "on" || camera.status === "off") setCameraNoteOpen(false);
+  }
+  const cameraNoteShown = cameraNoteOpen && cameraModel.note !== null;
+  const { toggle: toggleCamera, retry: retryCamera } = camera;
+  const pressCamera = useCallback(() => {
+    if (cameraModel.problem) {
+      setCameraNoteOpen(true);
+      if (cameraModel.action === "retry") void retryCamera();
+      return;
+    }
+    void toggleCamera();
+  }, [cameraModel.problem, cameraModel.action, retryCamera, toggleCamera]);
+
   // Tell the room when your mic hears you (T-42). Only real changes are sent.
   const sentSpeaking = useRef(false);
   const { setSpeaking } = room;
@@ -425,6 +469,7 @@ function CinemaRoom({
           shortcuts: shortcutsOpen,
           assistant: assistantOpen,
           transcript: transcriptOpen,
+          cameraNote: cameraNoteShown,
         });
         if (!layer) return;
         e.preventDefault();
@@ -432,7 +477,8 @@ function CinemaRoom({
         if (layer === "end") setEndOpen(false);
         else if (layer === "shortcuts") setShortcutsOpen(false);
         else if (layer === "assistant") toggleAssistant();
-        else setTranscriptOpen(false);
+        else if (layer === "transcript") setTranscriptOpen(false);
+        else setCameraNoteOpen(false);
         return;
       }
       const action = resolveShortcut({
@@ -449,11 +495,12 @@ function CinemaRoom({
       else if (action === "zen") setZenMode((v) => !v);
       else if (action === "transcript") setTranscriptOpen((v) => !v);
       else if (action === "assistant") toggleAssistant();
+      else if (action === "camera") pressCamera();
       else setShowOriginal((v) => !v);
     }
     window.addEventListener("keydown", onKey, true);
     return () => window.removeEventListener("keydown", onKey, true);
-  }, [endOpen, shortcutsOpen, assistantOpen, transcriptOpen, toggleAssistant]);
+  }, [endOpen, shortcutsOpen, assistantOpen, transcriptOpen, toggleAssistant, cameraNoteShown, pressCamera]);
 
   const lastLine = room.lines.at(-1);
   const glowTint = lastLine ? speakerTint(lastLine.speakerName, lastLine.own) : "amber";
@@ -484,6 +531,14 @@ function CinemaRoom({
         >
           <span aria-hidden="true" className="live-dot size-2 rounded-full bg-amber" />
           Focus mode
+          {camera.status === "on" ? (
+            <>
+              <span aria-hidden="true" className="text-muted">
+                &middot;
+              </span>
+              <span className="zen-cam">Camera on</span>
+            </>
+          ) : null}
           <span aria-hidden="true" className="text-muted">
             &middot;
           </span>
@@ -494,7 +549,9 @@ function CinemaRoom({
         </button>
       )}
 
-      {!zenMode ? (
+      {!zenMode && showTiles ? <VideoGrid tiles={tiles} onReconnect={camera.reconnectPeer} /> : null}
+
+      {!zenMode && !showTiles ? (
         <section aria-label="People" className="relative z-10 px-3 pb-2 pt-1 sm:pt-3">
           <PeopleRow
             participants={room.participants}
@@ -537,9 +594,17 @@ function CinemaRoom({
               Read aloud unavailable
             </p>
           ) : null}
+          {cameraNoteShown ? (
+            <CameraNote
+              model={cameraModel}
+              onAction={() => void retryCamera()}
+              onClose={() => setCameraNoteOpen(false)}
+            />
+          ) : null}
         </div>
         <ControlDock
           mic={<MicControl mic={mic} disabled={!open} />}
+          camera={<CameraButton model={cameraModel} onPress={pressCamera} />}
           captionSize={captionSize}
           onCaptionSize={chooseCaptionSize}
           transcriptOpen={transcriptOpen}

@@ -7,6 +7,7 @@ import { CAPTION_SIZES, type CaptionSize } from "@/lib/captionSize";
 /** The small floating cluster at the bottom: caption size, transcript, mic, AI notes, original words, zen, shortcuts, end. */
 export function ControlDock({
   mic,
+  camera,
   captionSize,
   onCaptionSize,
   transcriptOpen,
@@ -24,6 +25,8 @@ export function ControlDock({
   endDisabled,
 }: {
   mic: ReactNode;
+  /** The camera button (T-50), next to the microphone. */
+  camera?: ReactNode;
   captionSize: CaptionSize;
   onCaptionSize: (size: CaptionSize) => void;
   transcriptOpen: boolean;
@@ -87,7 +90,10 @@ export function ControlDock({
           </svg>
         </button>
       </div>
-      <div className="px-1">{mic}</div>
+      <div className="flex items-center gap-1.5 px-1 sm:gap-2.5">
+        {mic}
+        {camera}
+      </div>
       <div className="flex items-center justify-start gap-1.5 sm:gap-2.5">
         <button
           type="button"
