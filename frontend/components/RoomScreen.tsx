@@ -583,6 +583,7 @@ function CinemaRoom({
           <ErrorBanner
             error={room.error}
             status={room.status}
+            reconnecting={room.reconnecting}
             onDismiss={room.clearError}
             onReconnect={room.reconnect}
           />

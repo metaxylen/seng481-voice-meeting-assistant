@@ -1,10 +1,26 @@
 // Next.js only inlines literal `process.env.NEXT_PUBLIC_NAME` accesses,
 // so never read these with a dynamic key.
-export const BACKEND_WS_URL: string =
-  process.env.NEXT_PUBLIC_BACKEND_WS_URL || "ws://localhost:8000/ws";
+// Where the backend lives. An explicit NEXT_PUBLIC_* value always wins. Without one:
+//  - `npm run dev` keeps talking to localhost:8000 (unchanged);
+//  - a production build uses the page's own origin (`/ws`, `/health`, `/rooms/...`), so ONE
+//    public address can serve the pages and the backend behind scripts/demo-proxy.mjs.
+const SAME_ORIGIN = process.env.NODE_ENV === "production";
 
+/** ws(s)://<host>/ws for a page address; pure so it can be tested. */
+export function sameOriginWsUrl(protocol: string, host: string): string {
+  return `${protocol === "https:" ? "wss:" : "ws:"}//${host}/ws`;
+}
+
+// The socket is only opened inside effects, i.e. in the browser, where `window` exists.
+export const BACKEND_WS_URL: string =
+  process.env.NEXT_PUBLIC_BACKEND_WS_URL ||
+  (SAME_ORIGIN && typeof window !== "undefined"
+    ? sameOriginWsUrl(window.location.protocol, window.location.host)
+    : "ws://localhost:8000/ws");
+
+// "" means a relative URL (`/rooms/...`): identical on the server render and in the browser.
 export const BACKEND_HTTP_URL: string =
-  process.env.NEXT_PUBLIC_BACKEND_HTTP_URL || "http://localhost:8000";
+  process.env.NEXT_PUBLIC_BACKEND_HTTP_URL || (SAME_ORIGIN ? "" : "http://localhost:8000");
 
 // Shows the "Read translations aloud" checkbox on the join form (T-25).
 export const TTS_ENABLED: boolean = true;
