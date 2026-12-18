@@ -42,7 +42,7 @@ Goals:
 
 Non-goals (each one is a decision, not an omission):
 
-- No WebRTC, no LiveKit, no voice between people. The app is the translation screen next to a real room or a Zoom/Discord call.
+- No WebRTC audio and no media server (no LiveKit), no voice between people: camera video between speakers is peer-to-peer (T-49), video only. The app is the translation screen next to a real room or a Zoom/Discord call; voices reach people through the hall and Whisper through the microphone.
 - No voice cloning. The optional text-to-speech uses one pre-made ElevenLabs voice.
 - No database. Room state lives in memory and disappears when the backend restarts.
 - No accounts, no login, no authentication. A room is joined by knowing its name.
@@ -378,6 +378,7 @@ Live highlights (T-34): the room shows "Highlights (auto-detected)" (desktop: in
 | Decision | Chosen | Rejected | Why |
 | --- | --- | --- | --- |
 | Voice between people | None (translation screen only) | WebRTC / LiveKit voice rooms | Doubles the project and none of it is generative AI. The owner asked for a boring architecture. |
+| Camera between people | WebRTC mesh, video only (T-49); chosen for the demo, audio stays out | An SFU or media server (LiveKit, mediasoup), WebRTC audio | A peer-to-peer mesh of at most 4 cameras needs no media server, only a relay on the existing room socket. Audio would echo in the shared hall and Whisper would hear every voice twice. |
 | Recognition style | Hands-free: one tap turns listening on, voice-activity detection cuts one utterance per sentence | Continuous streaming recognition; push-to-talk (hold a button) | Streaming Whisper needs chunk stitching and is hard to debug. Whole sentences translate better. Push-to-talk was built first and dropped: the first press triggers the permission prompt, which steals the release, so short or interrupted holds were discarded without any message. |
 | STT library | faster-whisper (CTranslate2) | openai-whisper on PyTorch | faster-whisper documents up to 4x speed on the same models, lower memory, int8 on CPU, and no system FFmpeg needed (PyAV bundles it). Useful for Windows laptops. openai-whisper stays as a documented alternative since it is the original PyTorch code. Both are MIT licensed. |
 | Translation | NLLB-200 distilled 600M | Whisper's own translate task, Google Translate API | Whisper translation only targets English. NLLB covers TR to EN and EN to TR and any third language with the same code path. License is CC-BY-NC, fine for a course. |

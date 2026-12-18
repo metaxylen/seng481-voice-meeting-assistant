@@ -20,7 +20,7 @@ Every task includes these implicitly.
 - Names (functions, message types, env vars, file paths) are exactly as written in DESIGN.md and in the Interfaces block of each task. If you need to rename one, change DESIGN.md and every task that mentions it in the same PR.
 - Backend commands run from `backend/`: tests `python -m pytest -q`, lint `ruff check .`. Frontend commands run from `frontend/`: `npm run lint`, `npm test`, `npm run build`.
 - UI: dark theme, no green accent, no plain white page, mobile first (390 px), readable subtitles.
-- No database, no auth, no WebRTC, no voice cloning. Keep every file small and boring.
+- No database, no auth, no WebRTC audio and no media server: camera video between speakers is peer-to-peer (T-49), no voice cloning. Keep every file small and boring.
 
 ## Review focus
 
@@ -1394,7 +1394,7 @@ The first plan is done, but the plan was only a draft: the product is judged by 
 - **Look at real products first.** Before building, open the closest real products in a browser (Google Meet, Zoom, Microsoft Teams, Jitsi Meet, Whereby, Wordly, Otter) and note in the PR what you took from them. The bar is "looks like a funded product", not "it works".
 - **Show it.** Every PR has screenshots at 390 px and 1440 px and, for anything that moves, a short GIF or video.
 - **Stay out of the files a running task owns.** T-35, T-36, T-37 and T-38 are rewriting the microphone, the home screen, the room screen and the translation speed right now. Until they are `DONE`, build new features as new components and new files, and leave a one-line note in the PR where they plug into `RoomScreen.tsx`; whoever merges last wires them in.
-- **Keep the stack.** No database, no authentication. WebRTC is still out. Gemini and ElevenLabs keys stay in your own `backend/.env`.
+- **Keep the stack.** No database, no authentication. No WebRTC audio and no media server: camera video between speakers is peer-to-peer (T-49). Gemini and ElevenLabs keys stay in your own `backend/.env`.
 
 ### T-35: Hands-free microphone (tap to listen, auto sentence cut)
 
