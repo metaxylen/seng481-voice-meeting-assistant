@@ -4,6 +4,8 @@ Everything for the live demo in one file: a timed 3-minute script, the slide out
 
 Setup this script assumes (as in `docs/DESIGN.md` section 2 and `docs/FINAL-CHECK.md`): one laptop, backend with real models (`MOCK_MODELS=0`, `WHISPER_MODEL=small`), frontend with `npm run dev`, two browser windows side by side on the projector (left: a normal Chrome window, right: a private window or a second browser), headphones on. Button labels are those of the redesigned room screen and of the ready screen (the step between the join form and the room) (PR #26, `task/T-21-redesign`); if that PR is not merged on demo day, the labels are the same, only the look differs.
 
+Cameras (T-49 to T-51): the camera needs `https` or `localhost`. On the demo laptop everything is `localhost`, so it works as is. A phone cannot use `http://192.168.x.x` for its camera: it needs the https tunnel of `docs/MULTI-DEVICE.md`. Speakers on the same Wi-Fi connect directly (STUN only); a speaker on mobile data or a hotel network with client isolation needs TURN (`docs/MULTI-DEVICE.md`, "Camera video across networks (TURN)") or a phone hotspot for every device. With `?camdebug=1` on a page, `window.__cameraDebug()` in the console prints the state of every connection.
+
 ## Roles
 
 | Role | What they do | Person |
@@ -12,37 +14,47 @@ Setup this script assumes (as in `docs/DESIGN.md` section 2 and `docs/FINAL-CHEC
 | Speaker TR | Speaks the Turkish lines, display name `Serenay` | ____ |
 | Speaker EN | Speaks the English lines, display name `Doruk` | ____ |
 | Laptop driver | Clicks the buttons, turns the right window's microphone on and off, watches the backend terminal | ____ (open item "who runs the demo laptop") |
+| Camera on (beat 0:49) | Each speaker turns their own camera on (**V**). The driver watches the stage page on the projector: a face above the captions, switching to the speaker | the two speakers, the driver |
 
 Both speakers use the laptop's microphone (or one shared USB headset microphone), so they stand on either side of the laptop and lean in for their line. The microphone is hands-free: one tap on **Microphone** (or the Space bar) opens it, and each sentence is sent by itself after a short pause. Both windows hear the same laptop microphone, so only the window of whoever speaks has its microphone on: the driver taps it on before the line and off after it.
 
 ## Demo script
 
-Total: 3:00. Room name: the next unused `demo-N` (write it here on the day: `demo-____`). A room whose meeting ended takes no new joins, and rooms live only in the backend's memory, so after a backend restart every name is free again but none of the old rooms exists.
+Total: 3:00 (the camera beat of 15 s was added in T-51; the narration of the other beats was cut by 15 s, the translation lines were not). Timestamps: opening 0:00, join 0:12, camera on 0:49, line 1 1:04, line 2 1:18, line 3 1:32, line 4 1:46, line 5 2:00, end meeting 2:18, transcript and close 2:41. Room name: the next unused `demo-N` (write it here on the day: `demo-____`). A room whose meeting ended takes no new joins, and rooms live only in the backend's memory, so after a backend restart every name is free again but none of the old rooms exists.
 
 Every sentence below was recognised word for word by Whisper `small` in all four runs of `docs/FINAL-CHECK.md`, and the expected subtitle is the translation seen in run 1 there. Small wording differences in the translation are normal. Do not say "Bütçe konusunda herkesin fikrini almak istiyorum": Whisper hears "Büyükçe" every time (`docs/PLAN.md` open items).
 
 The models must already be warm (morning checklist item "warm-up"). The first utterance after a backend start takes 7 to 14 s instead of about 1.5 s.
 
-### 0:00-0:15 Opening (Narrator)
+### 0:00-0:12 Opening (Narrator)
 
 "Six people, two languages, one meeting. Today each of us reads the meeting in our own language. Watch the two windows: left is Serenay in Turkish, right is Doruk in English."
 
 What to click:
 - Nothing yet. Both windows show the join screen ("Speak your language. Read theirs."), already open at `http://localhost:3000`.
 
-### 0:15-0:55 Join and the ready screen (Laptop driver, Speaker TR)
+### 0:12-0:49 Join and the ready screen (Laptop driver, Speaker TR)
 
 Narrator: "Each person picks a room, a name and their language. No sign-up. Before anyone enters, the app checks the whole pipeline."
 
 What to click:
 - Right window first (so Serenay sees Doruk in "Already here"): Room `demo-N`, Name `Doruk`, Your language `English`. Tick **Read translations aloud**. Press **Join room**. On the ready screen allow the microphone in the browser prompt, then press **Skip test** (or **Join now**).
-- Right window: press **Mute read-aloud** (speaker icon in the top bar) right away, so the sound only starts at 1:55. Make sure the microphone button reads "Tap to start listening" (off).
+- Right window: press **Mute read-aloud** (speaker icon in the top bar) right away, so the sound only starts at 2:00. Make sure the microphone button reads "Tap to start listening" (off).
 - Left window: Room `demo-N`, Name `Serenay`, Your language `Türkçe`. Leave "Read translations aloud" unticked. Press **Join room**. The ready screen opens, asks for the microphone (allow it) and lists "Doruk, reads English" under "Already here".
 - Left window: Speaker TR says the sentence shown on the screen: "Merhaba, toplantıya hazırım." Three steps light up in order: **We hear you**, **We wrote it** (the Turkish words Whisper heard), **We translated it** (the English sentence). Narrator: "That is the whole product in five seconds, before we have joined."
 - Left window: press **Join now**.
 - Check both top bars show "Connected" and both names in the participant list. The test sentence is not in the room: the transcript starts empty.
 
-### 0:55-1:10 Line 1, Turkish (Speaker TR)
+### 0:49-1:04 Camera on (Both speakers, Laptop driver, Narrator)
+
+Narrator: "Cameras are optional. Turn them on and the big screen shows the face of whoever is speaking, above the captions."
+
+What to click:
+- Both windows: press **V** (or the camera button in the dock, "Turn camera on"). Each room shows two tiles, yours mirrored. The first press may show the browser's camera prompt: it was already allowed the day before (morning checklist), so just wait 2 seconds.
+- Projector (stage page `/room/demo-N/stage`, third screen or a tab shown on the projector): a speaker's face appears above the captions as soon as video arrives, and it switches to whoever speaks next.
+- If a tile says "Connecting" for more than 5 seconds or the camera is blocked: do not wait. Follow "total camera failure live" in the table at the end and go on with the next line.
+
+### 1:04-1:18 Line 1, Turkish (Speaker TR)
 
 | Says (Turkish) | Left window (Serenay's own line) | Right window (Doruk reads) |
 | --- | --- | --- |
@@ -55,7 +67,7 @@ What to click:
 - Speaker TR speaks one sentence, then pauses. The sentence is cut and sent by itself after about 0.8 s of silence ("Listening. Sending", then the line appears).
 - Left window: tap **Microphone** again to turn it off, so it does not hear the English speaker next.
 
-### 1:10-1:25 Line 2, English (Speaker EN)
+### 1:18-1:32 Line 2, English (Speaker EN)
 
 | Says (English) | Right window (Doruk's own line) | Left window (Serenay reads) |
 | --- | --- | --- |
@@ -64,7 +76,7 @@ What to click:
 What to click:
 - Right window: tap **Microphone** (or press the Space bar with the page focused), Speaker EN speaks one sentence and pauses, then tap **Microphone** again to turn it off.
 
-### 1:25-1:40 Line 3, Turkish (Speaker TR)
+### 1:32-1:46 Line 3, Turkish (Speaker TR)
 
 | Says (Turkish) | Right window (Doruk reads) |
 | --- | --- |
@@ -73,7 +85,7 @@ What to click:
 What to click:
 - Left window: tap **Microphone**, speak, pause, tap **Microphone** again.
 
-### 1:40-1:55 Line 4, English (Speaker EN)
+### 1:46-2:00 Line 4, English (Speaker EN)
 
 | Says (English) | Left window (Serenay reads) |
 | --- | --- |
@@ -84,7 +96,7 @@ Narrator: "Both directions work, and the same code path takes a third language: 
 What to click:
 - Right window: tap **Microphone**, speak, pause, tap **Microphone** again.
 
-### 1:55-2:15 Line 5, Turkish, read aloud (Speaker TR)
+### 2:00-2:18 Line 5, Turkish, read aloud (Speaker TR)
 
 | Says (Turkish) | Right window (Doruk reads and hears) |
 | --- | --- |
@@ -97,7 +109,7 @@ What to click:
 - Left window: tap **Microphone**, speak, pause, tap **Microphone** again. Wait for the voice in the headphones or speakers.
 - Skip this step if read-aloud is not set up (no ElevenLabs key or no internet): say Line 5 like Lines 1 to 4 and move on. Real ElevenLabs audio is not tested yet (`docs/FINAL-CHECK.md`, "Not tested"), so try it in rehearsal first.
 
-### 2:15-2:40 End meeting and recap (Laptop driver)
+### 2:18-2:41 End meeting and recap (Laptop driver)
 
 Narrator: "When the meeting ends, everyone gets a summary and action items in their own language."
 
@@ -106,7 +118,7 @@ What to click:
 - Both windows switch to "Meeting ended" with the summary, the action items, the meeting numbers and "Who spoke".
 - Expected without a Gemini key: the label "Basic summary (no AI key)" and action items picked from the lines, for Doruk for example "We need to finish the report this week." and "I will send the slides after the meeting.". With a working Gemini key the summary is written by Gemini and the label is gone.
 
-### 2:40-3:00 Transcript and close (Narrator)
+### 2:41-3:00 Transcript and close (Narrator)
 
 "Each person downloads the transcript in their language. Thank you; the numbers behind this are on the next slide."
 
@@ -142,12 +154,21 @@ Speaker positions: laptop in the middle, Speaker TR on the left (left window), S
 
 Timing notes from the rehearsals: per line ____ s on average, slowest line ____ s, End meeting to summary ____ s.
 
+Camera rehearsal log (T-51; the rehearsals need the real team on real devices, nothing here was filled in by an agent):
+
+| Run | Date | Room | Who ran it | Real duration (limit 3:10) | What went wrong |
+| --- | --- | --- | --- | --- | --- |
+| 1 | ____ | `demo-____` | ____ | ____ | ____ |
+| 2 | ____ | `demo-____` | ____ | ____ | ____ |
+
+Failure drill "camera dies live" (do it once, with a stopwatch): date ____, time from the first sign of trouble to the next script line ____ s, who did it ____.
+
 ### Backup recordings
 
 Two recordings, both kept **outside git** (no video goes into the repo):
 
-1. **Offline UI recording (exists).** A 67-second screen recording of the demo-mode room (`/room/demo?demo=1`, scripted fake meeting, no backend and no models): join screen filled in, captions arriving, a microphone tap, End meeting twice, the recap with summary, action items and Download transcript. It shows the screens only, not a real translation. MP4 (H.264, 1280x760, about 1 MB) plus a 34-second GIF of the same run. Copy both onto the USB stick: path on the stick `____`.
-2. **Real run recording (still to make).** One good rehearsal run with real models, recorded with the system screen recorder (Windows: Win+Alt+R in Xbox Game Bar; macOS: Cmd+Shift+5). This is the one to play if the live demo fails. Path on the laptop `____`, copy on the USB stick `____`.
+1. **Offline UI recording (exists).** A 67-second screen recording of the demo-mode room (`/room/demo?demo=1`, scripted fake meeting, no backend and no models): join screen filled in, captions arriving, a microphone tap, End meeting twice, the recap with summary, action items and Download transcript. It shows the screens only, not a real translation. MP4 (H.264, 1280x760, about 1 MB) plus a 34-second GIF of the same run. Copy both onto the USB stick: path on the stick `____`. A third, short recording (to make) shows the stage switching between two speakers.
+2. **Real run recording (still to make; it must now include the camera beat).** One good rehearsal run with real models, with the camera beat, recorded with the system screen recorder (Windows: Win+Alt+R in Xbox Game Bar; macOS: Cmd+Shift+5). This is the one to play if the live demo fails. Path on the laptop `____`, copy on the USB stick `____`.
 
 ## Morning checklist
 
@@ -165,6 +186,11 @@ Checklist dry run done the day before on: ____ (date), by ____.
 - [ ] Headphones plugged in, system volume about 60 %, the right microphone picked in the system settings.
 - [ ] Wi-Fi checked; phone hotspot ready as a backup (Gemini summary and read-aloud need internet, the rest works offline).
 - [ ] Notifications, chat apps and automatic updates off; other heavy programs closed (they slow the models down).
+- [ ] Camera permission granted for the demo origin on each laptop (one full run with cameras the day before; the browser remembers the answer).
+- [ ] Camera lights tested on each laptop; no other app holds a camera (Zoom, Teams, FaceTime, Photo Booth closed).
+- [ ] Stage page open on the projector (`http://localhost:3000/room/demo-____/stage`) with a speaker's video visible during the warm-up; looked at once at the projector's resolution (the box, the captions and the QR card do not overlap).
+- [ ] `MAX_CAMERAS` not lowered in `backend/.env` (default 4).
+- [ ] TURN variables either filled and verified with the Trickle ICE page (`docs/MULTI-DEVICE.md`) or deliberately empty (all speakers on one Wi-Fi or one hotspot).
 - [ ] Slides open on the right slide, presenter view tested on the projector.
 - [ ] Backup recordings on the laptop and on the USB stick, opened once in the video player.
 - [ ] Next unused room name written in the Demo script (`demo-____`).
@@ -186,4 +212,13 @@ Checklist dry run done the day before on: ____ (date), by ____.
 | Join refused: "This meeting has ended. Use a new room name for a new meeting." | Message under the Room field | Use the next `demo-N` in both windows. |
 | "Connection lost. Press Reconnect to join the room again." | Bar above the microphone button, top bar says "Offline" | Check the backend terminal. If it still runs, press **Reconnect**. If it crashed, start it again; rooms are gone, so join a new room name. |
 | Microphone button says "Waiting for the connection" | Grey dashed button | The backend is not running or not on port 8000: start it, reload the page. |
+| Camera blocked | Tile says "Camera blocked"; the button is muted | Click the lock icon in the address bar, set Camera to Allow, press **Try again**. If it does not work in 10 seconds, leave the camera off: the room works without it. |
+| No camera found | Note "No camera" | Leave it off. The avatar tile shows initials; translation is unaffected. |
+| Camera in use | Note "Camera busy" | Close the other app that uses the camera (Zoom, FaceTime), press **Try again**, or leave it off. |
+| Tiles stuck on "Connecting" | Grey tiles with a spinner for more than 5 s | Press **Reconnect** on the tile once. If it stays, turn the cameras off (**V**); on different networks this means TURN is missing. |
+| Video from one person only | One tile live, the other "Video unavailable" | Press **Reconnect** on that tile; otherwise carry on with one camera. |
+| Stage shows no video | Projector page has captions but no face | Check that a speaker's tile is live in the room window; reload the stage page once (it rejoins by itself). If still empty, go on: the captions are the demo. |
+| Camera limit note | "The room already has 4 cameras on" | Someone turns theirs off. Does not affect speaking or captions. |
+| Laptop fan loud or translation slower | Fan noise, subtitles arrive later than about 2 s | Turn the cameras off (**V**): the demo does not need them. |
+| **Total camera failure live** | Anything above that does not clear within 10 s | The presenter (or the driver) presses **V** (or the camera button) in every window to turn every camera off, says "the translation does not need cameras" and carries on with the script from the next line. No reload, no new room. |
 | Total failure (laptop, backend or browser) | Nothing works within 30 s | Narrator: "Here is the same run recorded yesterday." Play the real run recording (or, if that does not exist, the offline UI recording), then show the evaluation slide. |
