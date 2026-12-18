@@ -142,6 +142,7 @@ Language codes are lower-case two-letter codes from `languages.py`: `tr`, `en`, 
 | `ask` | `question_id: str` (1-64 chars), `question: str` (1-300 chars, not blank) | Ask the meeting (T-41): answered with `answer` from what was said so far. One question at a time and at most 6 a minute per connection; a refused question still gets an `answer` that says to wait. Viewers cannot ask (`bad_message`). |
 | `camera` | `on: bool` (strict boolean: `"true"` and `1` are `bad_message`) | Speakers only. Sets "my camera is on/off". `on: true` when already on, or `on: false` when already off, changes nothing and relays nothing. `on: true` while `MAX_CAMERAS` cameras are already on: the sender gets `error` `camera_limit` and nothing is relayed or stored. Otherwise the change is stored on the participant and relayed as `camera` (T-49). |
 | `mic` | `on: bool` (strict boolean) | Speakers only. Sets "my microphone is on (hands-free listening) / off" so every tile and avatar can show a mic badge. Only changes are relayed; the state is stored on the participant for late joiners. At most 8 changes per 5 s per connection are relayed (the stored state still follows); viewers get `bad_message`. Never audio. Clients that never send it stay "unknown": no badge. |
+| `chat` | `text: str` (1-500 chars after trimming; line breaks allowed, other control characters and bidi overrides are `bad_message`) | A text chat message in the sender's language (T-60). The server translates it once per language the room's people read (same translator and model lock as captions) and sends each person their own `chat` copy, the sender included. At most `CHAT_PER_MINUTE` per connection (default 20); more get `error` `chat_limit` and are dropped. Viewers get `bad_message`. |
 | `tts` | `on: bool` (strict boolean) | Switches read-aloud on or off after joining (the room header button), same meaning as `join.tts`. Not relayed; ignored for viewers. No reply. |
 | `rtc_offer`, `rtc_answer` | `to: str` (1 to 40 chars), `sdp: str` (1 to 16384 chars), optional `channel: "video" \| "voice"` (default `video`) | Speakers and the stage. Relayed to exactly one participant (T-49). `channel: "voice"` is the live-voice connection between speakers; `rtc_ice` takes the same field. |
 | `rtc_ice` | `to: str` (1 to 40 chars), `candidate: object` (the `RTCIceCandidateInit` the browser produced; its JSON must be at most 4096 bytes) | Speakers and the stage. Relayed to exactly one participant. End-of-candidates is not sent (T-49). |
@@ -160,6 +161,7 @@ Language codes are lower-case two-letter codes from `languages.py`: `tr`, `en`, 
 | `summary` | `language`, `text`, `action_items: str[]`, `backend` (`gemini` or `extractive`), `fallback_reason` (`ai_off`, `ai_failed` or null: why the summary is extractive) | each participant, in their own language, after `end_meeting` |
 | `speaking` | `participant_id`, `name`, `active` | the other speakers and the stage, but not audience phones, when someone's speech starts or stops, and `active: false` when a speaker leaves mid-sentence (T-42). The UI shows "Name is speaking" until that person's next `translation` arrives. |
 | `mic` | `participant_id`, `on` | the other speakers and the stage (never the sender, never audience phones); a newcomer also gets every state already known right after the cameras. |
+| `chat` | `id`, `participant_id`, `name`, `source_language`, `original`, `text`, `target_language`, `translated`, `ts` | every person in the room, the sender too, each in their own language (`text == original` and `translated: false` for the source language or when the translation failed); a newcomer gets the history (at most `MAX_CHAT_HISTORY`, default 200) in their language right after joining. Never audience phones or the stage (T-60). |
 | `live_summary` | `language`, `text`, `decisions: str[]`, `action_items: {owner: str or null, task: str, due: str or null}[]`, `ts` | each speaker in their own language, when new speech arrived, at most once per room every 30 s (one Gemini call makes every language). A late joiner gets the latest notes right after `joined`. Not sent to viewers or the stage (T-41) |
 | `answer` | `question_id`, `language`, `text` | the client that sent the `ask` only, in its language (T-41) |
 | `meeting_ended` | none | everyone, right after `end_meeting` is accepted and before `summary` |
@@ -224,13 +226,14 @@ Example `translation` message:
 | `test_limit` | More than 5 `test_utterance` on one socket; reload the page to test again |
 | `test_after_join` | A `test_utterance` arrived on a socket that already joined a room |
 | `camera_limit` | A `camera` `on: true` arrived while `MAX_CAMERAS` cameras were already on in the room (T-49); the camera button shows it, no error banner |
+| `chat_limit` | More than `CHAT_PER_MINUTE` chat messages in 60 s on one connection (T-60); the message is dropped and the chat panel shows a calm note, no error banner |
 
 ## 7. HTTP endpoints
 
 | Method and path | Result |
 | --- | --- |
 | `GET /health` | `{"status": "ok"}` |
-| `GET /rooms/{room_id}/transcript?lang=tr&format=txt` | The transcript in that language. `format` is `txt` (default, `text/plain; charset=utf-8`), `srt` (`application/x-subrip; charset=utf-8`) or `vtt` (`text/vtt; charset=utf-8`, T-47); header `Content-Disposition: attachment; filename="transcript-<room_id>-<lang>.<format>"`. `404` if the room is unknown, `400` for a missing or unsupported `lang` or `format`. |
+| `GET /rooms/{room_id}/transcript?lang=tr&format=txt` | The transcript in that language. `format` is `txt` (default, `text/plain; charset=utf-8`), `srt` (`application/x-subrip; charset=utf-8`) or `vtt` (`text/vtt; charset=utf-8`, T-47); header `Content-Disposition: attachment; filename="transcript-<room_id>-<lang>.<format>"`. `404` if the room is unknown, `400` for a missing or unsupported `lang` or `format`. The `txt` file also has the chat messages (T-60) in time order as `[HH:MM:SS] Name (chat): text`; `srt` and `vtt` never do (chat has no timing). |
 | `GET /rooms/{room_id}/peek` | `{"room_id", "exists": bool, "ended": bool, "participants": [{"name", "language"}]}`. Who is in the room, for the ready screen; no ids, nothing is created (an unknown room is `exists: false` with no participants, status 200). `400` if the room id fails the pattern of section 6. |
 
 Transcript line format: `[HH:MM:SS] Speaker: text` (time is local time of the backend), one line per utterance, in `lang`; if an utterance has no translation into `lang`, the source text is used.
@@ -270,6 +273,8 @@ Backend variables are read in `backend/app/config.py` (`Settings`) from the proc
 | `MAX_PARTICIPANTS` | `6` | Per room |
 | `MAX_VIEWERS` | `300` | Audience viewers per room (the stage is not counted); the next phone gets `room_full_viewers` |
 | `MAX_CAMERAS` | `4` | Cameras on at once per room (minimum 1, T-49); the next `camera` `on: true` gets `camera_limit` |
+| `CHAT_PER_MINUTE` | `20` | Chat messages per minute per connection (T-60); more get `chat_limit` |
+| `MAX_CHAT_HISTORY` | `200` | Chat messages a room keeps for late joiners, the transcript download and the summary (T-60); older ones are dropped |
 | `MAX_AUDIO_BYTES` | `2000000` | Largest accepted decoded audio |
 | `MAX_UTTERANCE_SECONDS` | `30` | Longest accepted `duration_ms` |
 | `ROOM_TTL_MINUTES` | `120` | Idle rooms are dropped after this |

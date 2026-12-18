@@ -1,20 +1,34 @@
 """Render a room's transcript entries for download: plain text, SRT or WebVTT subtitles."""
 
+from collections.abc import Sequence
 from datetime import datetime, tzinfo
 
-from app.rooms import TranscriptEntry
+from app.rooms import ChatEntry, TranscriptEntry
 
 
 def render_transcript_txt(
-    entries: list[TranscriptEntry], language: str, tz: tzinfo | None = None
+    entries: list[TranscriptEntry],
+    language: str,
+    tz: tzinfo | None = None,
+    chat: Sequence[ChatEntry] = (),
 ) -> str:
-    """One line per entry, `[HH:MM:SS] Speaker: text`, in `language` (source text as fallback)."""
-    lines = []
+    """One line per entry, `[HH:MM:SS] Speaker: text`, in `language` (source text as fallback).
+
+    Chat messages (T-60) are merged in time order as `[HH:MM:SS] Name (chat): text`. Subtitle
+    files never contain chat: it has no timing.
+    """
+    rows: list[tuple[float, str, str]] = []
     for entry in entries:
+        rows.append((entry.ts, entry.speaker_name, entry.translations.get(language, entry.source_text)))
+    for message in chat:
+        text = message.translations.get(language, message.original)
+        rows.append((message.ts, f"{message.name} (chat)", text))
+    rows.sort(key=lambda row: row[0])
+    lines = []
+    for ts, name, text in rows:
         # One entry is one line, whatever the text contains.
-        text = " ".join(entry.translations.get(language, entry.source_text).split())
-        stamp = datetime.fromtimestamp(entry.ts, tz).strftime("%H:%M:%S")
-        lines.append(f"[{stamp}] {entry.speaker_name}: {text}")
+        stamp = datetime.fromtimestamp(ts, tz).strftime("%H:%M:%S")
+        lines.append(f"[{stamp}] {name}: {' '.join(text.split())}")
     return "".join(f"{line}\n" for line in lines)
 
 
