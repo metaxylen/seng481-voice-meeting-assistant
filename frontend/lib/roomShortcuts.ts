@@ -1,7 +1,7 @@
 /** Pure key-handling rules for the room's keyboard shortcuts (kept out of the component to test them). */
 
-export type ShortcutAction = "shortcuts" | "zen" | "transcript" | "assistant" | "original" | "camera";
-export type Layer = "end" | "shortcuts" | "assistant" | "transcript" | "cameraNote";
+export type ShortcutAction = "shortcuts" | "zen" | "transcript" | "assistant" | "original" | "camera" | "people";
+export type Layer = "end" | "shortcuts" | "people" | "assistant" | "transcript" | "cameraNote";
 
 type Closest = { closest?: (selector: string) => unknown };
 
@@ -43,13 +43,18 @@ export function resolveShortcut(input: KeyInput): ShortcutAction | null {
       return "original";
     case "v":
       return "camera";
+    case "p":
+      return "people";
     default:
       return null;
   }
 }
 
-/** The one layer an Escape press closes: the dialog on top first, then the side panels, then the camera note. */
+/**
+ * The one layer an Escape press closes: the dialog on top first, then the people panel (T-59), then
+ * the side panels, then the camera note.
+ */
 export function topmostLayer(open: Record<Layer, boolean>): Layer | null {
-  const order: Layer[] = ["end", "shortcuts", "assistant", "transcript", "cameraNote"];
+  const order: Layer[] = ["end", "shortcuts", "people", "assistant", "transcript", "cameraNote"];
   return order.find((layer) => open[layer]) ?? null;
 }

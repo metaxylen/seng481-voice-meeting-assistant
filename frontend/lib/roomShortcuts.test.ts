@@ -50,7 +50,7 @@ describe("resolveShortcut", () => {
 });
 
 describe("topmostLayer", () => {
-  const none = { end: false, shortcuts: false, assistant: false, transcript: false, cameraNote: false };
+  const none = { end: false, shortcuts: false, people: false, assistant: false, transcript: false, cameraNote: false };
 
   it("is null when nothing is open", () => {
     expect(topmostLayer(none)).toBeNull();
@@ -72,6 +72,31 @@ describe("topmostLayer", () => {
     }
     expect(closed).toEqual(["end", "shortcuts", "assistant", "transcript", "cameraNote"]);
     expect(topmostLayer({ ...none, cameraNote: true })).toBe("cameraNote");
+  });
+});
+
+describe("people panel shortcut (T-59)", () => {
+  const key = (k: string, extra: Partial<Parameters<typeof resolveShortcut>[0]> = {}) =>
+    resolveShortcut({ key: k, interactive: false, modalOpen: false, ...extra });
+
+  it("p_opens_panel", () => {
+    expect(key("p")).toBe("people");
+    expect(key("P")).toBe("people");
+  });
+
+  it("p_ignored_in_input_and_modal", () => {
+    expect(key("p", { interactive: true })).toBeNull();
+    expect(key("p", { modalOpen: true })).toBeNull();
+    expect(key("p", { ctrlKey: true })).toBeNull();
+    expect(key("p", { metaKey: true })).toBeNull();
+  });
+
+  it("escape_closes_panel_before_other_layers", () => {
+    const none = { end: false, shortcuts: false, people: false, assistant: false, transcript: false, cameraNote: false };
+    expect(topmostLayer({ ...none, people: true, assistant: true, transcript: true, cameraNote: true })).toBe("people");
+    // Dialogs opened on top of the desktop panel still close first.
+    expect(topmostLayer({ ...none, end: true, people: true })).toBe("end");
+    expect(topmostLayer({ ...none, shortcuts: true, people: true })).toBe("shortcuts");
   });
 });
 
