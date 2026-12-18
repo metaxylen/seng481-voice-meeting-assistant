@@ -51,14 +51,31 @@ describe("openCamera", () => {
     });
   });
 
-  it("asks for video only, front camera, 640x360 at up to 30 fps", async () => {
+  it("asks for video only, front camera, 1280x720 at 30 fps (all ideal, never required)", async () => {
     const getUserMedia = vi.fn(async () => asStream(fakeCameraStream()));
     await openCamera({ secureContext: true, mediaDevices: { getUserMedia } });
     expect(getUserMedia).toHaveBeenCalledWith(CAMERA_CONSTRAINTS);
     expect(CAMERA_CONSTRAINTS).toEqual({
       audio: false,
-      video: { facingMode: "user", width: { ideal: 640 }, height: { ideal: 360 }, frameRate: { ideal: 24, max: 30 } },
+      video: { facingMode: "user", width: { ideal: 1280 }, height: { ideal: 720 }, frameRate: { ideal: 30 } },
     });
+  });
+
+  it("retries with the camera's own mode when it is overconstrained, and marks the track as motion", async () => {
+    const getUserMedia = vi
+      .fn()
+      .mockRejectedValueOnce(named("OverconstrainedError"))
+      .mockResolvedValueOnce(asStream(fakeCameraStream()));
+    const result = await openCamera({ secureContext: true, mediaDevices: { getUserMedia } });
+    expect(getUserMedia).toHaveBeenCalledTimes(2);
+    expect(getUserMedia).toHaveBeenLastCalledWith({ audio: false, video: { facingMode: "user" } });
+    expect("stream" in result && result.stream.getVideoTracks()[0].contentHint).toBe("motion");
+  });
+
+  it("still reports no_camera when even the fallback fails", async () => {
+    const getUserMedia = vi.fn().mockRejectedValue(named("OverconstrainedError"));
+    const result = await openCamera({ secureContext: true, mediaDevices: { getUserMedia } });
+    expect(result).toEqual({ error: expect.objectContaining({ kind: "no_camera" }) });
   });
 
   it("stops and removes an audio track a browser sends anyway", async () => {
