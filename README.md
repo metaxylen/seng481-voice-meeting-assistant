@@ -15,7 +15,7 @@ A browser meeting room where everyone speaks their own language and reads live s
 | Written report (PDF, 11 pages) | [docs/report/report.pdf](docs/report/report.pdf) (source: [REPORT.md](docs/report/REPORT.md)) |
 | Final report (.docx) | [docs/report/SENG481-Final-Report.docx](docs/report/SENG481-Final-Report.docx) |
 | Presentation deck | [docs/presentation/](docs/presentation/) (HTML deck, PDF export and speaker notes) |
-| Final presentation (.pptx) | [docs/presentation/SENG481-Meeting-Translate.pptx](docs/presentation/SENG481-Meeting-Translate.pptx) (12 slides plus a hidden backup-video slide, speaker notes, transitions; PDF copy next to it) |
+| Final presentation (.pptx) | [docs/presentation/SENG481-Meeting-Translate.pptx](docs/presentation/SENG481-Meeting-Translate.pptx) (15 slides plus a hidden backup-video slide, speaker notes, transitions; PDF copy next to it) |
 | Launch trailer video | in the repo owner's local files (about 21 MB, not in git); it will be uploaded to the team drive |
 | Evaluation: WER, BLEU, latency, 80-phone load test | [docs/EVALUATION.md](docs/EVALUATION.md) |
 | Design: scope, architecture, WebSocket protocol, configuration | [docs/DESIGN.md](docs/DESIGN.md) |

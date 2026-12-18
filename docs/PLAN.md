@@ -119,7 +119,7 @@ Priority: **Must** = core pipeline, rooms, subtitles, transcript, CI, evaluation
 | T-54 | Record our own voices for the demo meeting | 6 | Must | - | TODO | - | - | 2026-12-18 |
 | T-55 | Live demo rehearsal and backup video | 6 | Must | T-49, T-50 | IN PROGRESS | Alparslan | task/T-55-rehearsal | 2026-12-18 |
 | T-56 | Phone audience test with real devices | 6 | Must | T-40, T-49, T-50 | TODO | - | - | 2026-12-18 |
-| T-57 | Camera and mic preview on the ready page | 6 | Must | T-50 | TODO | - | - | 2026-12-18 |
+| T-57 | Camera and mic preview on the ready page | 6 | Must | T-50 | IN PROGRESS | Doruk Bayram Kılıç | task/T-57-lobby-preview | 2026-12-18 |
 | T-58 | Raise hand and emoji reactions inside the room | 6 | Must | T-44, T-50 | TODO | - | - | 2026-12-18 |
 | T-59 | Participant list panel | 6 | Should | T-50 | IN PROGRESS | Yiğit Burak Çetin | task/T-59-people-panel | 2026-12-18 |
 | T-60 | Translated text chat | 6 | Should | T-37, T-06 | TODO | - | - | 2026-12-18 |
