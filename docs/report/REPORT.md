@@ -28,7 +28,7 @@ On our test sets, Gemini lowered the Turkish word error rate on noisy speech fro
 
 **Problem.** People who do not share a language still have to sit in the same meeting or class, and subtitles in a language they do not speak do not help.
 
-**Gap.** Human interpreters are expensive and slow to arrange. Consumer translation apps work on one phone and one pair of people. Video-call captions are tied to one platform, show one language at a time, and translated captions are often limited to paid plans or a short language list (for example in Google Meet, Zoom and Microsoft Teams; offerings change, so check each vendor). Note-taking services such as Otter transcribe a meeting but are not built for a whole room reading in different languages. None of these treats a room, a projector and an audience of phones as one translated session.
+**Gap.** Human interpreters are expensive and slow to arrange. Consumer translation apps work on one phone and one pair of people. Video-call captions are tied to one platform, show one language at a time, and translated captions are typically limited to paid plans or a short list of languages. Note-taking services such as Otter transcribe a meeting but are not built for a whole room reading in different languages. None of these treats a room, a projector and an audience of phones as one translated session.
 
 **Our solution.** A web app where each participant picks a language, speaks normally, and reads everyone else in their own language within seconds. The audience joins by QR code without an account or install, a projector view shows two languages, and a recap with a summary and action items follows the meeting.
 
@@ -36,7 +36,7 @@ On our test sets, Gemini lowered the Turkish word error rate on noisy speech fro
 
 **Goals.** Everyone reads in their own language; a sentence reaches readers within about 3 s on a laptop; the same meeting works on a projector and on 80 phones; the room offers transcript, summary and recap afterwards; and quality is measured with scripts that live in the repository.
 
-**Related work.** Live captions and translated captions exist in the large meeting platforms and in services such as Otter; Google Translate has a conversation mode for two people on one phone; human interpreting services such as Interprefy and KUDO serve large events. The models we build on are Whisper for speech recognition [1], NLLB-200 for translation [2] and Gemini for transcription, translation and summaries [11]. Our work is the integration, the room-level design and the measurements, not a new model.
+**Related work.** Commercial meeting tools offer live captions and, in some paid tiers, translated captions; they typically require accounts and do not target a shared room plus audience phones. Transcription services such as Otter produce notes for one meeting language, Google Translate offers a conversation mode for two people on one phone, and interpreting services such as Interprefy and KUDO use human interpreters for large events. The models we build on are Whisper for speech recognition [1], NLLB-200 for translation [2] and Gemini for transcription, translation and summaries [11]. Our work is the integration, the room-level design and the measurements, not a new model.
 
 ## 2. System architecture
 
@@ -119,7 +119,7 @@ All numbers are reproducible with the scripts in `backend/eval/` and come from `
 
 The shipped CTranslate2 int8 beam-2 engine scored 44.89 (Turkish to English) and 33.4 (English to Turkish); differences of 1 to 2 BLEU on 30 sentences are noise. Turkish is recognised worse than English, and English to Turkish translates worse than the reverse, which is typical for a morphologically rich language. Many errors are numerals written as digits, names and word splits; "Bütçe" (budget) is a known stable error.
 
-**Speech recognition on noisy clips.** The team observed about 60 % accuracy on real Turkish speech with Whisper `small`, which motivated moving final transcription to Gemini. PR #83 compared engines on 72 new synthetic clips (12 sentences in Turkish and English, each as a full sentence, a 2 to 3 s fragment and a variant with a mid-sentence pause; five macOS voices; pink noise at 10 dB signal-to-noise ratio; Opus WebM).
+**Speech recognition on noisy clips.** The team observed about 60 % accuracy on real Turkish speech with Whisper `small`, which motivated moving final transcription to Gemini. We compared engines on 72 new synthetic clips (12 sentences in Turkish and English, each as a full sentence, a 2 to 3 s fragment and a variant with a mid-sentence pause; five macOS voices; pink noise at 10 dB signal-to-noise ratio; Opus WebM).
 
 *Table 2: WER on 72 noisy synthetic clips.*
 
@@ -186,7 +186,7 @@ Tests use mock models, so they need no downloads and no keys. A real-model integ
 
 ## 8. Team contributions
 
-Work was divided by task in `docs/PLAN.md`. The list comes from task owners and from the author of each merged pull request (78 merged in total; 52 by Alparslan, many of them integration and documentation work); it is factual and not a ranking. The plan's owner column was not a strict allocation, and in the last days any open task was picked up by whoever was available.
+Work was divided by task in `docs/PLAN.md`. The list comes from task owners and from the author of each merged pull request (78 merged in total; 52 by Alparslan Kılınç, many of them integration and documentation work); it is factual and not a ranking. The plan's owner column was not a strict allocation, and in the last days any open task was picked up by whoever was available.
 
 | Member | Main contributions |
 | --- | --- |
