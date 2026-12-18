@@ -53,7 +53,7 @@ describe("threshold calibration", () => {
 });
 
 describe("segments", () => {
-  it("starts on speech and ends after 500 ms of silence", () => {
+  it("starts on speech and ends after 800 ms of silence", () => {
     const { seg, t } = calibrated();
     const speech = feed(seg, 0.2, 1500, t);
     expect(speech.events).toEqual([{ type: "start", atMs: t }]);
@@ -62,13 +62,13 @@ describe("segments", () => {
     const end = quiet.events[0];
     expect(end.type).toBe("end");
     // the last loud sample was one step before `speech.t`
-    expect(end).toMatchObject({ speechMs: 1450, reason: "silence", atMs: speech.t - STEP + 500 });
+    expect(end).toMatchObject({ speechMs: 1450, reason: "silence", atMs: speech.t - STEP + 800 });
   });
 
-  it("keeps one segment through a short pause (under 500 ms)", () => {
+  it("keeps one segment through a short pause (under 800 ms)", () => {
     const { seg, t } = calibrated();
     let at = feed(seg, 0.2, 1000, t);
-    at = feed(seg, 0.004, 400, at.t);
+    at = feed(seg, 0.004, 700, at.t);
     const more = feed(seg, 0.2, 1000, at.t);
     expect(more.events).toEqual([]);
     expect(seg.state()).toBe("speaking");

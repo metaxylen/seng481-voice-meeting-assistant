@@ -156,8 +156,11 @@ async def process_utterance(
     stt_start = time.perf_counter()
     try:
         async with semaphore:
+            transcribe_final = getattr(
+                services.transcriber, "transcribe_final", services.transcriber.transcribe
+            )
             result = await asyncio.to_thread(
-                services.transcriber.transcribe, audio, msg.mime_type, speaker.language
+                transcribe_final, audio, msg.mime_type, speaker.language
             )
     except AudioDecodeError:
         await _send_error(speaker, ErrorCode.AUDIO_EMPTY, "Audio could not be decoded.", utterance_id)
