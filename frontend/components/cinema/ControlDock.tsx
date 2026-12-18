@@ -1,18 +1,12 @@
 "use client";
 
 import { useEffect, useId, useRef, useState, type ReactNode } from "react";
-import { AssistantIcon, CloseIcon, EndIcon, MoreIcon, OriginalIcon, TextSizeIcon, TranscriptIcon } from "@/components/cinema/icons";
+import { AssistantIcon, CloseIcon, EndIcon, OriginalIcon, TextSizeIcon, TranscriptIcon } from "@/components/cinema/icons";
 import { CAPTION_SIZES, type CaptionSize } from "@/lib/captionSize";
 
-/**
- * The small floating cluster at the bottom: caption size, transcript, mic, camera, AI notes,
- * original words, zen, shortcuts, end. On phones the row must stay inside its pill from 320 px
- * (see lib/dockFit.ts), so caption size and original words live in a More menu there, and zen
- * and shortcuts (keyboard-only) are hidden. The keyboard shortcuts work on every size.
- */
+/** The small floating cluster at the bottom: caption size, transcript, mic, AI notes, original words, end. */
 export function ControlDock({
   mic,
-  camera,
   captionSize,
   onCaptionSize,
   transcriptOpen,
@@ -23,15 +17,10 @@ export function ControlDock({
   assistantFresh,
   showOriginal,
   onShowOriginal,
-  zenMode,
-  onZenMode,
-  onShortcuts,
   onEnd,
   endDisabled,
 }: {
   mic: ReactNode;
-  /** The camera button (T-50), next to the microphone. */
-  camera?: ReactNode;
   captionSize: CaptionSize;
   onCaptionSize: (size: CaptionSize) => void;
   transcriptOpen: boolean;
@@ -44,11 +33,6 @@ export function ControlDock({
   assistantFresh: boolean;
   showOriginal: boolean;
   onShowOriginal: () => void;
-  /** Hide top bar and people strip to focus solely on live captions. */
-  zenMode: boolean;
-  onZenMode: () => void;
-  /** Open the keyboard shortcuts dialog. */
-  onShortcuts: () => void;
   onEnd: () => void;
   endDisabled: boolean;
 }) {
@@ -56,97 +40,74 @@ export function ControlDock({
     <div
       role="toolbar"
       aria-label="Room controls"
-      className="glass dock flex max-w-full items-center justify-center gap-1 sm:grid sm:grid-cols-[1fr_auto_1fr] rounded-full px-1.5 py-1.5 sm:gap-4 sm:px-4 sm:py-2.5"
+      className="glass dock flex items-center justify-center gap-2 rounded-[2.25rem] px-2.5 py-2 sm:gap-4 sm:px-5 sm:py-2.5"
     >
-      <div className="flex items-center justify-end gap-1 sm:gap-2.5">
-        <CaptionSizeMenu value={captionSize} onChange={onCaptionSize} className="dock-btn-desktop" />
+      <div className="flex items-start justify-end gap-1.5 sm:gap-3 sm:pt-[1.1rem]">
+        <CaptionSizeMenu value={captionSize} onChange={onCaptionSize} />
         <button
           type="button"
           onClick={onTranscript}
           aria-pressed={transcriptOpen}
           aria-label="Transcript"
-          title="Transcript (T)"
-          className="dock-btn relative"
+          title="Transcript"
+          className="dock-btn"
         >
-          <TranscriptIcon />
-          {linesCount > 0 && !transcriptOpen ? (
-            <span
-              aria-hidden="true"
-              className="absolute -right-0.5 -top-0.5 flex h-5 min-w-5 items-center justify-center rounded-full bg-amber px-1 text-[0.75rem] font-bold leading-none text-page"
-            >
-              {linesCount > 99 ? "99+" : linesCount}
-            </span>
-          ) : null}
-        </button>
-        <button
-          type="button"
-          onClick={onZenMode}
-          aria-pressed={zenMode}
-          aria-label={zenMode ? "Exit Zen focus mode" : "Enter Zen focus mode"}
-          title="Zen focus mode (Z)"
-          className="dock-btn dock-btn-desktop"
-        >
-          <svg viewBox="0 0 24 24" className="size-5" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-            {zenMode ? (
-              <path d="M8 3v3a2 2 0 0 1-2 2H3m18 0h-3a2 2 0 0 1-2-2V3m0 18v-3a2 2 0 0 1 2-2h3M3 16h3a2 2 0 0 1 2 2v3" />
-            ) : (
-              <path d="M15 3h6v6M9 21H3v-6M21 3l-7 7M3 21l7-7" />
-            )}
-          </svg>
+          <span className="dock-ic">
+            <TranscriptIcon />
+            {linesCount > 0 && !transcriptOpen ? (
+              <span
+                aria-hidden="true"
+                className="absolute -right-0.5 -top-0.5 flex h-5 min-w-5 items-center justify-center rounded-full bg-amber px-1 text-[0.75rem] font-bold leading-none text-page"
+              >
+                {linesCount > 99 ? "99+" : linesCount}
+              </span>
+            ) : null}
+          </span>
+          <span className="dock-label" aria-hidden="true">Transcript</span>
         </button>
       </div>
-      <div className="flex items-center gap-1 sm:gap-2.5 sm:px-1">
-        {mic}
-        {camera}
-      </div>
-      <div className="flex items-center justify-start gap-1 sm:gap-2.5">
+      <div className="px-1">{mic}</div>
+      <div className="flex items-start justify-start gap-1.5 sm:gap-3 sm:pt-[1.1rem]">
         <button
           type="button"
           onClick={onAssistant}
           aria-pressed={assistantOpen}
-          aria-label={assistantFresh ? "AI assistant (new notes)" : "AI assistant"}
-          title="AI assistant (A)"
-          className="dock-btn relative"
+          aria-label={assistantFresh ? "AI notes (new)" : "AI notes"}
+          title="AI notes"
+          className="dock-btn"
         >
-          <AssistantIcon />
-          {assistantFresh && !assistantOpen ? (
-            <span aria-hidden="true" className="live-dot absolute right-1 top-1 size-2.5 rounded-full bg-amber" />
-          ) : null}
+          <span className="dock-ic">
+            <AssistantIcon />
+            {assistantFresh && !assistantOpen ? (
+              <span aria-hidden="true" className="live-dot absolute right-1 top-1 size-2.5 rounded-full bg-amber" />
+            ) : null}
+          </span>
+          <span className="dock-label" aria-hidden="true">AI notes</span>
         </button>
         <button
           type="button"
           onClick={onShowOriginal}
           aria-pressed={showOriginal}
           aria-label="Show original words"
-          title="Show original words (O)"
-          className="dock-btn dock-btn-desktop"
+          title="Show original words"
+          className="dock-btn"
         >
-          <OriginalIcon />
+          <span className="dock-ic">
+            <OriginalIcon />
+          </span>
+          <span className="dock-label" aria-hidden="true">Original</span>
         </button>
-        <MoreMenu
-          captionSize={captionSize}
-          onCaptionSize={onCaptionSize}
-          showOriginal={showOriginal}
-          onShowOriginal={onShowOriginal}
-        />
-        <button
-          type="button"
-          onClick={onShortcuts}
-          aria-label="Keyboard shortcuts"
-          title="Keyboard shortcuts (?)"
-          className="dock-btn dock-btn-desktop font-display text-base font-bold"
-        >
-          ?
-        </button>
+        <span aria-hidden="true" className="dock-sep" />
         <button
           type="button"
           onClick={onEnd}
           disabled={endDisabled}
           aria-label="Leave or end the meeting"
           title="Leave or end the meeting"
-          className="flex size-12 shrink-0 items-center justify-center rounded-full bg-danger text-page transition-[transform,filter] hover:brightness-110 active:scale-[0.94] disabled:cursor-not-allowed disabled:opacity-40 max-[481px]:size-10"
+          className="leave-btn"
         >
           <EndIcon />
+          <span>Leave</span>
         </button>
       </div>
     </div>
@@ -157,11 +118,9 @@ export function ControlDock({
 function CaptionSizeMenu({
   value,
   onChange,
-  className = "",
 }: {
   value: CaptionSize;
   onChange: (size: CaptionSize) => void;
-  className?: string;
 }) {
   const [open, setOpen] = useState(false);
   const root = useRef<HTMLDivElement>(null);
@@ -184,7 +143,7 @@ function CaptionSizeMenu({
   }, [open]);
 
   return (
-    <div ref={root} className={`relative ${className}`}>
+    <div ref={root} className="relative">
       <button
         type="button"
         aria-expanded={open}
@@ -194,14 +153,17 @@ function CaptionSizeMenu({
         onClick={() => setOpen((o) => !o)}
         className="dock-btn"
       >
-        <TextSizeIcon />
+        <span className="dock-ic">
+          <TextSizeIcon />
+        </span>
+        <span className="dock-label" aria-hidden="true">Size</span>
       </button>
       {open ? (
         <div
           id={id}
           role="group"
           aria-label="Caption size"
-          className="glass panel-up absolute bottom-[calc(100%+1rem)] left-1/2 flex -translate-x-1/2 items-center gap-1 rounded-full p-1.5 shadow-[0_18px_50px_rgb(0_0_0/0.5)]"
+          className="glass panel-up absolute bottom-[calc(100%+1rem)] left-0 flex items-center sm:left-1/2 sm:-translate-x-1/2 gap-1 rounded-full p-1.5 shadow-[0_18px_50px_rgb(0_0_0/0.5)]"
         >
           {CAPTION_SIZES.map((size) => {
             const active = value === size.id;
@@ -232,92 +194,6 @@ function CaptionSizeMenu({
             className="flex size-11 items-center justify-center rounded-full text-muted hover:text-fg sm:hidden"
           >
             <CloseIcon />
-          </button>
-        </div>
-      ) : null}
-    </div>
-  );
-}
-
-/** Phones only: caption size and "Show original words" in one small menu, so the dock fits at 320 px. */
-function MoreMenu({
-  captionSize,
-  onCaptionSize,
-  showOriginal,
-  onShowOriginal,
-}: {
-  captionSize: CaptionSize;
-  onCaptionSize: (size: CaptionSize) => void;
-  showOriginal: boolean;
-  onShowOriginal: () => void;
-}) {
-  const [open, setOpen] = useState(false);
-  const root = useRef<HTMLDivElement>(null);
-  const id = useId();
-
-  useEffect(() => {
-    if (!open) return;
-    function onDown(e: PointerEvent) {
-      if (!root.current?.contains(e.target as Node)) setOpen(false);
-    }
-    function onKey(e: KeyboardEvent) {
-      if (e.key === "Escape") setOpen(false);
-    }
-    window.addEventListener("pointerdown", onDown);
-    window.addEventListener("keydown", onKey);
-    return () => {
-      window.removeEventListener("pointerdown", onDown);
-      window.removeEventListener("keydown", onKey);
-    };
-  }, [open]);
-
-  return (
-    <div ref={root} className="relative dock-btn-phone">
-      <button
-        type="button"
-        aria-expanded={open}
-        aria-controls={id}
-        aria-label="More controls"
-        title="More controls"
-        onClick={() => setOpen((o) => !o)}
-        className="dock-btn"
-      >
-        <MoreIcon />
-      </button>
-      {open ? (
-        <div id={id} role="group" aria-label="More controls" className="glass panel-up dock-more-panel">
-          <div role="group" aria-label="Caption size" className="flex items-center gap-1">
-            {CAPTION_SIZES.map((size) => {
-              const active = captionSize === size.id;
-              return (
-                <button
-                  key={size.id}
-                  type="button"
-                  aria-pressed={active}
-                  aria-label={size.name}
-                  title={size.name}
-                  onClick={() => onCaptionSize(size.id)}
-                  className={
-                    "min-h-11 min-w-12 flex-1 rounded-full px-3 text-lg font-bold transition-colors " +
-                    (active ? "bg-fg text-page" : "text-soft hover:bg-white/10 hover:text-fg")
-                  }
-                >
-                  {size.label}
-                </button>
-              );
-            })}
-          </div>
-          <button
-            type="button"
-            aria-pressed={showOriginal}
-            onClick={onShowOriginal}
-            className={
-              "flex min-h-11 items-center justify-center gap-2 rounded-full px-4 text-base font-semibold transition-colors " +
-              (showOriginal ? "bg-fg text-page" : "text-soft hover:bg-white/10 hover:text-fg")
-            }
-          >
-            <OriginalIcon className="size-5" />
-            Show original words
           </button>
         </div>
       ) : null}

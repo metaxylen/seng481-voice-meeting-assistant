@@ -26,7 +26,7 @@ class Settings(BaseSettings):
     max_audio_bytes: int = 2_000_000
     max_utterance_seconds: int = 30
     room_ttl_minutes: int = 120
-    model_concurrency: int = Field(default=1, ge=1)  # 0 would block every utterance
+    model_concurrency: int = Field(default=1, ge=1, le=1)  # 0 blocks every utterance; the models are not thread-safe
     mock_models: bool = False
     whisper_backend: str = "faster-whisper"
     whisper_model: str = "small"

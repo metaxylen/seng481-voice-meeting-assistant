@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { friendlyError, isJoinErrorCode, recorderMessage } from "@/lib/errorMessages";
+import { friendlyError, isJoinErrorCode, offlineCopy, recorderMessage } from "@/lib/errorMessages";
 
 // Copied from DESIGN.md section 6, the `error` codes table.
 const PROTOCOL_CODES = [
@@ -20,19 +20,23 @@ const PROTOCOL_CODES = [
   "test_busy",
   "test_limit",
   "test_after_join",
-  "camera_limit",
 ];
 
 const FALLBACK = "Something went wrong.";
 
 describe("friendlyError", () => {
   it("covers every protocol error code", () => {
-    expect(PROTOCOL_CODES).toHaveLength(18);
+    expect(PROTOCOL_CODES).toHaveLength(17);
     for (const code of PROTOCOL_CODES) {
       const text = friendlyError(code);
       expect(text.trim(), code).not.toBe("");
       expect(text, code).not.toBe(FALLBACK);
     }
+  });
+
+  it("tells the user a name can fail for control characters, not only for its length", () => {
+    expect(friendlyError("invalid_name")).toMatch(/control characters/);
+    expect(friendlyError("invalid_name")).toMatch(/1 to 30/);
   });
 
   it("falls back for unknown codes", () => {
@@ -69,10 +73,26 @@ describe("isJoinErrorCode", () => {
   });
 });
 
-describe("camera_limit (T-49)", () => {
-  it("says the room is at its camera limit and what to do", () => {
-    expect(friendlyError("camera_limit")).toBe(
-      "The room already has 4 cameras on. Ask someone to turn theirs off first.",
-    );
+describe("offlineCopy", () => {
+  it("says the generic offline sentence when the socket closed with no error", () => {
+    const copy = offlineCopy(null, true);
+    expect(copy.title).toBe("You are offline.");
+    expect(copy.body).toContain("cannot be reached");
+  });
+
+  it("shows the server's reason when a join was rejected and the socket closed", () => {
+    const copy = offlineCopy({ code: "room_full_viewers" }, false);
+    expect(copy.title).toBe("Could not join.");
+    expect(copy.body).toBe(friendlyError("room_full_viewers"));
+  });
+
+  it("keeps the offline title but still explains a rejection after the user had joined", () => {
+    const copy = offlineCopy({ code: "not_joined" }, true);
+    expect(copy.title).toBe("You are offline.");
+    expect(copy.body).toBe(friendlyError("not_joined"));
+  });
+
+  it("ignores a passing error: it says nothing about why the socket closed", () => {
+    expect(offlineCopy({ code: "no_speech" }, true)).toEqual(offlineCopy(null, true));
   });
 });

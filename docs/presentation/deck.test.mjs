@@ -21,7 +21,7 @@ assert.ok(d.rowY(1, 100, 500) === 100 && d.rowY(0, 100, 500) === 500);
 // data sanity: eight values per source file, same length
 assert.equal(d.DATA.latency.before.length, d.DATA.latency.after.length);
 assert.equal(d.DATA.latency.clips.length, 10);
-// medians of the per-clip rows equal the published median of all runs (EVALUATION.md): before 2061, after 740
+// median of the ten per-clip medians (not the published median over all 20 runs, which is 2061 and 740 in EVALUATION.md)
 const med = (a) => { const s = [...a].sort((x, y) => x - y); const m = s.length / 2; return (s[m - 1] + s[m]) / 2; };
 // the HTML: 13 slides, every one with notes, every image exists, no internal codes or open-gap markers on a slide
 import { readFileSync, existsSync } from 'node:fs';
@@ -40,5 +40,6 @@ for (const m of html.matchAll(/<img src="([^"]+)"/g)) assert.ok(existsSync(join(
 assert.ok(sections.some(([, t]) => t === 'Live video'));
 // every slide has a presenter placeholder in the speaker notes
 assert.equal((readFileSync(join(dir, 'SPEAKER-NOTES.md'), 'utf8').match(/\*\*Presenter:\*\*/g) || []).length, 13);
-console.log('per-clip median before/after:', med(d.DATA.latency.before), med(d.DATA.latency.after));
+assert.equal(med(d.DATA.latency.before), 2287);
+assert.equal(med(d.DATA.latency.after), 747);
 console.log('ok');

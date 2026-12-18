@@ -25,7 +25,31 @@ def test_join_rejects_names_with_control_characters(name):
     assert exc.value.code == ErrorCode.INVALID_NAME
 
 
-@pytest.mark.parametrize("name", ["Ann", "Ayşe Yılmaz", "Zoë", "李雷", "Dr. O'Neil-Smith"])
+@pytest.mark.parametrize(
+    "name",
+    ["Ann\u2028Bob", "Ann\u2029Bob", "Ann\x85Bob", "A\u2066B", "A\u2069B", "A\u202aB", "A\x7fB"],
+)
+def test_join_rejects_line_separators_and_bidi_controls(name):
+    with pytest.raises(ProtocolError) as exc:
+        validate_join(_join(name))
+    assert exc.value.code == ErrorCode.INVALID_NAME
+
+
+@pytest.mark.parametrize(
+    "name",
+    [
+        "Ann",
+        "Ay\u015fe Y\u0131lmaz",
+        "Zo\u00eb",
+        "\u674e\u96f7",
+        "Dr. O'Neil-Smith",
+        "\U0001f468\u200d\U0001f469\u200d\U0001f467 Family",  # emoji ZWJ sequence
+        "\u0645\u06cc\u200c\u062e\u0648\u0627\u0647\u0645",  # Persian with ZWNJ
+        "Ann\u00a0Lee",  # no-break space
+        "\u7530\u4e2d\u3000\u592a\u90ce",  # ideographic space
+        "\u05d3\u05e0\u05d9\u200f",  # RLM
+    ],
+)
 def test_join_accepts_ordinary_names(name):
     validate_join(_join(name))
 
@@ -58,7 +82,8 @@ def test_german_broadcast_word_is_not_an_action_item():
     assert extract_action_items(lines, "de") == lines[1:]
 
 
-def test_model_concurrency_zero_is_refused():
-    """Semaphore(0) would make every utterance wait forever."""
+@pytest.mark.parametrize("value", [0, 2])
+def test_model_concurrency_other_than_one_is_refused(value):
+    """Semaphore(0) would make every utterance wait forever; above 1 the models race (not thread-safe)."""
     with pytest.raises(ValidationError):
-        Settings(_env_file=None, model_concurrency=0)
+        Settings(_env_file=None, model_concurrency=value)

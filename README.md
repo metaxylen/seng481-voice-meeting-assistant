@@ -14,9 +14,11 @@ A browser meeting room where everyone speaks their own language and reads live s
 
 The app does not carry voice between people: participants sit in the same room or use Zoom/Discord, and this app is the translation screen next to it.
 
-![The meeting room: live captions with the speaker's name, the newest line large, and auto-detected highlights on the right](docs/screenshots/room-desktop.png)
+![The meeting room: live captions with the speaker's name, the newest line large, and a control bar with a hands-free microphone button](docs/screenshots/room-desktop.png)
 
-Highlights (decisions, actions, questions, dates) pop out of the captions as they are said; see [docs/screenshots/highlights-live.gif](docs/screenshots/highlights-live.gif). More: [join page](docs/screenshots/join-desktop.png), [phone](docs/screenshots/room-phone.png), [recap](docs/screenshots/recap-desktop.png).
+Highlights (decisions, actions, questions, dates) are tagged on the captions as they are said and listed in the Transcript panel (Highlights tab); see [docs/screenshots/highlights-live.gif](docs/screenshots/highlights-live.gif). More: [join page](docs/screenshots/join-desktop.png), [phone](docs/screenshots/room-phone.png), [recap](docs/screenshots/recap-desktop.png).
+
+Note on the screenshots: the room, join, phone and recap pictures were retaken on 2026-12-17 from the current UI (PR #47). Only the animated [highlights-live.gif](docs/screenshots/highlights-live.gif) is older (2026-12-13): it still shows the earlier layout with the fixed highlights column, while the app now lists highlights in the Transcript panel. Retake the pictures from a running build if the UI changes again.
 
 ## Team
 

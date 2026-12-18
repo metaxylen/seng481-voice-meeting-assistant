@@ -2,7 +2,7 @@
 
 Everything for the live demo in one file: a timed 3-minute script, the slide outline, the rehearsal log, the morning checklist and what to do when something breaks. Blanks (`____`) are for the team to fill in during rehearsal.
 
-Setup this script assumes (as in `docs/DESIGN.md` section 2 and `docs/FINAL-CHECK.md`): one laptop, backend with real models (`MOCK_MODELS=0`, `WHISPER_MODEL=small`), frontend with `npm run dev`, two browser windows side by side on the projector (left: a normal Chrome window, right: a private window or a second browser), headphones on. Button labels are those of the redesigned room screen and of the ready screen (the step between the join form and the room) (PR #26, `task/T-21-redesign`); if that PR is not merged on demo day, the labels are the same, only the look differs.
+Setup this script assumes (as in `docs/DESIGN.md` section 2 and `docs/FINAL-CHECK.md`): one laptop, backend with real models (`MOCK_MODELS=0`, `WHISPER_MODEL=small`), frontend with `npm run dev`, two browser windows side by side on the projector (left: a normal Chrome window, right: a private window or a second browser), headphones on. Button labels are those of the room screen as reworked in PR #47 (`ui-polish-2026-12-17`: people tiles, control bar with Transcript, AI notes, Original and Leave) and of the ready screen (the step between the join form and the room). If PR #47 is not merged on demo day, check each label against the screen before the run: the look and some names (for example the Leave button) differ in older builds.
 
 ## Roles
 
@@ -40,7 +40,7 @@ What to click:
 - Left window: Room `demo-N`, Name `Serenay`, Your language `Türkçe`. Leave "Read translations aloud" unticked. Press **Join room**. The ready screen opens, asks for the microphone (allow it) and lists "Doruk, reads English" under "Already here".
 - Left window: Speaker TR says the sentence shown on the screen: "Merhaba, toplantıya hazırım." Three steps light up in order: **We hear you**, **We wrote it** (the Turkish words Whisper heard), **We translated it** (the English sentence). Narrator: "That is the whole product in five seconds, before we have joined."
 - Left window: press **Join now**.
-- Check both top bars show "Connected" and both names in the participant list. The test sentence is not in the room: the transcript starts empty.
+- Check both top bars show "Live" and both names appear as tiles in the people row. The test sentence is not in the room: the transcript starts empty.
 
 ### 0:55-1:10 Line 1, Turkish (Speaker TR)
 
@@ -102,7 +102,7 @@ What to click:
 Narrator: "When the meeting ends, everyone gets a summary and action items in their own language."
 
 What to click:
-- Either window: press **End meeting**, then press it again: the second press reads **Tap again to end for everyone**.
+- Either window: press **Leave** (the red pill at the end of the control bar). A dialog "Leave the meeting?" opens; press **End for everyone** (**Leave meeting** only leaves, the room stays open, **Cancel** goes back).
 - Both windows switch to "Meeting ended" with the summary, the action items, the meeting numbers and "Who spoke".
 - Expected without a Gemini key: the label "Basic summary (no AI key)" and action items picked from the lines, for Doruk for example "We need to finish the report this week." and "I will send the slides after the meeting.". With a working Gemini key the summary is written by Gemini and the label is gone.
 
@@ -116,6 +116,8 @@ What to click:
 
 ## Slide outline
 
+**Draft deck:** a cinematic HTML deck (12 slides with speaker notes) is in review in PR #50 (`presentation-deck-2026-12-17`, based on this branch). Once that PR is merged it opens from `docs/presentation/index.html` in Chrome; see `docs/presentation/README.md` there. It is a draft, not the final deck: the team still decides who presents each slide, and the outline below stays the plan for the content until then. (Plain paths, not links, because the folder does not exist on this branch.)
+
 Eight slides, little text, the live demo in the middle. Presenter per slide is open until the team decides the open item "Who presents" in `docs/PLAN.md`.
 
 | # | Slide | Content | Source | Presenter |
@@ -125,7 +127,7 @@ Eight slides, little text, the live demo in the middle. Presenter per slide is o
 | 3 | Architecture | The diagram of `docs/DESIGN.md` section 4 (browser with MediaRecorder and WebSocket; FastAPI with RoomManager, process_utterance, Whisper, NLLB, summary, optional ElevenLabs). Render the Mermaid block (GitHub shows it as a picture) and take a screenshot. One line: "one backend process, one WebSocket per participant, no database". | `docs/DESIGN.md` section 4 | ____ |
 | 4 | Models | Speech to text: faster-whisper `small`, CPU, int8. Translation: NLLB-200 distilled 600M (Turkish, English, German, one code path). Summary: Gemini free tier, extractive fallback without a key. Read-aloud: ElevenLabs, one pre-made voice. Why each (one line each, from the "Approaches considered" table). | `docs/DESIGN.md` sections 10 and 13, `docs/TECH-NOTES.md` | ____ |
 | 5 | Live demo | Title only. Switch to the browser windows and run the Demo script above. | this file | Narrator + speakers |
-| 6 | Evaluation | The slide text of `docs/EVALUATION.md` section "Slide" (PR #22, not on main yet). BLEU is final (T-27): tr->en 46.22, en->tr 32.0 on 30 sentences. WER per Whisper size and language: ____ (**waits for T-26**: human recordings). Latency p50 / p90 per model: ____ (**waits for T-28**: rerun with the human clips on the demo laptop). The draft report contains numbers from synthetic text-to-speech clips: do not put them on this slide as if they were final. | `docs/EVALUATION.md`, `backend/eval/results/*.csv` | ____ |
+| 6 | Evaluation | The slide text of `docs/EVALUATION.md` section "Slide" (PR #22, merged to main). BLEU is final (T-27): tr->en 46.22, en->tr 32.0 on 30 sentences. WER per Whisper size and language: ____ (**waits for T-26**: human recordings). Latency p50 / p90 per model: ____ (**waits for T-28**: rerun with the human clips on the demo laptop). The draft report contains numbers from synthetic text-to-speech clips: do not put them on this slide as if they were final. | `docs/EVALUATION.md`, `backend/eval/results/*.csv` | ____ |
 | 7 | Limitations and next steps | Limits: the microphone cuts sentences after a pause, it is not streaming recognition; one laptop on `localhost` (other devices need a tunnel, `docs/MULTI-DEVICE.md`); rooms only in memory; Whisper still mishears some Turkish words; small test sets (20 clips, 30 sentences); real Gemini and ElevenLabs paths not tested end to end yet. Next: streaming recognition, a larger human-voice test set, a GPU or a hosted deployment over HTTPS. | `docs/DESIGN.md` section 3, `docs/FINAL-CHECK.md` | ____ |
 | 8 | Team and roles | Six names and what each built, read from the progress table in `docs/PLAN.md` (owner per task) on the day: backend core and integration, translation evaluation, error handling, visual polish and third language, text-to-speech, several devices. | `docs/PLAN.md` progress table, `README.md` "Team" | ____ |
 
@@ -146,7 +148,7 @@ Timing notes from the rehearsals: per line ____ s on average, slowest line ____ 
 
 Two recordings, both kept **outside git** (no video goes into the repo):
 
-1. **Offline UI recording (exists).** A 67-second screen recording of the demo-mode room (`/room/demo?demo=1`, scripted fake meeting, no backend and no models): join screen filled in, captions arriving, a microphone tap, End meeting twice, the recap with summary, action items and Download transcript. It shows the screens only, not a real translation. MP4 (H.264, 1280x760, about 1 MB) plus a 34-second GIF of the same run. Copy both onto the USB stick: path on the stick `____`.
+1. **Offline UI recording (exists).** A 67-second screen recording of the demo-mode room (`/room/demo?demo=1`, scripted fake meeting, no backend and no models): join screen filled in, captions arriving, a microphone tap, the old two-press End meeting button (the current build asks in a dialog), the recap with summary, action items and Download transcript. It shows the screens only, not a real translation. MP4 (H.264, 1280x760, about 1 MB) plus a 34-second GIF of the same run. Copy both onto the USB stick: path on the stick `____`.
 2. **Real run recording (still to make).** One good rehearsal run with real models, recorded with the system screen recorder (Windows: Win+Alt+R in Xbox Game Bar; macOS: Cmd+Shift+5). This is the one to play if the live demo fails. Path on the laptop `____`, copy on the USB stick `____`.
 
 ## Morning checklist
@@ -158,7 +160,7 @@ Checklist dry run done the day before on: ____ (date), by ____.
 - [ ] `backend/.env` has `MOCK_MODELS=0`, `WHISPER_MODEL=small`, `SUPPORTED_LANGUAGES=tr,en,de`, and the keys if used: `GEMINI_API_KEY`, `TTS_BACKEND=elevenlabs` with `ELEVENLABS_API_KEY`.
 - [ ] Models already in the cache (one real run done the day before); no download on the presentation Wi-Fi. At least 10 GB free disk.
 - [ ] Backend started at least 10 minutes early: `uvicorn app.main:app --port 8000`, terminal kept visible to the driver.
-- [ ] Warm-up: two windows join room `warmup`, one Turkish and one English utterance (two people in the room, so the translator loads too). Both subtitles appear in about 2 s. Leave the room without pressing End meeting.
+- [ ] Warm-up: two windows join room `warmup`, one Turkish and one English utterance (two people in the room, so the translator loads too). Both subtitles appear in about 2 s. Leave the room without ending the meeting.
 - [ ] Frontend running: `cd frontend && npm run dev`, `http://localhost:3000` opens in both windows on the join screen.
 - [ ] Microphone permission granted for `localhost:3000` in both windows: open the join screen, press **Join room** and allow the microphone on the ready screen (it asks there, not in the room). Leave the ready screen with **Skip test**; the browser remembers the answer.
 - [ ] Ready screen rehearsed once with each speaker: all three steps light (We hear you, We wrote it, We translated it). If step 2 stays on "Writing it down" for 10 s, the models were cold: that is the warm-up.

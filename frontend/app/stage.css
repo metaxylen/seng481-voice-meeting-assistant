@@ -435,9 +435,11 @@
   letter-spacing: 0.01em;
 }
 
-/* The QR tile scales with the stage, like every other size here, instead of staying 200 px. */
+/* The QR tile scales with the stage, like every other size here, but never below 200 px: on a
+   1366x768 laptop or a 150%-scaled Windows screen the scaled size is ~140-150 px, too small for a
+   phone to scan from across a room. */
 .stage .join-qr {
-  width: calc(210 * var(--px)) !important;
+  width: max(calc(210 * var(--px)), 200px) !important;
 }
 .stage .join-qr-tile {
   width: 100%;
