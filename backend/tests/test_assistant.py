@@ -376,3 +376,20 @@ def test_viewers_cannot_ask(client):
         assert joined["assistant"] is False
         ws.send_json({"type": "ask", "question_id": "q1", "question": "budget?"})
         assert _until(ws, "error")["code"] == "bad_message"
+
+
+def test_answer_times_out_to_the_failed_answer(monkeypatch):
+    import threading
+
+    from app import summary
+
+    release = threading.Event()
+    summary.reset_gemini_state()
+    monkeypatch.setattr(summary, "_request_gemini", lambda p, s: release.wait(30) or "late")
+    monkeypatch.setattr(summary, "ANSWER_DEADLINE_S", 0.3)
+    started = time.monotonic()
+    text = answer_question(ENTRIES, "What?", "en", _settings(assistant_backend="gemini"))
+    release.set()
+    summary.reset_gemini_state()
+    assert text == assistant.FAILED_ANSWER
+    assert time.monotonic() - started < 3

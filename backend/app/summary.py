@@ -2,7 +2,11 @@
 
 import logging
 import re
+import threading
+import time
 from collections import Counter
+from concurrent.futures import Future, ThreadPoolExecutor
+from concurrent.futures import TimeoutError as FutureTimeout
 from dataclasses import dataclass
 
 from app.config import Settings
@@ -13,7 +17,12 @@ logger = logging.getLogger(__name__)
 
 NO_SPEECH_TEXT = "No one spoke in this meeting."
 MAX_ACTION_ITEMS = 5
-GEMINI_TIMEOUT_MS = 20_000
+GEMINI_HTTP_TIMEOUT_MS = 10_000  # per HTTP request, below the hard deadlines
+SUMMARY_DEADLINE_S = 12.0  # absolute limit for the end-of-meeting summary
+ANSWER_DEADLINE_S = 8.0  # absolute limit for live notes and answers
+DEFAULT_BACKOFF_S = 60.0  # how long Gemini is skipped after a 429 without a retry delay
+MAX_BACKOFF_S = 300.0
+MAX_GEMINI_IN_FLIGHT = 3  # calls running at once; more fail fast instead of piling up threads
 
 _SENTENCE_SPLIT = re.compile(r"(?<=[.!?])\s+|\n+")
 _WORD = re.compile(r"\w+")
@@ -100,18 +109,92 @@ def parse_summary_text(text: str) -> tuple[str, list[str]]:
     return match.group(1).strip(), items
 
 
-def _call_gemini(prompt: str, settings: Settings) -> str:
+class GeminiUnavailable(Exception):
+    """Gemini was not called, or did not answer in time (rate limit, backoff, deadline, overload)."""
+
+
+_state_lock = threading.Lock()
+_unavailable_until = 0.0  # time.monotonic() until which every call goes straight to the fallback
+_slots = threading.BoundedSemaphore(MAX_GEMINI_IN_FLIGHT)
+_executor = ThreadPoolExecutor(max_workers=MAX_GEMINI_IN_FLIGHT, thread_name_prefix="gemini")
+
+
+def gemini_backoff_remaining() -> float:
+    return max(0.0, _unavailable_until - time.monotonic())
+
+
+def reset_gemini_state() -> None:
+    global _unavailable_until
+    with _state_lock:
+        _unavailable_until = 0.0
+
+
+def _is_rate_limited(exc: BaseException) -> bool:
+    text = str(exc)
+    return getattr(exc, "code", None) == 429 or "429" in text or "RESOURCE_EXHAUSTED" in text
+
+
+def _retry_delay_s(exc: BaseException) -> float:
+    """Seconds Gemini asked us to wait ("retryDelay": "34s", "retry in 34.5s"), else a default."""
+    match = re.search(
+        r"retry(?:Delay)?\W{0,6}(?:in\s+)?(\d+(?:\.\d+)?)\s*s", str(exc), re.IGNORECASE
+    )
+    delay = float(match.group(1)) + 1.0 if match else DEFAULT_BACKOFF_S
+    return min(max(delay, 1.0), MAX_BACKOFF_S)
+
+
+def _start_backoff(seconds: float) -> None:
+    global _unavailable_until
+    with _state_lock:
+        _unavailable_until = max(_unavailable_until, time.monotonic() + seconds)
+    logger.warning("Gemini rate limited: using the fallback for the next %.0f s", seconds)
+
+
+def _request_gemini(prompt: str, settings: Settings) -> str:
     """The only function that touches the network."""
     from google import genai  # imported here so the module loads without the package
     from google.genai import types
 
-    # A hung request must not hold the summary forever; a timeout falls back to extractive.
+    # One attempt only: the SDK's own 429 backoff can hang for minutes. A failure falls back.
     client = genai.Client(
         api_key=settings.gemini_api_key,
-        http_options=types.HttpOptions(timeout=GEMINI_TIMEOUT_MS),
+        http_options=types.HttpOptions(
+            timeout=GEMINI_HTTP_TIMEOUT_MS,
+            retry_options=types.HttpRetryOptions(attempts=1),
+        ),
     )
     interaction = client.interactions.create(model=settings.gemini_model, input=prompt)
     return interaction.output_text
+
+
+def _run_slot(prompt: str, settings: Settings) -> str:
+    try:
+        return _request_gemini(prompt, settings)
+    except BaseException as exc:
+        if _is_rate_limited(exc):
+            _start_backoff(_retry_delay_s(exc))
+        raise
+    finally:
+        _slots.release()
+
+
+def _call_gemini(prompt: str, settings: Settings, deadline_s: float | None = None) -> str:
+    """Blocking Gemini call with a hard deadline. Raises (never hangs) so callers fall back."""
+    deadline_s = SUMMARY_DEADLINE_S if deadline_s is None else deadline_s
+    remaining = gemini_backoff_remaining()
+    if remaining > 0:
+        raise GeminiUnavailable(f"Gemini is rate limited for another {remaining:.0f} s")
+    if not _slots.acquire(blocking=False):
+        raise GeminiUnavailable("too many Gemini calls in flight")
+    try:
+        future: Future[str] = _executor.submit(_run_slot, prompt, settings)
+    except BaseException:
+        _slots.release()
+        raise
+    try:
+        return future.result(timeout=deadline_s)
+    except FutureTimeout:
+        raise GeminiUnavailable(f"Gemini did not answer within {deadline_s:.0f} s") from None
 
 
 def _use_gemini(settings: Settings) -> bool:

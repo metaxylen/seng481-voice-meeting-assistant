@@ -27,12 +27,20 @@ import {
 } from "@/lib/roomState";
 import type { CameraChannel, CameraClientMessage, RtcServerEvent } from "@/lib/rtc/contract";
 import { routeServerMessage } from "@/lib/rtc/routing";
+import {
+  isFatalRoomError,
+  isStaleNameError,
+  reconnectDelayMs,
+  shouldAutoReconnect,
+} from "@/lib/roomReconnect";
 import type { JoinInfo } from "@/lib/session";
 
 export type { SocketStatus, SpeakerActivity, SubtitleLine };
 
 export type RoomApi = {
   status: SocketStatus;
+  /** True while the socket dropped and the screen is rejoining by itself (status stays "connecting"). */
+  reconnecting?: boolean;
   /** Our own participant id once the server confirmed the join. */
   selfId: string | null;
   participants: ParticipantInfo[];
@@ -79,6 +87,8 @@ export function useRoomSocket(info: JoinInfo | null): RoomApi {
   const [attempt, setAttempt] = useState(0);
   const wsRef = useRef<WebSocket | null>(null);
   const leavingRef = useRef(false);
+  const retryRef = useRef(0);
+  const [reconnecting, setReconnecting] = useState(false);
   const cameraListeners = useRef(new Set<CameraListener>());
 
   // Primitive dependencies: a new `info` object with the same values must not reconnect.
@@ -90,6 +100,8 @@ export function useRoomSocket(info: JoinInfo | null): RoomApi {
   useEffect(() => {
     if (!roomId || !name || !language) return;
     let disposed = false;
+    let fatal = false;
+    let timer: number | undefined;
     leavingRef.current = false;
     const ws = new WebSocket(BACKEND_WS_URL);
     wsRef.current = ws;
@@ -104,6 +116,18 @@ export function useRoomSocket(info: JoinInfo | null): RoomApi {
       if (disposed) return;
       const msg = parseServerMessage(String(event.data));
       if (!msg) return;
+      if (msg.type === "joined") {
+        retryRef.current = 0;
+        setReconnecting(false);
+      }
+      if (msg.type === "meeting_ended") fatal = true;
+      if (msg.type === "error") {
+        if (isStaleNameError(msg.code, retryRef.current > 0)) {
+          ws.close(); // our old connection is still registered: wait and join again
+          return;
+        }
+        if (isFatalRoomError(msg.code)) fatal = true;
+      }
       const routed = routeServerMessage(msg);
       if (routed.state) dispatch({ type: "server", msg: routed.state });
       if (routed.event) {
@@ -113,13 +137,23 @@ export function useRoomSocket(info: JoinInfo | null): RoomApi {
       }
     };
     ws.onclose = () => {
-      if (!disposed && !leavingRef.current) dispatch({ type: "status", status: "closed" });
+      if (disposed || leavingRef.current) return;
+      if (!shouldAutoReconnect({ disposed, leaving: leavingRef.current, fatal })) {
+        setReconnecting(false);
+        dispatch({ type: "status", status: "closed" });
+        return;
+      }
+      // Dropped (backend restart, flaky Wi-Fi): rejoin with the same room, name and language.
+      setReconnecting(true);
+      dispatch({ type: "status", status: "connecting" });
+      timer = window.setTimeout(() => setAttempt((n) => n + 1), reconnectDelayMs(retryRef.current++));
     };
 
     // Cleanup also runs between React StrictMode's double effect in development,
     // so only one live socket remains.
     return () => {
       disposed = true;
+      window.clearTimeout(timer);
       if (wsRef.current === ws) wsRef.current = null;
       ws.close();
     };
@@ -176,9 +210,12 @@ export function useRoomSocket(info: JoinInfo | null): RoomApi {
     wsRef.current?.close();
   }, [send]);
 
-  // One new socket per click (no automatic retry loop); the effect above sends `join` again
-  // with the same room, name and language once it is open.
+  // The button after a refused join or a pause: one new socket now. The effect above also
+  // retries by itself after a drop; either way it sends `join` again with the same room,
+  // name and language once the socket is open.
   const reconnect = useCallback(() => {
+    retryRef.current = 0;
+    setReconnecting(false);
     dispatch({ type: "clearError" });
     dispatch({ type: "status", status: "connecting" });
     setAttempt((n) => n + 1);
@@ -214,6 +251,7 @@ export function useRoomSocket(info: JoinInfo | null): RoomApi {
 
   return {
     status: state.status,
+    reconnecting,
     selfId: state.selfId,
     participants: state.participants,
     lines: state.lines,

@@ -2,7 +2,29 @@
 
 Everything for the live demo in one file: a timed 3-minute script, the slide outline, the rehearsal log, the morning checklist and what to do when something breaks. Blanks (`____`) are for the team to fill in during rehearsal.
 
-Setup this script assumes (as in `docs/DESIGN.md` section 2 and `docs/FINAL-CHECK.md`): one laptop, backend with real models (`MOCK_MODELS=0`, `WHISPER_MODEL=small`), frontend with `npm run dev`, two browser windows side by side on the projector (left: a normal Chrome window, right: a private window or a second browser), headphones on. Button labels are those of the redesigned room screen and of the ready screen (the step between the join form and the room) (PR #26, `task/T-21-redesign`); if that PR is not merged on demo day, the labels are the same, only the look differs.
+Setup this script assumes (as in `docs/DESIGN.md` section 2 and `docs/FINAL-CHECK.md`): one laptop, backend with real models (`MOCK_MODELS=0`, `WHISPER_MODEL=small`), frontend started by `scripts/demo.sh` (see "Demo day start"), two browser windows side by side on the projector (left: a normal Chrome window, right: a private window or a second browser), headphones on. Button labels are those of the redesigned room screen and of the ready screen (the step between the join form and the room) (PR #26, `task/T-21-redesign`); if that PR is not merged on demo day, the labels are the same, only the look differs.
+
+## Demo day start (one command)
+
+From the repo root on `main` (clean `git status`; the script refuses otherwise):
+
+```bash
+scripts/demo.sh
+```
+
+It starts the backend (real models, restarts itself if it crashes), builds and runs the frontend in production, a small proxy and one Cloudflare quick tunnel. Wait for the banner (the models warm up first, up to a few minutes; the script waits until the backend answers). It prints one public address that serves the pages and the backend together, so nothing needs a rebuild when the address changes, and an audience QR code:
+
+- Speakers join at `<public address>/`; the stage is `<public address>/room/canli-demo/stage` (open the stage **from the public address**, its QR code uses the address the page was opened from); the audience opens `<public address>/listen/canli-demo`.
+- Ctrl+C stops everything the script started. It never kills other programs: if port 3000, 3010 or 8000 is busy it stops with a message. Ports can be changed with `PROXY_PORT`, `NEXT_PORT`, `BACKEND_PORT`; `MOCK_MODELS=1 scripts/demo.sh` runs with fake models for a dry run; `--skip-build` reuses the last build.
+- Do not use `npm run dev` on the day: it crashed once with a Turbopack panic. The script uses the production build.
+
+Fallback plan, in this order:
+
+1. **The tunnel does not come up.** Quick tunnels are best effort (on 2026-12-18 one registered but its address never resolved, even through 1.1.1.1). The script tries a second time with `--protocol http2`; if the address still does not answer it says so and keeps running in local mode.
+2. **Local / hotspot mode.** Run `scripts/demo.sh --local` (or just keep the local mode the script fell back to). Put the laptop and the phones on the same Wi-Fi or on a phone hotspot. The script prints `http://<laptop IP>:3000/listen/canli-demo` and a QR code for it. Listening needs no microphone, so plain HTTP works on the phones; the speakers use the laptop itself (`http://localhost:3000/`), where the microphone is allowed.
+3. **Everything fails.** Play the recorded `canli-demo` room (the recording under "Backup recordings" above).
+
+If the backend crashes during the demo, the script restarts it within 2 seconds; speaker screens show "Reconnecting..." and rejoin by themselves with the same name and language, and the stage and audience phones do the same. Rooms live in memory, so a restart empties them: speakers rejoin, past captions are gone.
 
 ## Saved demo room (no team needed)
 
