@@ -71,6 +71,9 @@
 }
 
 .cinema .chat-name {
+  display: flex;
+  align-items: center;
+  gap: 0.375rem;
   margin: 0 0.5rem 0.25rem;
   color: var(--tint);
   font-size: 0.875rem;
@@ -121,12 +124,16 @@
   line-height: 1.4;
 }
 
-.cinema .chat-lang {
+.cinema .chat-original .chat-lang {
   margin-right: 0.375rem;
+}
+
+.cinema .chat-lang {
   border-radius: 9999px;
   padding: 0 0.375rem;
   background: rgb(255 255 255 / 0.08);
   font-size: 0.6875rem;
+  color: var(--soft);
   font-style: normal;
   font-weight: 700;
   text-transform: uppercase;
@@ -265,6 +272,23 @@
 
   .cinema[data-chat="open"] .vgrid-wrap {
     margin-right: 23.5rem;
+  }
+}
+
+/* Laptop screens with the assistant card open leave the drawer short: give the list the room. */
+@media (min-width: 1024px) and (max-height: 900px) {
+  .cinema[data-card="open"] .chat-sub,
+  .cinema[data-card="open"] .chat-hint:not(:has(#chat-counter)) {
+    display: none;
+  }
+
+  .cinema[data-card="open"] .chat-head {
+    padding-top: 0.625rem;
+  }
+
+  .cinema[data-card="open"] .chat-form {
+    padding-top: 0.5rem;
+    padding-bottom: 0.625rem;
   }
 }
 

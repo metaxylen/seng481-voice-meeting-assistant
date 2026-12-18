@@ -18,6 +18,9 @@ from app.services import Services
 
 logger = logging.getLogger(__name__)
 
+# A chat translation that takes longer goes out as the original (`translated: false`).
+CHAT_TRANSLATE_TIMEOUT_S = 10.0
+
 # History translations for late joiners run in the background; keep them referenced.
 _history_tasks: set[asyncio.Task] = set()
 
@@ -42,17 +45,44 @@ def _readers(room: Room) -> list[Participant]:
     return [p for p in room.participants.values() if not p.viewer]
 
 
-async def _translate_into(entry: ChatEntry, languages: set[str], services: Services) -> None:
-    """Fill `entry.translations` for the languages it lacks; a failure leaves that one missing."""
+async def _translate_one(entry: ChatEntry, target: str, services: Services) -> None:
+    """One translation under the model lock; slow or failing leaves `target` missing (original).
+
+    A slow call stops holding up the message after CHAT_TRANSLATE_TIMEOUT_S, but keeps the model
+    lock until its thread really finishes: the models are not thread-safe (pipeline.py).
+    """
     semaphore = get_model_semaphore(services.settings.model_concurrency)
-    for target in sorted(languages - {entry.source_language} - set(entry.translations)):
-        try:
-            async with semaphore:
-                entry.translations[target] = await asyncio.to_thread(
-                    services.translator.translate, entry.original, entry.source_language, target
-                )
-        except Exception:
-            logger.exception("chat translation to %s failed for %s", target, entry.chat_id)
+    await semaphore.acquire()
+    try:
+        work = asyncio.ensure_future(
+            asyncio.to_thread(
+                services.translator.translate, entry.original, entry.source_language, target
+            )
+        )
+    except BaseException:
+        semaphore.release()
+        raise
+    work.add_done_callback(lambda _: semaphore.release())
+    try:
+        entry.translations[target] = await asyncio.wait_for(
+            asyncio.shield(work), CHAT_TRANSLATE_TIMEOUT_S
+        )
+    except TimeoutError:
+        logger.warning("chat translation to %s timed out for %s", target, entry.chat_id)
+        work.add_done_callback(_consume_result)
+    except Exception:
+        logger.exception("chat translation to %s failed for %s", target, entry.chat_id)
+
+
+def _consume_result(task: asyncio.Future) -> None:
+    if not task.cancelled():
+        task.exception()  # a late failure is already logged above as a timeout; keep asyncio quiet
+
+
+async def _translate_into(entry: ChatEntry, languages: set[str], services: Services) -> None:
+    """Fill `entry.translations` for the languages it lacks, all at once (the lock orders them)."""
+    targets = sorted(languages - {entry.source_language} - set(entry.translations))
+    await asyncio.gather(*(_translate_one(entry, target, services) for target in targets))
 
 
 def chat_message(entry: ChatEntry, language: str) -> dict:

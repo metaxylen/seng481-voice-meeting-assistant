@@ -67,6 +67,38 @@ export function ChatPanel({
     };
   }, [onClose, wide]);
 
+  // The drawer ends 1 rem above the assistant corner card as it really is (its height follows
+  // its notes), not above the tallest card it could be. Null: no card, the CSS place applies.
+  const [cardGap, setCardGap] = useState<number | null>(null);
+  useEffect(() => {
+    const root = panel.current?.closest(".cinema");
+    if (!wide || !root) return;
+    let sizes: ResizeObserver | null = null;
+    let frame = 0;
+    const measure = () => {
+      const card = root.querySelector(".assistant-card");
+      setCardGap(card ? Math.max(0, window.innerHeight - card.getBoundingClientRect().top) : null);
+    };
+    const watch = () => {
+      sizes?.disconnect();
+      const card = root.querySelector(".assistant-card");
+      sizes = new ResizeObserver(measure);
+      if (card) sizes.observe(card);
+      else frame = window.requestAnimationFrame(measure);
+    };
+    // The card mounts, unmounts or turns into its pill when data-card changes on the room.
+    const mounts = new MutationObserver(() => window.requestAnimationFrame(watch));
+    mounts.observe(root, { attributes: true, attributeFilter: ["data-card"] });
+    window.addEventListener("resize", measure);
+    watch();
+    return () => {
+      sizes?.disconnect();
+      mounts.disconnect();
+      window.cancelAnimationFrame(frame);
+      window.removeEventListener("resize", measure);
+    };
+  }, [wide]);
+
   // Keep the newest message in view, unless you scrolled up to read older ones.
   // `messages` only changes when a message arrives (lib/chat.ts appendChat).
   useEffect(() => {
@@ -129,14 +161,15 @@ export function ChatPanel({
         aria-labelledby="chat-panel-title"
         onKeyDown={onKeyDown}
         className="chat-panel glass glass-solid"
+        style={wide && cardGap !== null ? { bottom: cardGap + 16 } : undefined}
       >
         {wide ? null : <span aria-hidden="true" className="chat-handle" />}
-        <header className="flex items-center gap-3 px-5 pb-1 pt-4">
+        <header className="chat-head flex items-center gap-3 px-5 pb-1 pt-4">
           <div className="min-w-0">
             <h2 id="chat-panel-title" className="text-xl font-bold tracking-tight text-fg">
               Chat
             </h2>
-            <p className="text-sm text-muted">Everyone reads it in their language</p>
+            <p className="chat-sub text-sm text-muted">Everyone reads it in their language</p>
           </div>
           <button
             type="button"
@@ -161,7 +194,12 @@ export function ChatPanel({
                 data-own={own}
                 style={{ "--tint": TINT_VAR[tint] } as CSSProperties}
               >
-                <p className="chat-name">{own ? "You" : group.name}</p>
+                <p className="chat-name">
+                  {own ? "You" : group.name}
+                  <span className="chat-lang" aria-label={`writes in ${group.messages[0].source_language}`}>
+                    {group.messages[0].source_language}
+                  </span>
+                </p>
                 <ul className="chat-bubbles">
                   {group.messages.map((m) => (
                     <ChatBubble

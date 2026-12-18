@@ -244,3 +244,22 @@ def test_summary_input_includes_chat():
     chat(room, ayse, "Toplantı cuma günü", services())
     lines = summary_lines(room.entries, "en", room.chat)
     assert lines == ["Ayse (chat): [en] Toplantı cuma günü"]
+
+
+def test_slow_translation_times_out_to_original(monkeypatch):
+    import time as _time
+
+    import app.chat as chat_module
+
+    class SlowTranslator:
+        def translate(self, text, source, target):
+            _time.sleep(0.5)
+            return f"[{target}] {text}"
+
+    monkeypatch.setattr(chat_module, "CHAT_TRANSLATE_TIMEOUT_S", 0.05)
+    room = Room("r")
+    ayse, _ = add(room, "Ayse", "tr")
+    _, b_msgs = add(room, "Bob", "en")
+    chat(room, ayse, "Selam", services(SlowTranslator()))
+    [m] = chats(b_msgs)
+    assert m["text"] == "Selam" and m["translated"] is False
