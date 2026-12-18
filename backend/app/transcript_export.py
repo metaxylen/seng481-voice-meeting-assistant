@@ -11,7 +11,8 @@ def render_transcript_txt(
     """One line per entry, `[HH:MM:SS] Speaker: text`, in `language` (source text as fallback)."""
     lines = []
     for entry in entries:
-        text = entry.translations.get(language, entry.source_text)
+        # One entry is one line, whatever the text contains.
+        text = " ".join(entry.translations.get(language, entry.source_text).split())
         stamp = datetime.fromtimestamp(entry.ts, tz).strftime("%H:%M:%S")
         lines.append(f"[{stamp}] {entry.speaker_name}: {text}")
     return "".join(f"{line}\n" for line in lines)

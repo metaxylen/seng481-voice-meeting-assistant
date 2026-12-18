@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
-import { AssistantPanel } from "@/components/AssistantPanel";
+import { AssistantPanel, type AssistantMode } from "@/components/AssistantPanel";
 import { BrandMark } from "@/components/BrandMark";
 import { ErrorBanner } from "@/components/ErrorBanner";
 import { MeetingEndedPanel } from "@/components/MeetingEndedPanel";
@@ -25,6 +25,8 @@ import "@/app/camera.css";
 import { blobToBase64 } from "@/lib/audio";
 import { AudioQueue, createAudioPlayer, toDataUrl } from "@/lib/audioQueue";
 import { hasFreshNotes } from "@/lib/assistant";
+import { useAssistantMinimised, useCardLayout } from "@/lib/useAssistantCard";
+import "@/app/assistant.css";
 import { cameraButtonModel } from "@/lib/cameraButton";
 import { buildTiles } from "@/lib/cameraTiles";
 import { BACKEND_HTTP_URL } from "@/lib/config";
@@ -261,6 +263,7 @@ function TopLine({
   roomId,
   demo,
   status,
+  reconnecting = false,
   people,
   inviteCopied,
   onInvite,
@@ -272,6 +275,7 @@ function TopLine({
   roomId: string;
   demo?: boolean;
   status: RoomApi["status"];
+  reconnecting?: boolean;
   /** Room start in Unix seconds (T-48); null counts from when this screen opened. */
   startedAt: number | null;
   people: number;
@@ -301,7 +305,7 @@ function TopLine({
           aria-hidden="true"
           className={`size-2 rounded-full ${live ? "live-dot bg-amber" : status === "closed" ? "bg-danger" : "bg-soft"}`}
         />
-        {STATUS_TEXT[status]}
+        {status === "connecting" && reconnecting ? "Reconnecting" : STATUS_TEXT[status]}
       </span>
       {live ? (
         <span
@@ -368,7 +372,9 @@ function EmptyStage({
   onInvite,
   copied,
   status,
+  reconnecting = false,
 }: {
+  reconnecting?: boolean;
   alone: boolean;
   onInvite: () => void;
   copied: boolean;
@@ -385,11 +391,13 @@ function EmptyStage({
           <span className="h-3 w-1/2 rounded-full bg-danger/50" />
         </div>
         <h1 className="text-[2.25rem] font-bold leading-[1.08] tracking-[-0.02em] text-fg sm:text-6xl">
-          {connecting ? "Connecting\u2026" : "You are offline"}
+          {connecting ? (reconnecting ? "Reconnecting\u2026" : "Connecting\u2026") : "You are offline"}
         </h1>
         <p className="max-w-md text-lg leading-snug text-soft sm:text-xl">
           {connecting
-            ? "Joining the room. Captions start in a moment."
+            ? reconnecting
+              ? "The connection dropped. Trying to get back in; captions resume on their own."
+              : "Joining the room. Captions start in a moment."
             : "Captions and translation are paused until the connection is back. Press Reconnect below."}
         </p>
       </div>
@@ -445,7 +453,10 @@ function CinemaRoom({
 }) {
   const router = useRouter();
   const [transcriptOpen, setTranscriptOpen] = useState(false);
-  const [assistantOpen, setAssistantOpen] = useState(false);
+  // Drawer below 1024 px; from there up the assistant is a corner card, collapsible to a pill.
+  const [drawerOpen, setDrawerOpen] = useState(false);
+  const cardLayout = useCardLayout();
+  const [minimised, setMinimised] = useAssistantMinimised();
   // Timestamp of the notes the reader last saw, for the "new notes" dot (T-41).
   const [notesSeenTs, setNotesSeenTs] = useState(0);
   const [endOpen, setEndOpen] = useState(false);
@@ -458,10 +469,15 @@ function CinemaRoom({
 
   async function onRecorded(audio: RecordedAudio): Promise<void> {
     const b64 = await blobToBase64(audio.blob);
-    room.sendUtterance(b64, audio.mimeType, audio.durationMs);
+    room.sendUtterance(b64, audio.mimeType, audio.durationMs, audio.utteranceId);
+  }
+  async function onPartial(audio: RecordedAudio): Promise<void> {
+    if (!audio.utteranceId) return;
+    const b64 = await blobToBase64(audio.blob);
+    room.sendPartial(b64, audio.mimeType, audio.durationMs, audio.utteranceId);
   }
   const open = room.status === "open";
-  const mic = useHandsFreeMic(onRecorded, !open);
+  const mic = useHandsFreeMic(onRecorded, !open, { onPartial });
   const speaking = useSpeakingIds({
     selfId,
     selfSpeaking: mic.speaking,
@@ -552,8 +568,19 @@ function CinemaRoom({
   const toggleAssistant = useCallback(() => {
     // Opening or closing counts as having seen the notes that are there now.
     setNotesSeenTs(notesTs);
-    setAssistantOpen((o) => !o);
-  }, [notesTs]);
+    if (cardLayout) setMinimised(!minimised);
+    else setDrawerOpen((o) => !o);
+  }, [notesTs, cardLayout, minimised, setMinimised]);
+  const assistantMode: AssistantMode = cardLayout
+    ? zenMode
+      ? "hidden"
+      : minimised
+        ? "pill"
+        : "card"
+    : drawerOpen
+      ? "drawer"
+      : "hidden";
+  const assistantOpen = assistantMode === "drawer";
 
   // Room shortcuts. Letter keys stay out of fields, buttons and open dialogs; Escape closes
   // only the topmost layer per press (capture phase, so the panels' own Escape handlers stay quiet).
@@ -604,12 +631,13 @@ function CinemaRoom({
   const transcriptUrl = buildTranscriptUrl(BACKEND_HTTP_URL, roomId, language);
 
   return (
-    <div className="cinema" style={{ "--glow": TINT_VAR[glowTint] } as CSSProperties}>
+    <div className="cinema" data-card={assistantMode === "card" ? "open" : "closed"} style={{ "--glow": TINT_VAR[glowTint] } as CSSProperties}>
       {!zenMode ? (
         <TopLine
           roomId={roomId}
           demo={demo}
           status={room.status}
+          reconnecting={room.reconnecting}
           people={room.participants.length}
           inviteCopied={inviteCopied}
           onInvite={onCopyInvite}
@@ -659,9 +687,11 @@ function CinemaRoom({
         </section>
       ) : null}
 
-      <main className="relative flex min-h-0 flex-1 flex-col">
+      {/* While reconnecting the status pill sits above the dock: keep the last caption clear of it. */}
+      <main className={"relative flex min-h-0 flex-1 flex-col" + (room.status === "connecting" ? " pb-14" : "")}>
         <CaptionStage
           lines={room.lines}
+          partials={room.partials}
           size={captionSize}
           marks={marks}
           showOriginal={showOriginal}
@@ -669,6 +699,7 @@ function CinemaRoom({
         >
           <EmptyStage
             status={room.status}
+            reconnecting={room.reconnecting}
             alone={room.participants.length <= 1}
             onInvite={onCopyInvite}
             copied={inviteCopied}
@@ -681,8 +712,9 @@ function CinemaRoom({
       {/* With the transcript open on a wide screen the dock recentres in the space left of the drawer;
           on narrower screens the drawer covers it, so the dock is hidden instead of half visible. */}
       <div
+        data-transcript={transcriptOpen ? "open" : "closed"}
         className={
-          "absolute bottom-0 left-0 z-20 flex flex-col items-center gap-2.5 px-3 pb-[max(1rem,env(safe-area-inset-bottom))] transition-[right] duration-300 sm:pb-6 " +
+          "dock-zone absolute bottom-0 left-0 z-20 flex flex-col items-center gap-2.5 px-3 pb-[max(1rem,env(safe-area-inset-bottom))] transition-[right] duration-300 sm:pb-6 " +
           (transcriptOpen ? "right-0 max-lg:invisible lg:right-[30rem]" : "right-0")
         }
       >
@@ -690,6 +722,7 @@ function CinemaRoom({
           <ErrorBanner
             error={room.error}
             status={room.status}
+            reconnecting={room.reconnecting}
             onDismiss={room.clearError}
             onReconnect={room.reconnect}
           />
@@ -717,7 +750,7 @@ function CinemaRoom({
           transcriptOpen={transcriptOpen}
           onTranscript={() => setTranscriptOpen((o) => !o)}
           linesCount={room.lines.length}
-          assistantOpen={assistantOpen}
+          assistantOpen={assistantMode === "drawer" || assistantMode === "card"}
           onAssistant={toggleAssistant}
           assistantFresh={hasFreshNotes(room.assistant.notes, notesSeenTs)}
           showOriginal={showOriginal}
@@ -742,15 +775,16 @@ function CinemaRoom({
           onClose={() => setTranscriptOpen(false)}
         />
       ) : null}
-      {assistantOpen ? (
-        <AssistantPanel
-          assistant={room.assistant}
-          selfName={selfName}
-          canAsk={open && room.assistant.available === true}
-          onAsk={room.ask}
-          onClose={toggleAssistant}
-        />
-      ) : null}
+      <AssistantPanel
+        assistant={room.assistant}
+        selfName={selfName}
+        canAsk={open && room.assistant.available === true}
+        onAsk={room.ask}
+        onClose={toggleAssistant}
+        mode={assistantMode}
+        fresh={hasFreshNotes(room.assistant.notes, notesSeenTs)}
+        onExpand={toggleAssistant}
+      />
       <ShortcutsModal open={shortcutsOpen} onClose={() => setShortcutsOpen(false)} />
       {endOpen ? (
         <EndDialog

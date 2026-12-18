@@ -7,7 +7,7 @@ import { KIND_LABEL, KindIcon } from "@/components/Highlights";
 import { TINT_VAR } from "@/components/cinema/tint";
 import { captionScale, type CaptionSize } from "@/lib/captionSize";
 import type { HighlightKind } from "@/lib/highlights";
-import type { SubtitleLine } from "@/lib/roomState";
+import type { PartialCaption, SubtitleLine } from "@/lib/roomState";
 
 /** Lines kept on the stage: the live one and the credits fading above it. */
 const ON_STAGE = 6;
@@ -44,6 +44,7 @@ function Words({ text }: { text: string }) {
  */
 export function CaptionStage({
   lines,
+  partials = [],
   size,
   marks,
   showOriginal = true,
@@ -51,6 +52,8 @@ export function CaptionStage({
   children,
 }: {
   lines: SubtitleLine[];
+  /** Words still being spoken: dim, in the speaker's own language, until the final caption lands. */
+  partials?: PartialCaption[];
   size: CaptionSize;
   marks?: ReadonlyMap<string, HighlightKind>;
   /** Show the speaker's own words under the translation. */
@@ -70,7 +73,7 @@ export function CaptionStage({
       className="relative flex min-h-0 flex-1 flex-col items-center justify-end px-5 pb-[10.5rem] sm:px-10 sm:pb-[max(11rem,22dvh)]"
       style={{ "--cap": captionScale(size) } as CSSProperties}
     >
-      {lines.length === 0 ? (
+      {lines.length === 0 && partials.length === 0 ? (
         <div className="my-auto">{children}</div>
       ) : (
         <div className="cap-stack min-h-0">
@@ -128,6 +131,26 @@ export function CaptionStage({
           })}
         </div>
       )}
+      {partials.map((p) => {
+        const tint = speakerTint(p.name, p.own);
+        return (
+          <div
+            key={p.participantId}
+            data-testid="partial-caption"
+            className="partial-cap"
+            style={{ "--tint": TINT_VAR[tint] } as CSSProperties}
+          >
+            <p className="cap-meta">
+              <span className={TINT_TEXT[tint]}>{p.own ? "You" : p.name}</span>
+              <span className="lang-chip">{p.language.toUpperCase()}</span>
+              <span className="partial-tag">speaking</span>
+            </p>
+            <p className="partial-text" lang={p.language}>
+              {p.text}
+            </p>
+          </div>
+        );
+      })}
     </div>
   );
 }

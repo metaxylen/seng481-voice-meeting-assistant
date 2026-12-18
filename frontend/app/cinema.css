@@ -453,6 +453,45 @@
   animation: none;
 }
 
+/* ---- live partial caption: the words so far, dim until the final caption replaces them ---- */
+.partial-cap {
+  width: 100%;
+  max-width: 56rem;
+  margin-top: 0.75rem;
+  text-align: center;
+  animation: partial-in 220ms ease-out;
+}
+
+.partial-text {
+  font-size: calc(var(--cap, 1) * clamp(1.25rem, 0.8rem + 1.8vw, 2.25rem));
+  font-style: italic;
+  font-weight: 500;
+  line-height: 1.25;
+  color: var(--soft);
+  opacity: 0.6;
+  text-wrap: balance;
+}
+
+.partial-tag {
+  font-size: 0.8125rem;
+  font-style: italic;
+  font-weight: 500;
+  color: var(--muted);
+}
+
+@keyframes partial-in {
+  from {
+    opacity: 0;
+    transform: translateY(0.25rem);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .partial-cap {
+    animation: none;
+  }
+}
+
 .lang-chip {
   border-radius: 0.375rem;
   border: 1px solid rgb(255 255 255 / 0.16);

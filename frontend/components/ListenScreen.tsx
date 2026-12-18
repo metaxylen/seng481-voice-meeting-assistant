@@ -290,9 +290,11 @@ function LiveListen({
         ) : null}
       </div>
 
-      <footer className="ls-dock">
-        <Reactions onReact={room.sendReaction} disabled={!online || ended} />
-      </footer>
+      {ended ? null : (
+        <footer className="ls-dock">
+          <Reactions onReact={room.sendReaction} disabled={!online} />
+        </footer>
+      )}
     </main>
   );
 }

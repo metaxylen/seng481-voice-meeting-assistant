@@ -8,6 +8,7 @@ import {
   buildCameraMessage,
   buildEndMeetingMessage,
   buildJoinMessage,
+  buildPartialAudioMessage,
   buildLeaveMessage,
   buildRtcMessage,
   buildSpeakingMessage,
@@ -22,17 +23,26 @@ import {
   initialRoomState,
   roomReducer,
   type SocketStatus,
+  type PartialCaption,
   type SpeakerActivity,
   type SubtitleLine,
 } from "@/lib/roomState";
 import type { CameraChannel, CameraClientMessage, RtcServerEvent } from "@/lib/rtc/contract";
 import { routeServerMessage } from "@/lib/rtc/routing";
+import {
+  isFatalRoomError,
+  isStaleNameError,
+  reconnectDelayMs,
+  shouldAutoReconnect,
+} from "@/lib/roomReconnect";
 import type { JoinInfo } from "@/lib/session";
 
-export type { SocketStatus, SpeakerActivity, SubtitleLine };
+export type { PartialCaption, SocketStatus, SpeakerActivity, SubtitleLine };
 
 export type RoomApi = {
   status: SocketStatus;
+  /** True while the socket dropped and the screen is rejoining by itself (status stays "connecting"). */
+  reconnecting?: boolean;
   /** Our own participant id once the server confirmed the join. */
   selfId: string | null;
   participants: ParticipantInfo[];
@@ -43,6 +53,8 @@ export type RoomApi = {
   ttsQueue: TtsAudioMessage[];
   /** Other people who are talking right now, or whose caption is on its way (T-42). */
   speakers: SpeakerActivity[];
+  /** What speakers have said so far in sentences still being spoken (live partial captions). */
+  partials: PartialCaption[];
   /** Tell the room that your microphone hears speech (true) or stopped hearing it (false). */
   setSpeaking(active: boolean): void;
   /** The live AI assistant panel (T-41). */
@@ -51,8 +63,18 @@ export type RoomApi = {
   startedAt: number | null;
   /** Ask the meeting; false when the socket is not open. The answer lands in `assistant`. */
   ask(question: string): boolean;
-  /** Returns the utterance id, or null when the socket is not open (a local error is shown). */
-  sendUtterance(audioB64: string, mimeType: string, durationMs: number): string | null;
+  /**
+   * Returns the utterance id, or null when the socket is not open (a local error is shown).
+   * Pass the id the partials of this sentence used, so the final caption replaces them.
+   */
+  sendUtterance(
+    audioB64: string,
+    mimeType: string,
+    durationMs: number,
+    utteranceId?: string,
+  ): string | null;
+  /** Best effort: the audio so far of a sentence in progress; false when the socket is not open. */
+  sendPartial(audioB64: string, mimeType: string, durationMs: number, utteranceId: string): boolean;
   endMeeting(): void;
   leave(): void;
   reconnect(): void;
@@ -79,6 +101,8 @@ export function useRoomSocket(info: JoinInfo | null): RoomApi {
   const [attempt, setAttempt] = useState(0);
   const wsRef = useRef<WebSocket | null>(null);
   const leavingRef = useRef(false);
+  const retryRef = useRef(0);
+  const [reconnecting, setReconnecting] = useState(false);
   const cameraListeners = useRef(new Set<CameraListener>());
 
   // Primitive dependencies: a new `info` object with the same values must not reconnect.
@@ -90,6 +114,8 @@ export function useRoomSocket(info: JoinInfo | null): RoomApi {
   useEffect(() => {
     if (!roomId || !name || !language) return;
     let disposed = false;
+    let fatal = false;
+    let timer: number | undefined;
     leavingRef.current = false;
     const ws = new WebSocket(BACKEND_WS_URL);
     wsRef.current = ws;
@@ -104,6 +130,18 @@ export function useRoomSocket(info: JoinInfo | null): RoomApi {
       if (disposed) return;
       const msg = parseServerMessage(String(event.data));
       if (!msg) return;
+      if (msg.type === "joined") {
+        retryRef.current = 0;
+        setReconnecting(false);
+      }
+      if (msg.type === "meeting_ended") fatal = true;
+      if (msg.type === "error") {
+        if (isStaleNameError(msg.code, retryRef.current > 0)) {
+          ws.close(); // our old connection is still registered: wait and join again
+          return;
+        }
+        if (isFatalRoomError(msg.code)) fatal = true;
+      }
       const routed = routeServerMessage(msg);
       if (routed.state) dispatch({ type: "server", msg: routed.state });
       if (routed.event) {
@@ -113,13 +151,23 @@ export function useRoomSocket(info: JoinInfo | null): RoomApi {
       }
     };
     ws.onclose = () => {
-      if (!disposed && !leavingRef.current) dispatch({ type: "status", status: "closed" });
+      if (disposed || leavingRef.current) return;
+      if (!shouldAutoReconnect({ disposed, leaving: leavingRef.current, fatal })) {
+        setReconnecting(false);
+        dispatch({ type: "status", status: "closed" });
+        return;
+      }
+      // Dropped (backend restart, flaky Wi-Fi): rejoin with the same room, name and language.
+      setReconnecting(true);
+      dispatch({ type: "status", status: "connecting" });
+      timer = window.setTimeout(() => setAttempt((n) => n + 1), reconnectDelayMs(retryRef.current++));
     };
 
     // Cleanup also runs between React StrictMode's double effect in development,
     // so only one live socket remains.
     return () => {
       disposed = true;
+      window.clearTimeout(timer);
       if (wsRef.current === ws) wsRef.current = null;
       ws.close();
     };
@@ -133,8 +181,8 @@ export function useRoomSocket(info: JoinInfo | null): RoomApi {
   }, []);
 
   const sendUtterance = useCallback(
-    (audioB64: string, mimeType: string, durationMs: number): string | null => {
-      const id = crypto.randomUUID();
+    (audioB64: string, mimeType: string, durationMs: number, utteranceId?: string): string | null => {
+      const id = utteranceId ?? crypto.randomUUID();
       if (!send(buildUtteranceMessage(id, mimeType, audioB64, durationMs))) {
         dispatch({
           type: "localError",
@@ -147,6 +195,20 @@ export function useRoomSocket(info: JoinInfo | null): RoomApi {
     },
     [send],
   );
+
+  const sendPartial = useCallback(
+    (audioB64: string, mimeType: string, durationMs: number, utteranceId: string): boolean =>
+      send(buildPartialAudioMessage(utteranceId, mimeType, audioB64, durationMs)),
+    [send],
+  );
+
+  // A partial nothing replaced (the speaker went quiet, the final was lost) must not stay forever.
+  const hasPartials = state.partials.length > 0;
+  useEffect(() => {
+    if (!hasPartials) return;
+    const timer = setInterval(() => dispatch({ type: "expirePartials", now: Date.now() }), 1000);
+    return () => clearInterval(timer);
+  }, [hasPartials]);
 
   // Best effort: a lost "speaking" signal only means the indicator is skipped this once.
   const setSpeaking = useCallback(
@@ -176,9 +238,12 @@ export function useRoomSocket(info: JoinInfo | null): RoomApi {
     wsRef.current?.close();
   }, [send]);
 
-  // One new socket per click (no automatic retry loop); the effect above sends `join` again
-  // with the same room, name and language once it is open.
+  // The button after a refused join or a pause: one new socket now. The effect above also
+  // retries by itself after a drop; either way it sends `join` again with the same room,
+  // name and language once the socket is open.
   const reconnect = useCallback(() => {
+    retryRef.current = 0;
+    setReconnecting(false);
     dispatch({ type: "clearError" });
     dispatch({ type: "status", status: "connecting" });
     setAttempt((n) => n + 1);
@@ -214,6 +279,7 @@ export function useRoomSocket(info: JoinInfo | null): RoomApi {
 
   return {
     status: state.status,
+    reconnecting,
     selfId: state.selfId,
     participants: state.participants,
     lines: state.lines,
@@ -222,11 +288,13 @@ export function useRoomSocket(info: JoinInfo | null): RoomApi {
     error: state.error,
     ttsQueue: state.ttsQueue,
     speakers: state.speakers,
+    partials: state.partials,
     startedAt: state.startedAt,
     setSpeaking,
     assistant: state.assistant,
     ask,
     sendUtterance,
+    sendPartial,
     endMeeting,
     leave,
     reconnect,

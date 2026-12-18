@@ -6,6 +6,8 @@ import type { SocketStatus } from "@/lib/roomState";
 type Props = {
   error: ErrorMessage | null;
   status: SocketStatus;
+  /** The socket dropped and the screen is rejoining by itself (shows a small pill, not an alert). */
+  reconnecting?: boolean;
   onDismiss: () => void;
   onReconnect: () => void;
 };
@@ -31,7 +33,7 @@ function bannerText(error: ErrorMessage): string {
   return friendlyError(error.code);
 }
 
-export function ErrorBanner({ error, status, onDismiss, onReconnect }: Props) {
+export function ErrorBanner({ error, status, reconnecting = false, onDismiss, onReconnect }: Props) {
   const passing = error !== null && isPassingError(error.code);
 
   useEffect(() => {
@@ -65,6 +67,16 @@ export function ErrorBanner({ error, status, onDismiss, onReconnect }: Props) {
           {rejoin ? "Reconnect" : "Dismiss"}
         </button>
       </div>
+    );
+  }
+  if (status === "connecting" && reconnecting) {
+    return (
+      <p
+        role="status"
+        className="mx-auto rounded-full border border-line border-l-4 border-l-amber bg-raised px-4 py-1.5 text-base text-fg"
+      >
+        Reconnecting&hellip;
+      </p>
     );
   }
   if (status === "connecting") {

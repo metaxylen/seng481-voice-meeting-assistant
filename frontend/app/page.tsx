@@ -1,5 +1,6 @@
 import { Geist } from "next/font/google";
 import { BrandMark } from "@/components/BrandMark";
+import { DemoLink } from "@/components/DemoLink";
 import { HeroDemo } from "@/components/HeroDemo";
 import { JoinForm } from "@/components/JoinForm";
 import "./home.css";
@@ -28,6 +29,7 @@ export default function Home() {
         </div>
         <HeroDemo />
         <JoinForm />
+        <DemoLink />
       </main>
     </div>
   );
