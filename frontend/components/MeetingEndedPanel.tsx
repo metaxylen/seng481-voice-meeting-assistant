@@ -390,59 +390,59 @@ export function MeetingEndedPanel({
         </div>
 
         <div
-          className="recap-in flex flex-wrap gap-3 max-lg:order-2 lg:col-start-2 lg:row-start-1 lg:flex-col"
+          className="recap-in grid grid-cols-2 gap-3 max-lg:order-2 lg:col-start-2 lg:row-start-1 lg:flex lg:flex-col"
           style={step(9)}
         >
           <a
             href={transcriptUrl}
             download
-            className="flex min-h-14 flex-1 items-center justify-center gap-2.5 rounded-xl bg-amber px-4 text-base font-bold sm:px-6 sm:text-lg text-page shadow-[inset_0_-3px_0_rgb(0_0_0/0.14)] transition-colors hover:bg-[#f5b752] lg:flex-none"
+            className="col-span-2 flex min-h-14 flex-1 items-center justify-center gap-2.5 rounded-xl bg-amber px-4 text-base font-bold sm:px-6 sm:text-lg text-page shadow-[inset_0_-3px_0_rgb(0_0_0/0.14)] transition-colors hover:bg-[#f5b752] lg:flex-none"
           >
             <svg aria-hidden="true" viewBox="0 0 20 20" className="size-5" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
               <path d="M10 3v10M6 9l4 4 4-4M4 16h12" />
             </svg>
             Download transcript
           </a>
-          <div className="flex flex-1 gap-3 lg:flex-none">
+          <div className="contents lg:flex lg:flex-none lg:gap-3">
             <button
               type="button"
               onClick={() => void copyRecap()}
-              className="min-h-12 flex-1 rounded-xl border border-line bg-surface/70 px-4 text-sm font-bold text-fg transition-colors hover:border-amber/60 hover:bg-surface"
+              className="min-h-12 flex-1 whitespace-nowrap rounded-xl border border-line bg-surface/70 px-4 text-sm font-bold text-fg transition-colors hover:border-amber/60 hover:bg-surface"
             >
               {copiedRecap ? "Copied recap" : "Copy recap"}
             </button>
             <button
               type="button"
               onClick={exportMarkdown}
-              className="min-h-12 flex-1 rounded-xl border border-line bg-surface/70 px-4 text-sm font-bold text-fg transition-colors hover:border-amber/60 hover:bg-surface"
+              className="min-h-12 flex-1 whitespace-nowrap rounded-xl border border-line bg-surface/70 px-4 text-sm font-bold text-fg transition-colors hover:border-amber/60 hover:bg-surface"
             >
               Export Markdown
             </button>
           </div>
           {subtitleUrls ? (
-            <div className="flex flex-1 gap-3 lg:flex-none">
+            <div className="contents lg:flex lg:flex-none lg:gap-3">
               <a
                 href={subtitleUrls.srt}
                 download
                 title="Subtitles for a recording of the meeting (video players and editors)"
-                className="flex min-h-12 flex-1 items-center justify-center rounded-xl border border-line bg-surface/70 px-4 text-sm font-bold text-fg transition-colors hover:border-amber/60 hover:bg-surface"
+                className="flex min-h-12 flex-1 items-center justify-center whitespace-nowrap rounded-xl border border-line bg-surface/70 px-4 text-sm font-bold text-fg transition-colors hover:border-amber/60 hover:bg-surface"
               >
-                Subtitles .srt
+                SRT subtitles
               </a>
               <a
                 href={subtitleUrls.vtt}
                 download
                 title="Subtitles for a recording of the meeting (web players)"
-                className="flex min-h-12 flex-1 items-center justify-center rounded-xl border border-line bg-surface/70 px-4 text-sm font-bold text-fg transition-colors hover:border-amber/60 hover:bg-surface"
+                className="flex min-h-12 flex-1 items-center justify-center whitespace-nowrap rounded-xl border border-line bg-surface/70 px-4 text-sm font-bold text-fg transition-colors hover:border-amber/60 hover:bg-surface"
               >
-                Subtitles .vtt
+                VTT subtitles
               </a>
             </div>
           ) : null}
           <button
             type="button"
             onClick={onLeave}
-            className="min-h-14 rounded-xl border border-line px-5 text-base font-bold text-fg sm:px-6 sm:text-lg transition-colors hover:border-muted hover:bg-surface"
+            className="col-span-2 min-h-14 rounded-xl border border-line px-5 text-base font-bold text-fg sm:px-6 sm:text-lg transition-colors hover:border-muted hover:bg-surface"
           >
             Leave
           </button>

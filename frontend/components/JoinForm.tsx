@@ -67,7 +67,10 @@ export function JoinForm() {
     if (last) {
       if (roomRef.current) roomRef.current.value = last.roomId;
       if (nameRef.current) nameRef.current.value = last.name;
-      if (languageRef.current) languageRef.current.value = last.language;
+      // A language the server refused is not in the list: keep the current valid selection.
+      if (languageRef.current && LANGUAGES.some((l) => l.code === last.language)) {
+        languageRef.current.value = last.language;
+      }
     }
     const field = fieldFor(code);
     // sessionStorage exists only in the browser, so this cannot happen during render.

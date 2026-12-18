@@ -31,6 +31,7 @@ import { BACKEND_HTTP_URL } from "@/lib/config";
 import { dubbingVolume, voiceLabel } from "@/lib/dubbing";
 import { collectHighlights } from "@/lib/highlights";
 import { buildInviteUrl } from "@/lib/invite";
+import { diffParticipants, type PresenceToast } from "@/lib/participantToasts";
 import { buildTranscriptUrl } from "@/lib/transcriptUrl";
 import { isInteractiveTarget, resolveShortcut, topmostLayer } from "@/lib/roomShortcuts";
 import type { CameraStatus } from "@/lib/rtc/contract";
@@ -53,6 +54,8 @@ const STATUS_TEXT = {
 /** No tts_audio this long after a translation means read-aloud is not working (T-25). */
 const TTS_WAIT_MS = 10_000;
 const TOAST_MS = 5000;
+/** A "Mark joined" pill stays this long. */
+const PRESENCE_TOAST_MS = 3000;
 
 /**
  * Read-aloud for a participant who joined with `tts` (T-25): hands new `ttsQueue` clips to an
@@ -139,6 +142,59 @@ function useReadAloud(room: RoomApi, enabled: boolean) {
 }
 
 type ReadAloud = ReturnType<typeof useReadAloud>;
+
+/**
+ * Small "Mark joined" / "Lena left" pills (B3). The first list after connecting only sets the
+ * baseline, you are never named, and a lost connection forgets the baseline so the list that
+ * comes back after a reconnect does not toast everyone.
+ */
+function usePresenceToasts(room: RoomApi, selfId?: string | null) {
+  const [toasts, setToasts] = useState<PresenceToast[]>([]);
+  const [seen, setSeen] = useState<{ list: RoomApi["participants"] | null; status: RoomApi["status"] }>({
+    list: null,
+    status: room.status,
+  });
+  const nextId = useRef(0);
+  if (seen.status !== room.status) {
+    setSeen({ list: null, status: room.status });
+  } else if (seen.list !== room.participants && room.status === "open") {
+    const fresh = diffParticipants(seen.list, room.participants, selfId);
+    setSeen({ list: room.participants, status: room.status });
+    if (fresh.length > 0) {
+      setToasts((prev) => [...prev, ...fresh.map((t) => ({ ...t, id: nextId.current++ }))].slice(-2));
+    }
+  }
+  const first = toasts[0]?.id;
+  useEffect(() => {
+    if (first === undefined) return;
+    const timer = setTimeout(() => setToasts((prev) => prev.filter((t) => t.id !== first)), PRESENCE_TOAST_MS);
+    return () => clearTimeout(timer);
+  }, [first, toasts.length]);
+  return toasts;
+}
+
+function PresenceToasts({ toasts }: { toasts: PresenceToast[] }) {
+  return (
+    <div
+      role="status"
+      aria-live="polite"
+      className="pointer-events-none absolute inset-x-0 bottom-[calc(8.5rem+env(safe-area-inset-bottom))] z-30 flex flex-col items-center gap-2 px-3 sm:bottom-40"
+    >
+      {toasts.map((t) => (
+        <span
+          key={t.id}
+          data-testid="presence-toast"
+          className="panel-up glass glass-solid flex max-w-full items-center gap-2 rounded-full px-4 py-2 text-sm font-semibold text-fg shadow-[0_10px_30px_rgb(0_0_0/0.45)]"
+        >
+          <span aria-hidden="true" className={`size-2 shrink-0 rounded-full ${t.kind === "joined" ? "bg-amber" : "bg-muted"}`} />
+          <span className="truncate">
+            {t.name} {t.kind}
+          </span>
+        </span>
+      ))}
+    </div>
+  );
+}
 
 export function RoomScreen({
   roomId,
@@ -229,7 +285,7 @@ function TopLine({
   const live = status === "open";
   return (
     <header className="relative z-10 flex h-14 items-center gap-2.5 px-3 sm:h-16 sm:gap-3 sm:px-6">
-      <Link href="/" onClick={onLeave} className="flex min-h-11 min-w-0 items-center gap-2.5 rounded-md">
+      <Link href="/" onClick={onLeave} className="flex min-h-11 min-w-[4.5rem] items-center gap-2.5 rounded-md">
         <BrandMark className="size-7 shrink-0 max-sm:hidden" />
         <span className="truncate font-display text-xl font-semibold leading-none tracking-tight sm:text-2xl">
           {roomId}
@@ -247,13 +303,22 @@ function TopLine({
         />
         {STATUS_TEXT[status]}
       </span>
+      {live ? (
+        <span
+          title="Audio is never stored"
+          className="hidden shrink-0 text-sm font-medium text-muted sm:inline"
+        >
+          Live captions &middot; not recorded
+        </span>
+      ) : null}
       {demo ? (
         <span className="shrink-0 rounded-md border border-white/15 px-1.5 py-0.5 font-display text-sm font-semibold uppercase tracking-[0.14em] text-muted max-sm:hidden">
           demo
         </span>
       ) : null}
       <div className="ml-auto flex shrink-0 items-center gap-2">
-        <div>
+        {/* Offline on a phone: the clock and head count mean nothing, and the room name needs the space. */}
+        <div className={live ? undefined : "max-sm:hidden"}>
           <LiveStatusPill
             participantCount={people}
             isSpeaking={Boolean(isSpeaking)}
@@ -263,7 +328,7 @@ function TopLine({
         </div>
         <span
           aria-label={`${people} ${people === 1 ? "person" : "people"} in the room`}
-          className="flex min-h-11 items-center gap-1.5 rounded-full px-2.5 text-base font-bold tabular-nums text-soft"
+          className={`${live ? "" : "max-sm:hidden "}flex min-h-11 items-center gap-1.5 rounded-full px-2.5 text-base font-bold tabular-nums text-soft`}
         >
           <PeopleIcon />
           {people}
@@ -298,7 +363,38 @@ function TopLine({
 }
 
 /** What the stage says before anyone has spoken. */
-function EmptyStage({ alone, onInvite, copied }: { alone: boolean; onInvite: () => void; copied: boolean }) {
+function EmptyStage({
+  alone,
+  onInvite,
+  copied,
+  status,
+}: {
+  alone: boolean;
+  onInvite: () => void;
+  copied: boolean;
+  status: RoomApi["status"];
+}) {
+  if (status !== "open") {
+    // Offline or still connecting: say so, instead of the friendly "you are alone" prompt.
+    const connecting = status === "connecting";
+    return (
+      <div role="status" className="flex max-w-2xl flex-col items-center gap-5 text-center">
+        <div aria-hidden="true" className="flex w-52 flex-col items-center gap-2.5">
+          <span className="h-2 w-2/3 rounded-full bg-white/10" />
+          <span className="h-2 w-5/6 rounded-full bg-white/10" />
+          <span className="h-3 w-1/2 rounded-full bg-danger/50" />
+        </div>
+        <h1 className="text-[2.25rem] font-bold leading-[1.08] tracking-[-0.02em] text-fg sm:text-6xl">
+          {connecting ? "Connecting\u2026" : "You are offline"}
+        </h1>
+        <p className="max-w-md text-lg leading-snug text-soft sm:text-xl">
+          {connecting
+            ? "Joining the room. Captions start in a moment."
+            : "Captions and translation are paused until the connection is back. Press Reconnect below."}
+        </p>
+      </div>
+    );
+  }
   return (
     <div className="flex max-w-2xl flex-col items-center gap-5 text-center">
       <div aria-hidden="true" className="flex w-52 flex-col items-center gap-2.5">
@@ -502,6 +598,7 @@ function CinemaRoom({
     return () => window.removeEventListener("keydown", onKey, true);
   }, [endOpen, shortcutsOpen, assistantOpen, transcriptOpen, toggleAssistant, cameraNoteShown, pressCamera]);
 
+  const presenceToasts = usePresenceToasts(room, selfId);
   const lastLine = room.lines.at(-1);
   const glowTint = lastLine ? speakerTint(lastLine.speakerName, lastLine.own) : "amber";
   const transcriptUrl = buildTranscriptUrl(BACKEND_HTTP_URL, roomId, language);
@@ -571,6 +668,7 @@ function CinemaRoom({
           dubbing={readAloud.dubbing}
         >
           <EmptyStage
+            status={room.status}
             alone={room.participants.length <= 1}
             onInvite={onCopyInvite}
             copied={inviteCopied}
@@ -578,7 +676,16 @@ function CinemaRoom({
         </CaptionStage>
       </main>
 
-      <div className="absolute inset-x-0 bottom-0 z-20 flex flex-col items-center gap-2.5 px-3 pb-[max(1rem,env(safe-area-inset-bottom))] sm:pb-6">
+      {!zenMode ? <PresenceToasts toasts={presenceToasts} /> : null}
+
+      {/* With the transcript open on a wide screen the dock recentres in the space left of the drawer;
+          on narrower screens the drawer covers it, so the dock is hidden instead of half visible. */}
+      <div
+        className={
+          "absolute bottom-0 left-0 z-20 flex flex-col items-center gap-2.5 px-3 pb-[max(1rem,env(safe-area-inset-bottom))] transition-[right] duration-300 sm:pb-6 " +
+          (transcriptOpen ? "right-0 max-lg:invisible lg:right-[30rem]" : "right-0")
+        }
+      >
         <div className="flex w-full max-w-xl flex-col gap-2">
           <ErrorBanner
             error={room.error}

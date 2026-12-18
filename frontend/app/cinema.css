@@ -63,6 +63,13 @@
   backdrop-filter: blur(18px) saturate(1.4);
 }
 
+/* An opaque glass for panels that sit over live captions or the dock: nothing shows through. */
+.glass-solid {
+  --glass: #17181b;
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+}
+
 .dock {
   box-shadow:
     0 24px 60px rgb(0 0 0 / 0.55),

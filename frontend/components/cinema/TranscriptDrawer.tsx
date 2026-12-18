@@ -124,7 +124,7 @@ export function TranscriptDrawer({
       <aside
         role="dialog"
         aria-label="Transcript"
-        className="panel-right glass relative flex h-full w-full flex-col bg-[#131417]/92 sm:max-w-[26rem] sm:border-y-0 sm:border-r-0 lg:max-w-[30rem] max-sm:mt-12 max-sm:h-[calc(100%-3rem)] max-sm:rounded-t-3xl"
+        className="panel-right glass glass-solid relative flex h-full w-full flex-col sm:max-w-[26rem] sm:border-y-0 sm:border-r-0 lg:max-w-[30rem] max-sm:mt-12 max-sm:h-[calc(100%-3rem)] max-sm:rounded-t-3xl"
       >
         <header className="flex items-center gap-3 px-5 pb-3 pt-4">
           <h2 className="text-xl font-bold tracking-tight text-fg">Transcript</h2>
