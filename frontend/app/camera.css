@@ -520,7 +520,7 @@
     right: var(--card-col, 0px);
   }
 
-  .cinema[data-hero="true"] > main:has(.cap)::before {
+  .cinema[data-hero="true"] > main:has(.cap, .partial-cap)::before {
     content: "";
     position: absolute;
     inset: -4.5rem 0 0 0;
@@ -581,13 +581,13 @@
   }
 
   /* Nobody has spoken yet: the tiles are the show, so only the invite button is left. */
-  .cinema[data-hero="true"] > main:not(:has(.cap)) h1,
-  .cinema[data-hero="true"] > main:not(:has(.cap)) h1 ~ p,
-  .cinema[data-hero="true"] > main:not(:has(.cap)) [aria-hidden="true"].w-52 {
+  .cinema[data-hero="true"] > main:not(:has(.cap, .partial-cap)) h1,
+  .cinema[data-hero="true"] > main:not(:has(.cap, .partial-cap)) h1 ~ p,
+  .cinema[data-hero="true"] > main:not(:has(.cap, .partial-cap)) [aria-hidden="true"].w-52 {
     display: none;
   }
 
-  .cinema[data-hero="true"] > main:not(:has(.cap)) [role="log"] button {
+  .cinema[data-hero="true"] > main:not(:has(.cap, .partial-cap)) [role="log"] button {
     pointer-events: auto;
   }
 }
