@@ -1,10 +1,15 @@
 "use client";
 
 import { useEffect, useId, useRef, useState, type ReactNode } from "react";
-import { AssistantIcon, CloseIcon, EndIcon, OriginalIcon, TextSizeIcon, TranscriptIcon } from "@/components/cinema/icons";
+import { AssistantIcon, CloseIcon, EndIcon, MoreIcon, OriginalIcon, TextSizeIcon, TranscriptIcon } from "@/components/cinema/icons";
 import { CAPTION_SIZES, type CaptionSize } from "@/lib/captionSize";
 
-/** The small floating cluster at the bottom: caption size, transcript, mic, AI notes, original words, zen, shortcuts, end. */
+/**
+ * The small floating cluster at the bottom: caption size, transcript, mic, camera, AI notes,
+ * original words, zen, shortcuts, end. On phones the row must stay inside its pill from 320 px
+ * (see lib/dockFit.ts), so caption size and original words live in a More menu there, and zen
+ * and shortcuts (keyboard-only) are hidden. The keyboard shortcuts work on every size.
+ */
 export function ControlDock({
   mic,
   camera,
@@ -51,10 +56,10 @@ export function ControlDock({
     <div
       role="toolbar"
       aria-label="Room controls"
-      className="glass dock flex max-w-full items-center justify-center gap-1.5 sm:grid sm:grid-cols-[1fr_auto_1fr] rounded-full px-2 py-1.5 sm:gap-4 sm:px-4 sm:py-2.5"
+      className="glass dock flex max-w-full items-center justify-center gap-1 sm:grid sm:grid-cols-[1fr_auto_1fr] rounded-full px-1.5 py-1.5 sm:gap-4 sm:px-4 sm:py-2.5"
     >
-      <div className="flex items-center justify-end gap-1.5 sm:gap-2.5">
-        <CaptionSizeMenu value={captionSize} onChange={onCaptionSize} />
+      <div className="flex items-center justify-end gap-1 sm:gap-2.5">
+        <CaptionSizeMenu value={captionSize} onChange={onCaptionSize} className="dock-btn-desktop" />
         <button
           type="button"
           onClick={onTranscript}
@@ -90,11 +95,11 @@ export function ControlDock({
           </svg>
         </button>
       </div>
-      <div className="flex items-center gap-1.5 px-1 sm:gap-2.5">
+      <div className="flex items-center gap-1 sm:gap-2.5 sm:px-1">
         {mic}
         {camera}
       </div>
-      <div className="flex items-center justify-start gap-1.5 sm:gap-2.5">
+      <div className="flex items-center justify-start gap-1 sm:gap-2.5">
         <button
           type="button"
           onClick={onAssistant}
@@ -114,10 +119,16 @@ export function ControlDock({
           aria-pressed={showOriginal}
           aria-label="Show original words"
           title="Show original words (O)"
-          className="dock-btn"
+          className="dock-btn dock-btn-desktop"
         >
           <OriginalIcon />
         </button>
+        <MoreMenu
+          captionSize={captionSize}
+          onCaptionSize={onCaptionSize}
+          showOriginal={showOriginal}
+          onShowOriginal={onShowOriginal}
+        />
         <button
           type="button"
           onClick={onShortcuts}
@@ -133,7 +144,7 @@ export function ControlDock({
           disabled={endDisabled}
           aria-label="Leave or end the meeting"
           title="Leave or end the meeting"
-          className="flex size-12 shrink-0 items-center justify-center rounded-full bg-danger text-page transition-[transform,filter] hover:brightness-110 active:scale-[0.94] disabled:cursor-not-allowed disabled:opacity-40 max-[480px]:size-10"
+          className="flex size-12 shrink-0 items-center justify-center rounded-full bg-danger text-page transition-[transform,filter] hover:brightness-110 active:scale-[0.94] disabled:cursor-not-allowed disabled:opacity-40 max-[481px]:size-10"
         >
           <EndIcon />
         </button>
@@ -146,9 +157,11 @@ export function ControlDock({
 function CaptionSizeMenu({
   value,
   onChange,
+  className = "",
 }: {
   value: CaptionSize;
   onChange: (size: CaptionSize) => void;
+  className?: string;
 }) {
   const [open, setOpen] = useState(false);
   const root = useRef<HTMLDivElement>(null);
@@ -171,7 +184,7 @@ function CaptionSizeMenu({
   }, [open]);
 
   return (
-    <div ref={root} className="relative">
+    <div ref={root} className={`relative ${className}`}>
       <button
         type="button"
         aria-expanded={open}
@@ -219,6 +232,92 @@ function CaptionSizeMenu({
             className="flex size-11 items-center justify-center rounded-full text-muted hover:text-fg sm:hidden"
           >
             <CloseIcon />
+          </button>
+        </div>
+      ) : null}
+    </div>
+  );
+}
+
+/** Phones only: caption size and "Show original words" in one small menu, so the dock fits at 320 px. */
+function MoreMenu({
+  captionSize,
+  onCaptionSize,
+  showOriginal,
+  onShowOriginal,
+}: {
+  captionSize: CaptionSize;
+  onCaptionSize: (size: CaptionSize) => void;
+  showOriginal: boolean;
+  onShowOriginal: () => void;
+}) {
+  const [open, setOpen] = useState(false);
+  const root = useRef<HTMLDivElement>(null);
+  const id = useId();
+
+  useEffect(() => {
+    if (!open) return;
+    function onDown(e: PointerEvent) {
+      if (!root.current?.contains(e.target as Node)) setOpen(false);
+    }
+    function onKey(e: KeyboardEvent) {
+      if (e.key === "Escape") setOpen(false);
+    }
+    window.addEventListener("pointerdown", onDown);
+    window.addEventListener("keydown", onKey);
+    return () => {
+      window.removeEventListener("pointerdown", onDown);
+      window.removeEventListener("keydown", onKey);
+    };
+  }, [open]);
+
+  return (
+    <div ref={root} className="relative dock-btn-phone">
+      <button
+        type="button"
+        aria-expanded={open}
+        aria-controls={id}
+        aria-label="More controls"
+        title="More controls"
+        onClick={() => setOpen((o) => !o)}
+        className="dock-btn"
+      >
+        <MoreIcon />
+      </button>
+      {open ? (
+        <div id={id} role="group" aria-label="More controls" className="glass panel-up dock-more-panel">
+          <div role="group" aria-label="Caption size" className="flex items-center gap-1">
+            {CAPTION_SIZES.map((size) => {
+              const active = captionSize === size.id;
+              return (
+                <button
+                  key={size.id}
+                  type="button"
+                  aria-pressed={active}
+                  aria-label={size.name}
+                  title={size.name}
+                  onClick={() => onCaptionSize(size.id)}
+                  className={
+                    "min-h-11 min-w-12 flex-1 rounded-full px-3 text-lg font-bold transition-colors " +
+                    (active ? "bg-fg text-page" : "text-soft hover:bg-white/10 hover:text-fg")
+                  }
+                >
+                  {size.label}
+                </button>
+              );
+            })}
+          </div>
+          <button
+            type="button"
+            aria-pressed={showOriginal}
+            onClick={onShowOriginal}
+            className={
+              "flex min-h-11 items-center justify-center gap-2 rounded-full px-4 text-base font-semibold transition-colors " +
+              (showOriginal ? "bg-fg text-page" : "text-soft hover:bg-white/10 hover:text-fg")
+            }
+          >
+            <OriginalIcon className="size-5" />
+            Show original words
           </button>
         </div>
       ) : null}

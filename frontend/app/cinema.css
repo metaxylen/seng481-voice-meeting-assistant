@@ -107,11 +107,47 @@
   }
 }
 
+/* The dock on phones: one row of six controls (transcript, mic, camera, AI notes, More, end)
+   that must fit inside the pill at every width from 320 px. Caption size and "Show original
+   words" move into the More menu. Plain classes, for the same reason as above. The sizes here
+   are mirrored in lib/dockFit.ts, which has a test that reads this file. */
+.dock-btn-phone {
+  display: block;
+}
+
+@media (min-width: 640px) {
+  .dock-btn-phone {
+    display: none;
+  }
+}
+
 @media (max-width: 480px) {
   .dock-btn {
     width: 2.75rem;
     height: 2.75rem;
   }
+}
+
+@media (max-width: 360px) {
+  .dock-btn {
+    width: 2.5rem;
+    height: 2.5rem;
+  }
+}
+
+/* The More menu panel: sits above the dock, never wider than the screen. */
+.dock-more-panel {
+  position: absolute;
+  bottom: calc(100% + 1rem);
+  right: -2.75rem;
+  display: flex;
+  width: max-content;
+  max-width: calc(100vw - 1.5rem);
+  flex-direction: column;
+  gap: 0.5rem;
+  border-radius: 1.5rem;
+  padding: 0.5rem;
+  box-shadow: 0 18px 50px rgb(0 0 0 / 0.5);
 }
 
 /* ---- people: a row of avatar rings ---- */

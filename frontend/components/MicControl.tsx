@@ -74,7 +74,7 @@ export function MicControl({ mic, disabled = false }: { mic: HandsFreeMic; disab
         aria-keyshortcuts="Space"
         onClick={toggle}
         className={
-          "relative flex size-[4.75rem] select-none items-center justify-center rounded-full sm:size-[5.25rem] " +
+          "relative flex size-[4.75rem] select-none items-center justify-center rounded-full max-[481px]:size-[4.5rem] max-[361px]:size-14 sm:size-[5.25rem] " +
           "transition-[background-color,color,transform] duration-200 active:scale-[0.95] " +
           "disabled:cursor-not-allowed disabled:bg-white/5 disabled:text-muted " +
           (on
