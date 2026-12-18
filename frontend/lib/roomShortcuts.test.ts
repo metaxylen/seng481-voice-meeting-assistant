@@ -64,13 +64,13 @@ describe("topmostLayer", () => {
   });
 
   it("closes the camera note last, one layer per call", () => {
-    const open = { end: true, shortcuts: true, assistant: true, transcript: true, cameraNote: true };
+    const open = { end: true, shortcuts: true, people: true, assistant: true, transcript: true, cameraNote: true };
     const closed: string[] = [];
     for (let layer = topmostLayer(open); layer; layer = topmostLayer(open)) {
       closed.push(layer);
       open[layer] = false;
     }
-    expect(closed).toEqual(["end", "shortcuts", "assistant", "transcript", "cameraNote"]);
+    expect(closed).toEqual(["end", "shortcuts", "people", "assistant", "transcript", "cameraNote"]);
     expect(topmostLayer({ ...none, cameraNote: true })).toBe("cameraNote");
   });
 });
