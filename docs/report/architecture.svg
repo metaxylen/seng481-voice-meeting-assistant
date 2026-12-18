@@ -23,7 +23,7 @@
     <rect x="370" y="110" width="290" height="55" rx="6" fill="#fff" stroke="#b45309"/>
     <text x="515" y="133">WebSocket /ws, RoomManager</text><text x="515" y="151">in-memory rooms, WebRTC signaling relay</text>
     <rect x="370" y="185" width="290" height="50" rx="6" fill="#fff" stroke="#b45309"/>
-    <text x="515" y="206">Speech to text</text><text x="515" y="223">faster-whisper small (finals and partials)</text>
+    <text x="515" y="206">Speech to text</text><text x="515" y="223">Gemini transcribe (finals); Whisper small</text>
     <rect x="370" y="255" width="290" height="70" rx="6" fill="#fff" stroke="#b45309"/>
     <text x="515" y="276">Translation, once per language</text><text x="515" y="294">Gemini first (3 s deadline)</text><text x="515" y="312">fallback NLLB-200 600M, CTranslate2 int8</text>
     <rect x="370" y="345" width="290" height="55" rx="6" fill="#fff" stroke="#b45309"/>

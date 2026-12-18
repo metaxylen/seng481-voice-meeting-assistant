@@ -12,7 +12,7 @@ A browser meeting room where everyone speaks their own language and reads live s
 
 | What | Where |
 | --- | --- |
-| Written report (PDF, 11 pages) | [docs/report/report.pdf](docs/report/report.pdf) (source: [REPORT.md](docs/report/REPORT.md)) |
+| Written report (PDF, 12 pages) | [docs/report/report.pdf](docs/report/report.pdf) (source: [REPORT.md](docs/report/REPORT.md)) |
 | Final report (.docx) | [docs/report/SENG481-Final-Report.docx](docs/report/SENG481-Final-Report.docx) |
 | Presentation deck | [docs/presentation/](docs/presentation/) (HTML deck, PDF export and speaker notes) |
 | Launch trailer video | in the repo owner's local files (about 21 MB, not in git); it will be uploaded to the team drive |
