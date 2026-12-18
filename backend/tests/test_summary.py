@@ -62,6 +62,14 @@ def test_extract_action_items_german():
     assert extract_action_items(lines, "de") == lines[:3]
 
 
+def test_german_sende_matches_only_as_a_whole_word():
+    assert extract_action_items(["Sende mir bitte den Link."], "de") == ["Sende mir bitte den Link."]
+    assert extract_action_items(["Wir senden die Datei heute."], "de") == ["Wir senden die Datei heute."]
+    # "Sender" (broadcaster) and "Sendezeit" (airtime) only share the prefix.
+    assert extract_action_items(["Der Sender hat das Spiel gezeigt."], "de") == []
+    assert extract_action_items(["Die Sendezeit war am Abend."], "de") == []
+
+
 def test_german_ich_will_is_not_an_action_item():
     # "will" is an English keyword but plain German for "want": it must not match for German.
     assert extract_action_items(["Ich will die Meinung von allen hören."], "de") == []

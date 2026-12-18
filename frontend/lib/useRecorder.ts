@@ -3,7 +3,13 @@
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { MAX_RECORD_SECONDS, pickMimeType } from "@/lib/audio";
 
-export type RecordedAudio = { blob: Blob; mimeType: string; durationMs: number };
+export type RecordedAudio = {
+  blob: Blob;
+  mimeType: string;
+  durationMs: number;
+  /** Set by the hands-free mic: the id the partials of this sentence used. */
+  utteranceId?: string;
+};
 export type RecorderState = "idle" | "recording" | "unsupported" | "denied";
 
 const MIN_PRESS_MS = 300;

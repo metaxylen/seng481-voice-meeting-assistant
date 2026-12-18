@@ -129,6 +129,13 @@ def _optional(value) -> str | None:
     return None if not text or text.lower() in ("null", "none") else text
 
 
+def _as_list(value) -> list:
+    """Gemini sometimes returns one item instead of a list of one."""
+    if value is None:
+        return []
+    return value if isinstance(value, list) else [value]
+
+
 def parse_live_notes(text: str, languages: list[str]) -> dict[str, LiveNotes]:
     """Gemini's JSON to notes per language. Languages that are missing or malformed are skipped."""
     data = _json_object(text)
@@ -140,9 +147,9 @@ def parse_live_notes(text: str, languages: list[str]) -> dict[str, LiveNotes]:
         summary_text = _clip(block.get("summary") or "")
         if not summary_text:
             continue
-        decisions = [_clip(d) for d in block.get("decisions") or [] if isinstance(d, str)]
+        decisions = [_clip(d) for d in _as_list(block.get("decisions")) if isinstance(d, str)]
         items = []
-        for raw in block.get("action_items") or []:
+        for raw in _as_list(block.get("action_items")):
             if not isinstance(raw, dict) or not _optional(raw.get("task")):
                 continue
             items.append(

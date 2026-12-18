@@ -55,3 +55,4 @@ Thumbs.db
 .idea/
 .vscode/
 *.log
+!backend/app/demo/audio/*.mp3

@@ -125,3 +125,68 @@ describe("room state and wire format", () => {
     expect(assistantNotice(s.assistant)).toBe(OFF_NOTICE);
   });
 });
+
+import {
+  ANSWER_TIMEOUT_MS,
+  ASSISTANT_MINIMISED_KEY,
+  loadMinimised,
+  questionStatus,
+  saveMinimised,
+  stillThinking,
+  trackAsked,
+} from "@/lib/assistant";
+
+describe("minimised card state", () => {
+  function fakeStorage(initial: Record<string, string> = {}) {
+    const data = { ...initial };
+    return {
+      data,
+      getItem: (k: string) => data[k] ?? null,
+      setItem: (k: string, v: string) => {
+        data[k] = v;
+      },
+    };
+  }
+  it("is expanded by default and remembers the choice", () => {
+    const s = fakeStorage();
+    expect(loadMinimised(s)).toBe(false);
+    saveMinimised(s, true);
+    expect(s.data[ASSISTANT_MINIMISED_KEY]).toBe("1");
+    expect(loadMinimised(s)).toBe(true);
+    saveMinimised(s, false);
+    expect(loadMinimised(s)).toBe(false);
+  });
+  it("survives missing or throwing storage", () => {
+    expect(loadMinimised(null)).toBe(false);
+    const broken = {
+      getItem: () => {
+        throw new Error("blocked");
+      },
+      setItem: () => {
+        throw new Error("blocked");
+      },
+    };
+    expect(loadMinimised(broken)).toBe(false);
+    expect(() => saveMinimised(broken, true)).not.toThrow();
+  });
+});
+
+describe("answer timeout", () => {
+  const pending = { id: "q1", question: "Catch me up", answer: null };
+  it("tracks first sight of unanswered questions only", () => {
+    const seen = trackAsked({}, [pending], 1000);
+    expect(seen).toEqual({ q1: 1000 });
+    expect(trackAsked(seen, [pending], 5000)).toBe(seen);
+    expect(trackAsked(seen, [{ ...pending, answer: "Done." }], 6000)).toEqual({});
+  });
+  it("turns thinking into timeout after 15 s and frees the box", () => {
+    const seen = { q1: 1000 };
+    expect(questionStatus(pending, seen, 1000 + ANSWER_TIMEOUT_MS - 1)).toBe("thinking");
+    expect(questionStatus(pending, seen, 1000 + ANSWER_TIMEOUT_MS)).toBe("timeout");
+    expect(stillThinking([pending], seen, 2000)).toBe(true);
+    expect(stillThinking([pending], seen, 1000 + ANSWER_TIMEOUT_MS)).toBe(false);
+  });
+  it("a late answer still shows as answered", () => {
+    expect(questionStatus({ ...pending, answer: "Late." }, { q1: 0 }, 99999)).toBe("answered");
+  });
+});

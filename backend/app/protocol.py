@@ -68,6 +68,16 @@ class UtteranceMessage(BaseModel):
     duration_ms: int
 
 
+class PartialAudioMessage(BaseModel):
+    """The audio of the utterance recorded so far, for a live partial caption (never stored)."""
+
+    type: Literal["partial_audio"]
+    utterance_id: str = Field(min_length=1, max_length=64)
+    mime_type: str = Field(min_length=1, max_length=100)
+    audio_b64: str
+    duration_ms: int = Field(ge=0)
+
+
 class TestUtteranceMessage(BaseModel):
     """The pre-join check: a sentence run through the real pipeline, answered to the sender only."""
 
@@ -167,6 +177,7 @@ RtcMessage = RtcOfferMessage | RtcAnswerMessage | RtcIceMessage
 ClientMessage = (
     JoinMessage
     | UtteranceMessage
+    | PartialAudioMessage
     | TestUtteranceMessage
     | EndMeetingMessage
     | LeaveMessage
@@ -217,6 +228,17 @@ class TranscriptMessage(BaseModel):
     language: str
     text: str
     ts: float
+
+
+class CaptionPartialMessage(BaseModel):
+    """What a speaker has said so far, in their own language. Replaced by the final caption."""
+
+    type: Literal["caption_partial"] = "caption_partial"
+    participant_id: str
+    name: str
+    language: str
+    utterance_id: str
+    text: str
 
 
 class Timings(BaseModel):
@@ -383,11 +405,20 @@ def parse_client_message(raw: str) -> ClientMessage:
         ) from exc
 
 
+# Control characters (Cc), line and paragraph separators (Zl, Zp) and the bidi override and
+# isolate controls. Everything else is allowed on purpose: NBSP, ZWJ (emoji sequences), ZWNJ
+# (Persian and Arabic names), U+3000 and RLM are part of real names.
+_UNSAFE_NAME_CHAR_RE = re.compile("[\u0000-\u001f\u007f-\u009f\u2028\u2029\u202a-\u202e\u2066-\u2069]")
+
+
 def validate_join(msg: JoinMessage) -> None:
     if not _ROOM_ID_RE.fullmatch(msg.room_id):
         raise ProtocolError(ErrorCode.INVALID_ROOM_ID, "room_id must be 1-40 of A-Z a-z 0-9 _ -")
     if not 1 <= len(msg.name.strip()) <= 30:
         raise ProtocolError(ErrorCode.INVALID_NAME, "name must be 1-30 characters")
+    # A line break or other control character in a name would forge lines in the transcript.
+    if _UNSAFE_NAME_CHAR_RE.search(msg.name):
+        raise ProtocolError(ErrorCode.INVALID_NAME, "name must not contain control characters")
 
 
 def to_json(message: BaseModel) -> dict:
