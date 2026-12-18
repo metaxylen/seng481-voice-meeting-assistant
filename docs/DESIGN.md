@@ -12,7 +12,7 @@ A browser "meeting room" that shows live subtitles in each participant's own lan
 
 1. Each participant joins a room with a display name and a language (Turkish `tr` and English `en` required; a third language is a bonus).
 2. A participant taps the microphone once and speaks. The browser cuts their speech into sentences when they pause, and each sentence goes to the server as one recording.
-3. The server turns the audio into text with Whisper, then translates the text into the language of every other participant with Meta NLLB-200.
+3. The server turns the audio into text (Gemini for finished sentences with Whisper as the fallback, Whisper alone for the live partial captions), then translates the text into the language of every other participant with Meta NLLB-200.
 4. Everyone sees the subtitle in their own language with the speaker's name.
 5. At the end, the room offers a downloadable transcript and a short summary with action items.
 
@@ -244,7 +244,7 @@ Subtitle files (T-47): one cue per utterance, text `Speaker: text` on one line (
 - Hands-free cutting (`lib/segmenter.ts`, pure and tested; `lib/useHandsFreeMic.ts` feeds it). The microphone stays open between sentences, so there is no permission prompt per sentence.
   - Level: RMS of the `AnalyserNode` time-domain samples, every 50 ms.
   - Calibration: the first 300 ms measure the room noise; the speech threshold is 2.5 times the mean noise level, never below 0.015 and never above 0.08.
-  - A sentence starts when the level reaches the threshold and ends after 500 ms below it. Speech shorter than 400 ms (a cough, a click) is dropped. A sentence never runs longer than 28 s; then a new one starts at once.
+  - A sentence starts when the level reaches the threshold and ends after 800 ms below it. Speech shorter than 400 ms (a cough, a click) is dropped. A sentence never runs longer than 28 s; then a new one starts at once.
   - Pre-roll: while nobody speaks, a new `MediaRecorder` starts every 500 ms and only the newest two are kept. When speech starts the older one is used, so the recording begins 0.5 to 1 s before the first syllable.
   - Fallback: a browser without `AudioContext` gets a manual mode: one tap starts one recording, the next tap sends it.
 - The audio travels as base64 inside the JSON `utterance` message. Reason: one message type per step, no binary framing to get wrong; the cost is about 33 percent more bytes, irrelevant for 30 s of Opus on `localhost`.
