@@ -117,8 +117,12 @@ Priority: **Must** = core pipeline, rooms, subtitles, transcript, CI, evaluation
 | T-52 | Live streaming captions while you speak | 6 | Must | T-35, T-38, T-42 | IN PROGRESS | Alparslan | task/T-52-live-partials | 2026-12-18 |
 | T-53 | Faster sentence end (adaptive end-of-speech) | 6 | Must | T-35 | IN PROGRESS | Alparslan | task/T-53-faster-end | 2026-12-18 |
 | T-54 | Record our own voices for the demo meeting | 6 | Must | - | TODO | - | - | 2026-12-18 |
-| T-55 | Live demo rehearsal and backup video | 6 | Must | T-51 | TODO | - | - | 2026-12-18 |
-| T-56 | Phone audience test with real devices | 6 | Must | T-40, T-51 | TODO | - | - | 2026-12-18 |
+| T-55 | Live demo rehearsal and backup video | 6 | Must | T-49, T-50 | TODO | - | - | 2026-12-18 |
+| T-56 | Phone audience test with real devices | 6 | Must | T-40, T-49, T-50 | TODO | - | - | 2026-12-18 |
+| T-57 | Camera and mic preview on the ready page | 6 | Must | T-50 | TODO | - | - | 2026-12-18 |
+| T-58 | Raise hand and emoji reactions inside the room | 6 | Must | T-44, T-50 | TODO | - | - | 2026-12-18 |
+| T-59 | Participant list panel | 6 | Should | T-50 | TODO | - | - | 2026-12-18 |
+| T-60 | Translated text chat | 6 | Should | T-37, T-06 | TODO | - | - | 2026-12-18 |
 
 ## Phases and parallel work
 
@@ -130,7 +134,7 @@ Priority: **Must** = core pipeline, rooms, subtitles, transcript, CI, evaluation
 | 3 Text-to-speech | ElevenLabs read-aloud | T-23 can start right after T-02, even during Phase 1; T-24 after T-10; T-25 after T-24 |
 | 4 Evaluation | WER, BLEU, latency, report | T-26, T-27 start as soon as T-05 and T-06 are DONE; T-28 after T-10 and T-26; T-29 last |
 | 5 Demo | Integration test, script, checklist, rehearsal | T-30, then T-31 |
-| 6 Wow | What the 80 people in the room see and use: the audience joins on their phones, giant captions on the projector, live reactions, an AI assistant | T-35 to T-38 run now; T-39, T-40, T-41, T-43 start any time (new files, plug-in notes); T-42 after T-35; T-44 after T-39 and T-40; T-45 any time; T-49 (camera engine) and T-50 (camera UI) in parallel after T-37 and T-42; T-51 (stage video and the real-device camera test) after both; T-52 (live interim captions) and T-53 (adaptive end of speech) in parallel, any time after T-35; T-46 last |
+| 6 Wow | What the 80 people in the room see and use: the audience joins on their phones, giant captions on the projector, live reactions, an AI assistant | T-35 to T-38 run now; T-39, T-40, T-41, T-43 start any time (new files, plug-in notes); T-42 after T-35; T-44 after T-39 and T-40; T-45 any time; T-49 (camera engine) and T-50 (camera UI) in parallel after T-37 and T-42; T-51 (stage video and the real-device camera test) after both; T-52 (live interim captions) and T-53 (adaptive end of speech) in parallel, any time after T-35; T-46 last; T-55 and T-56 (real-device work) start now on current `main`; T-57 to T-60 (coding, agent-doable) are independent of each other and of all human tasks |
 
 Interface summary used by many tasks (details in each task):
 
@@ -2187,6 +2191,8 @@ A **reviewer who is not the author** checks out the PR branch, runs `npm run dev
 
 ### T-51: Stage video, end-to-end multi-device test and demo readiness
 
+> **Scope update (2026-12-18, supersedes the rest of this section where they differ).** T-51 is the **code part only**: stage video (`stageVideo.ts`, `StageVideo.tsx`, the `StageScreen.tsx` wiring, `stage.css`, `StageCaption.speakerId`), the TURN doc, the DEMO.md updates and the DESIGN.md sweep with `test_design_messages.py`. It is delivered by **PR #71** (owner Alparslan). Every step and scenario that needs **physical devices or people** (Steps 10 and 11, the matrix M-1 to M-15, `docs/CAMERA-CHECK.md` results, the DEMO.md rehearsal timings) is **moved**: camera and stage checks on real devices go to **T-55** (rehearsal, two or more laptops, stage screen), phone and audience checks (M-2, M-3, M-8) go to **T-56**. The matrix below stays as the checklist they use. This removes the circular wait: T-55 and T-56 no longer depend on T-51 and can start now on current `main`. The row stays `IN PROGRESS` until PR #71 is merged, then it is set to `DONE`.
+
 **Goal:** make it work in the hall, not only on one laptop. The projector page shows the face of whoever is speaking above the giant captions, switching smoothly as the conversation moves; the 80 audience phones are unchanged and never ask for a camera; and the whole thing is proven on **real devices on a real network**: at least two physical devices as speakers plus the stage on a third screen, on the same Wi-Fi and through the T-33 HTTPS tunnel, with the results written down in `docs/CAMERA-CHECK.md`. The demo script, the morning checklist and the "if it fails" table learn about the camera, including what to do when it fails live. Nothing in this task is finished until it has been seen working on physical hardware.
 
 **Depends on:** T-49 (engine, signaling, `useStageCameraMesh`) and T-50 (room tiles), both `DONE`. T-39, T-40 and T-33 are already DONE. **Workstream:** D and All (integration, demo). **Parallel work:** nothing here can start before T-49 and T-50 are merged, because the test is of the joined result. Prepare while you wait: read the sections of T-49 and T-50, write the empty `docs/CAMERA-CHECK.md` table (Step 2), borrow the second and third device, and set up the tunnel of T-33 once so it is not new on the day.
@@ -2382,9 +2388,9 @@ A **reviewer who is not the author** checks out the PR branch, runs backend and 
 
 **Goal:** nobody has yet run the whole presentation, with real models, on the machine that will be used, with real people. After this task the team has rehearsed the full flow of `docs/DEMO.md` end to end with a timer, every glitch is an issue with a screenshot, `docs/DEMO.md` has real timings, and a **backup video** of one good full run exists in case the live demo fails. Time box: 1 to 2 hours, needs 3 people (two speakers, one driver) and the demo laptop.
 
-**Depends on:** T-51 (stage video) merged or at least usable, T-33 (tunnel), the recorded room `canli-demo`. **Workstream:** All (demo). **Owner:** unclaimed. **Out of scope:** fixing the glitches (each becomes an issue and a fix PR named after the owning task); changing the script.
+**Depends on:** T-49 and T-50 (camera engine and tiles, DONE), T-33 (tunnel), the recorded room `canli-demo`. **Can start now on current `main`**: it no longer waits for T-51; if the stage video of PR #71 is not merged yet, rehearse without it and record `NOT TESTED: stage video, T-51 not merged` for that beat, and re-run that beat once it is merged. This task also owns the real-device camera and stage checks moved out of T-51 (matrix M-1, M-6 and M-9 to M-15 in the T-51 section, results in `docs/CAMERA-CHECK.md`). **Workstream:** All (demo). **Owner:** unclaimed. **Out of scope:** fixing the glitches (each becomes an issue and a fix PR named after the owning task); changing the script.
 
-**Read first:** all of `docs/DEMO.md`, `docs/MULTI-DEVICE.md`, `docs/CAMERA-CHECK.md` (if T-51 merged).
+**Read first:** all of `docs/DEMO.md`, `docs/MULTI-DEVICE.md`, `docs/CAMERA-CHECK.md` (if it exists on `main`; otherwise create it from the T-51 matrix).
 
 **Steps:**
 - [ ] **Step 1: Claim and prepare.** Claim T-55, branch `task/T-55-rehearsal`. On the demo laptop: `git pull`, backend with real models (`MOCK_MODELS=0`, `WHISPER_MODEL=small`), frontend, warm-up done (morning checklist of `docs/DEMO.md`). Charge everything, headphones for the driver.
@@ -2406,7 +2412,7 @@ A **reviewer who is not the author** checks out the PR branch, runs backend and 
 
 **Goal:** the audience joins from their own phones (QR code, `/listen`, T-40). Until now it was tried in desktop browsers with a narrow window. After this task it has been tried on **at least three real phones** (at least one iPhone with Safari and at least one Android phone with Chrome) over the T-33 tunnel, and the result is written down per device. Time box: 1 to 2 hours, needs the three phones and the demo laptop.
 
-**Depends on:** T-40 and T-33 (DONE); T-51 for the camera check. **Workstream:** D and All. **Owner:** unclaimed. **Out of scope:** fixing what fails (each failure becomes an issue and a fix PR named after the owning task); desktop browsers; the speaker side.
+**Depends on:** T-40 and T-33 (DONE). **Can start now on current `main`** (no wait for T-51). This task also owns the phone-side camera checks moved out of T-51 (matrix M-2, M-3 and M-8 in the T-51 section; speaker phones join the room, audience phones never ask for a camera). **Workstream:** D and All. **Owner:** unclaimed. **Out of scope:** fixing what fails (each failure becomes an issue and a fix PR named after the owning task); desktop browsers; the speaker side.
 
 **Read first:** `docs/MULTI-DEVICE.md` (tunnel steps), `docs/CAMERA-CHECK.md` (table style, if it exists on `main`), the T-40 section of this plan, `docs/DEMO.md`.
 
@@ -2423,6 +2429,219 @@ A **reviewer who is not the author** checks out the PR branch, runs backend and 
 **Required evidence in the PR:** `docs/PHONE-CHECK.md` and the screenshots, at least one per phone per check (a), (c), (e), (f), the stage photograph for reactions, a short screen recording from one iPhone and one Android phone (at least 20 s, captions arriving), the issue links, and the names of the people who held the phones. Anything not done: `NOT TESTED: ...`.
 
 **Instructions for AI agents (read before touching anything):** the human who handed you this task is not watching you. (1) You cannot do the **human parts** marked below (speaking, holding phones, watching a screen on a real device); do not pretend to. Prepare everything else, then tell the human exactly what to do and wait for the results they bring. (2) **Never fake a result:** no invented timings, no screenshots you did not take, no ticked boxes for steps you did not run. Anything not seen working is written explicitly as `NOT TESTED: <what>, because <reason>` in the PR and in the doc. (3) Paste real command output, not summaries. (4) The task is DONE only after the PR is merged **and** the author has personally watched the result work (AGENTS.md section 2); a PR without the required evidence is not merged.
+
+
+### T-57: Camera and mic preview on the ready page
+
+**Goal:** make the ready page a Meet-style lobby. Before pressing Join the person sees themselves (mirrored), sees a live microphone level meter, can switch the camera and the microphone on or off, and the choice is carried into the room (camera starts on or off as chosen). The demo opens with a real lobby instead of a text card.
+
+**Depends on:** T-50 (DONE). **Workstream:** D, C. **Owner:** unclaimed (claim as in `AGENTS.md` section 2). **Priority:** Must. Time box 1 to 2 hours for one person with an AI agent. **Independent** of T-57 to T-60 (the other three) and of all human tasks: it owns the files below, and shared files (`RoomScreen.tsx`, `ControlDock.tsx`, `protocol.py`, `main.py`, `protocol.ts`, `roomState.ts`) get only small, additive edits: whoever merges second merges `origin/main` and keeps both. Visible in the demo.
+
+**Decisions (fixed):**
+- The preview uses its own stream from `openCamera` in `frontend/lib/rtc/camera.ts`, and **stops every track** when the page unmounts, on Join (the room opens its own) and on camera off. No camera code on `/listen` or the stage.
+- Mirror is CSS only (`transform: scaleX(-1)` on the preview element), never on what peers receive.
+- The mic meter uses a separate audio-only `getUserMedia` and a `AnalyserNode` (RMS to 0..1, smoothed); it never records or sends anything. The "microphone off" toggle only decides whether the room starts with the hands-free mic enabled.
+- The choice travels in `sessionStorage` through `frontend/lib/session.ts` (`JoinInfo` gets optional `camera: boolean` and `mic: boolean`, defaults false and true); the room reads it once at mount.
+- Permission denied or no device: a calm one-line note, the toggles disabled, Join still works.
+
+**Files:** new `frontend/components/LobbyPreview.tsx`, `frontend/lib/useLobbyPreview.ts`, `frontend/lib/levelMeter.ts` (pure RMS and smoothing) with tests and `frontend/app/lobby.css` scoped under `.ready-page`; modify `frontend/components/ReadyScreen.tsx` (render the preview above the PipelineCheck card), `frontend/lib/session.ts` (+ test), and a small read of the choice in `frontend/components/RoomClient.tsx` / `RoomScreen.tsx` (start camera if chosen: use the existing `useRoomCamera` start path, do not duplicate it). Do not touch `frontend/lib/rtc/camera.ts` except to export a helper if unavoidable (say so in the PR). Not the backend.
+
+**Read first (verify the names by opening them; if one moved, use the new name and say so in the PR):** `frontend/components/ReadyScreen.tsx`, `ReadyClient.tsx`, `PipelineCheck.tsx`, `frontend/lib/rtc/camera.ts` and `camera.test.ts`, `frontend/lib/rtc/cameraProvider.ts`, `frontend/lib/session.ts`, `frontend/lib/useHandsFreeMic.ts` (how the mic starts), `frontend/components/RoomScreen.tsx` (where the camera hook is started), `frontend/components/cinema/CameraButton.tsx`, `frontend/lib/cameraButton.ts`, `docs/DESIGN.md` section 12, the T-50 section of this plan.
+
+**Steps:**
+- [ ] **Step 1: Claim, branch `task/T-57-lobby-preview`, baseline** counts of all checks; screenshot the current ready page at 390 and 1440.
+- [ ] **Step 2: Tests first** (`levelMeter.test.ts`, `session.test.ts` additions, `lobbyPreview.test.ts`). Red.
+- [ ] **Step 3: `levelMeter.ts`** (pure): `rms(samples: Float32Array): number`, `smooth(prev, next, attack, release)`, `toBars(level, n)`.
+- [ ] **Step 4: `useLobbyPreview`**: state machine `idle | asking | on | denied | none | error`, `toggleCamera`, `toggleMic`, cleanup of tracks and `AudioContext`; uses `classifyCameraError` for messages.
+- [ ] **Step 5: `LobbyPreview.tsx` and CSS**: 16:9 rounded video box (mirror), name and avatar fallback when the camera is off, level bars next to the mic button, two round toggles with `aria-pressed` and visible labels, the same look as the room dock (`CameraButton`); at 390 px the box is full width.
+- [ ] **Step 6: Wire into `ReadyScreen`** and carry the choice through `session.ts` into the room; Join stops the preview tracks first.
+- [ ] **Step 7: Real browser run** at 390 and 1440 with Chrome fake devices (T-49 instruction 6), including permission blocked (use Chrome site settings), no device, toggle off and on, Join with camera on and with camera off.
+- [ ] **Step 8: DESIGN.md section 12** gets "Ready page: camera and mic preview"; regression list; PR.
+
+**Required tests (named):**
+- `levelMeter.test.ts`: `rms_of_silence_is_zero`, `rms_of_full_scale_square_is_one`, `smooth_attacks_fast_and_releases_slow`, `toBars_clamps_and_counts`.
+- `session.test.ts`: `join_info_round_trips_camera_and_mic_choice`, `missing_choice_defaults_to_camera_off_mic_on`.
+- `lobbyPreview.test.ts` (hook with injected fake devices): `tracks_stop_on_unmount`, `tracks_stop_on_camera_off`, `denied_sets_denied_and_disables_toggle`, `no_device_sets_none`.
+- `noRtcOutsideRooms.test.ts` addition: `ListenScreen.tsx` and `StageScreen.tsx` do not import `LobbyPreview` or `useLobbyPreview`.
+
+**Acceptance (numbered; "check" says how to see it):**
+1. The ready page shows my own video, mirrored, within 2 s of allowing the camera. Check: raise your right hand, it appears on the right side of the box.
+2. The level meter moves with my voice and is flat in silence. Check: speak, then stay quiet.
+3. Camera toggle and mic toggle work before joining and show their state in text and `aria-pressed`.
+4. Join with camera on: my tile shows video in the room without pressing the camera button again. Join with camera off: it shows the avatar.
+5. Join with mic off: the room starts with the mic not listening; the mic button still starts it.
+6. After Join and after leaving the page, the camera light is off before the room opens its own stream (no two streams). Check: `__cameraDebug()` / the camera light.
+7. Permission blocked and no device show a one-line note; Join still works.
+8. 390 px and 1440 px: no overlap with the pipeline card or the Join button.
+
+**Out of scope:** choosing between several cameras or mics, background blur, a speaker test sound, virtual backgrounds, changing the room's camera engine.
+
+**Instructions for AI agents (read before touching anything):**
+1. Read every file under "Read first" completely before writing code; read `AGENTS.md` and the "Global constraints" of this plan too.
+2. Run every check yourself and paste the real output: `cd backend && python -m pytest -q && ruff check .` and `cd frontend && npm run lint && npm test && npm run build`. Never stub production code, never weaken, skip or delete an existing test, no `any`, `@ts-ignore` or `eslint-disable` to get green.
+3. Open the UI in a real browser at **390 px and 1440 px** (`/room/demo?demo=1` and two real windows for anything multi-person) and exercise **each** acceptance check; Chrome fake devices are fine for cameras (see the T-49 instruction 6). Write `NOT TESTED: <what>, because <reason>` for anything you could not see; never tick a box you did not run.
+4. Regression list, checked in the real UI before you open the PR: microphone (tap on, sentence cut, tap off), live captions, partial captions, translation, dubbing, camera tiles, stage page, `/listen` phones, reactions, keyboard shortcuts, the assistant card (a corner card on desktop: new panels must not overlap it at 1440 px or hide it at 390 px), recap.
+5. **REQUIRED EVIDENCE in the PR (no evidence, no merge):** the pasted output of every check above; screenshots at 390 px and 1440 px of each acceptance check and of the regression screens you touched; a short screen recording (at least 20 s) of the feature working in a real browser; the list of `NOT TESTED` items.
+6. A reviewer reproduces **one** acceptance check of their choice before merge. The task is **DONE only after the merge and after the author has watched it work** on `main` (AGENTS.md section 2).
+
+
+
+### T-58: Raise hand and emoji reactions inside the room
+
+**Goal:** the people in the room (not just the `/listen` phones) can raise a hand and send emoji reactions. A raised hand shows on that person's tile or avatar ring and in the people row for everyone, until they lower it; reactions float over the room the same way they do on the stage. It is the most Meet-like detail in the demo.
+
+**Depends on:** T-44, T-50 (DONE). **Workstream:** D, C. **Owner:** unclaimed (claim as in `AGENTS.md` section 2). **Priority:** Must. Time box 1 to 2 hours for one person with an AI agent. **Independent** of T-57 to T-60 (the other three) and of all human tasks: it owns the files below, and shared files (`RoomScreen.tsx`, `ControlDock.tsx`, `protocol.py`, `main.py`, `protocol.ts`, `roomState.ts`) get only small, additive edits: whoever merges second merges `origin/main` and keeps both. Visible in the demo.
+
+**Decisions (fixed):**
+- Reactions and hand are **room participants' messages**: new client message `hand` `{ up: boolean }` and reuse of the existing `reaction` `{ emoji }` rules for participants (check how viewers send it in `backend/app/main.py` and `backend/app/audience.py`; same fixed emoji set from `backend/app/protocol.py` and `frontend/lib/reactions.ts`).
+- New server message `hand` `{ participant_id, up }` relayed to everyone in the room (participants only, never to viewers or the stage, unless the stage already receives reactions: do not change that), and a `participants`-style snapshot field so a person who joins late sees who has a hand up.
+- Validation: `up` must be a boolean; unknown emoji gets `bad_message`; rate limit `HAND_PER_MINUTE = 20` per connection and the existing reaction limiter for emoji (over the limit is dropped silently, as reactions are today). A raised hand clears when the person leaves.
+- Raise hand is also a keyboard shortcut (`H`) following the rules of `roomShortcuts.ts` (never while typing or while a dialog is open).
+
+**Files:** modify `backend/app/protocol.py`, `backend/app/main.py`, `backend/app/rooms.py` (hand set per room), `frontend/lib/protocol.ts`, `frontend/lib/roomState.ts`, `frontend/lib/useRoomSocket.ts` (send helpers), `frontend/lib/roomShortcuts.ts` (+ test), `frontend/components/Reactions.tsx` and `ReactionLayer.tsx` (reuse, extend minimally), `frontend/components/cinema/PeopleRow.tsx`, `frontend/components/cinema/VideoTile.tsx`, `frontend/components/cinema/ControlDock.tsx` (one new button, no layout rewrite), `docs/DESIGN.md` section 6 and 12; new `frontend/lib/hands.ts` (+ test), `backend/tests/test_ws_hand.py`.
+
+**Read first (verify the names by opening them; if one moved, use the new name and say so in the PR):** `backend/app/protocol.py` (`ReactionMessage`, `ErrorCode`, the client message union), `backend/app/main.py` (the `reaction` branch near line 374 and `queue_reaction`), `backend/app/audience.py`, `backend/app/rooms.py`, `frontend/lib/protocol.ts`, `frontend/lib/roomState.ts` (the `reaction` case ignores audience counts today), `frontend/lib/reactions.ts`, `frontend/components/Reactions.tsx`, `ReactionLayer.tsx`, `frontend/components/RoomScreen.tsx`, `cinema/ControlDock.tsx`, `cinema/PeopleRow.tsx`, `cinema/VideoTile.tsx`, `frontend/lib/roomShortcuts.ts`, `ShortcutsModal.tsx`, `backend/tests/test_viewers.py` (how reactions are tested), `docs/DESIGN.md` sections 6 and 12.
+
+**Steps:**
+- [ ] **Step 1: Claim, branch `task/T-58-hand-reactions`, baseline** (all counts; screenshot the room at 390 and 1440).
+- [ ] **Step 2: Backend tests first** (`test_ws_hand.py`, protocol tests). Red.
+- [ ] **Step 3: Backend**: `HandMessage` (client) and `HandStatusMessage` (server), room hand set, relay to participants, late-join snapshot, clear on leave, rate limit, reaction from a participant accepted and fanned out to participants.
+- [ ] **Step 4: Frontend state**: `hands.ts` (pure set toggle helpers), `roomState` handles `hand` and the snapshot; `protocol.ts` types.
+- [ ] **Step 5: UI**: dock button "Raise hand" (aria-pressed) and a reactions popover (reuse `Reactions.tsx`); raised-hand badge on the tile and avatar ring, and in `PeopleRow`; floating reactions through `ReactionLayer`; shortcut `H` and a line in `ShortcutsModal`.
+- [ ] **Step 6: Two real windows** (390 and 1440): A raises a hand, B sees it within 1 s; A lowers; late joiner sees it; reactions float in both; phone `/listen` and the stage are unchanged.
+- [ ] **Step 7: DESIGN.md section 6** (every new message and field) and section 12; the docs-drift test of T-51 (`test_design_messages.py`, if merged) must pass; regression list; PR.
+
+**Required tests (named):**
+- `test_ws_hand.py`: `hand_up_is_relayed_to_other_participants`, `hand_down_clears_it`, `late_joiner_sees_raised_hands`, `hand_clears_when_person_leaves`, `non_boolean_up_is_bad_message`, `hand_rate_limit_drops_the_extra_ones`, `viewer_cannot_send_hand`, `unknown_emoji_from_participant_is_bad_message`, `participant_reaction_reaches_other_participants`.
+- `hands.test.ts`: `toggle_adds_and_removes`, `leave_removes`, `order_is_stable`.
+- `roomState.test.ts` additions: `hand_message_updates_state`, `snapshot_replaces_hands`.
+- `roomShortcuts.test.ts` additions: `h_raises_hand`, `h_ignored_in_input_and_modal`.
+
+**Acceptance (numbered; "check" says how to see it):**
+1. Raising my hand shows a badge on my tile or ring for every other person within 1 s. Check: two windows.
+2. Lowering it (button or `H` twice) removes the badge everywhere.
+3. A person joining later sees the hands already up.
+4. A person who leaves while a hand is up leaves no stale badge.
+5. Reactions sent from the room appear floating in other participants' windows and do not break the stage or `/listen` pages.
+6. Sending more than the limit does not crash anyone and does not spam the room. Check: the backend test and a held key in the browser.
+7. `H` does nothing while typing in a field or with a dialog open; the shortcuts list shows it.
+8. 390 px: the dock still fits (see `dockFit.ts`/test), the badge does not hide the name; 1440 px: no collision with the assistant corner card.
+
+**Out of scope:** hand-raise queues, a moderator who lowers others' hands, sounds, custom emoji, chat (T-60), the participant list panel (T-59; the badge there is added by whoever merges second).
+
+**Instructions for AI agents (read before touching anything):**
+1. Read every file under "Read first" completely before writing code; read `AGENTS.md` and the "Global constraints" of this plan too.
+2. Run every check yourself and paste the real output: `cd backend && python -m pytest -q && ruff check .` and `cd frontend && npm run lint && npm test && npm run build`. Never stub production code, never weaken, skip or delete an existing test, no `any`, `@ts-ignore` or `eslint-disable` to get green.
+3. Open the UI in a real browser at **390 px and 1440 px** (`/room/demo?demo=1` and two real windows for anything multi-person) and exercise **each** acceptance check; Chrome fake devices are fine for cameras (see the T-49 instruction 6). Write `NOT TESTED: <what>, because <reason>` for anything you could not see; never tick a box you did not run.
+4. Regression list, checked in the real UI before you open the PR: microphone (tap on, sentence cut, tap off), live captions, partial captions, translation, dubbing, camera tiles, stage page, `/listen` phones, reactions, keyboard shortcuts, the assistant card (a corner card on desktop: new panels must not overlap it at 1440 px or hide it at 390 px), recap.
+5. **REQUIRED EVIDENCE in the PR (no evidence, no merge):** the pasted output of every check above; screenshots at 390 px and 1440 px of each acceptance check and of the regression screens you touched; a short screen recording (at least 20 s) of the feature working in a real browser; the list of `NOT TESTED` items.
+6. A reviewer reproduces **one** acceptance check of their choice before merge. The task is **DONE only after the merge and after the author has watched it work** on `main` (AGENTS.md section 2).
+
+
+
+### T-59: Participant list panel
+
+**Goal:** a panel that lists everyone in the room: name, language, speaking now, microphone and camera state, and when they joined. It opens from the people count in the header or from a dock button, like the People panel of Meet or Teams, and works on a phone and on a desktop.
+
+**Depends on:** T-50 (DONE). **Workstream:** D. **Owner:** unclaimed (claim as in `AGENTS.md` section 2). **Priority:** Should. Time box 1 to 2 hours for one person with an AI agent. **Independent** of T-57 to T-60 (the other three) and of all human tasks: it owns the files below, and shared files (`RoomScreen.tsx`, `ControlDock.tsx`, `protocol.py`, `main.py`, `protocol.ts`, `roomState.ts`) get only small, additive edits: whoever merges second merges `origin/main` and keeps both. Visible in the demo.
+
+**Decisions (fixed):**
+- Data comes from what the room already knows: `participants` (`ParticipantInfo`), the speaking ids (`useSpeakingIds`), camera ids (`useRoomCameraPeople`), mic state of self (from the hands-free mic state). Other people's microphone state is **not** sent today: show "speaking" only, and a mic icon only for yourself; do not invent a protocol message (that is why this task needs no backend change). If `joined_at` is not in `ParticipantInfo`, add it as an optional field (backend `rooms.py` + `protocol.py` + `protocol.ts`, one small additive change with a test) and say so in the PR.
+- Desktop (min-width 1024): a right-side drawer 340 px wide that does not cover the caption stage controls and **leaves the assistant corner card visible** (the card moves up or the drawer ends above it: decide by looking at it in the browser). Phone: a bottom sheet with a handle, 70 vh max.
+- Opening: the people count in the header (`RoomScreen.tsx` line with `PeopleIcon`) becomes a button; shortcut `P`; closes with Esc, the close button, or a click outside; focus moves into the panel and returns to the opener; counts as a modal layer in `roomShortcuts.ts` (other shortcuts are inert while it is open) only on the phone sheet; on desktop it is non-modal.
+
+**Files:** new `frontend/components/cinema/PeoplePanel.tsx`, `frontend/lib/peoplePanel.ts` (+ test: sorting, labels, joined-time text), `frontend/app/people-panel.css` scoped under `.room`; modify `frontend/components/RoomScreen.tsx` (header count becomes a button, mount the panel), `frontend/lib/roomShortcuts.ts` (+ test), `ShortcutsModal.tsx`, `docs/DESIGN.md` section 12; optional additive `joined_at` as above.
+
+**Read first (verify the names by opening them; if one moved, use the new name and say so in the PR):** `frontend/components/RoomScreen.tsx` (the header with the people count near line 260, layer handling), `frontend/components/cinema/PeopleRow.tsx`, `ControlDock.tsx`, `TranscriptDrawer.tsx` (an existing drawer to copy the open/close and focus rules from), `ShortcutsModal.tsx`, `EndDialog.tsx`, `frontend/components/AssistantPanel.tsx` and `frontend/lib/useAssistantCard.ts` (the corner card the panel must not collide with), `frontend/lib/people.ts`, `frontend/lib/speaking.ts`, `useSpeakingIds.ts`, `frontend/lib/protocol.ts` (`ParticipantInfo`), `frontend/lib/roomShortcuts.ts`, `backend/app/rooms.py`.
+
+**Steps:**
+- [ ] **Step 1: Claim, branch `task/T-59-people-panel`, baseline**, screenshots of the room at 390 and 1440 with 4 people in demo mode.
+- [ ] **Step 2: Tests first** (`peoplePanel.test.ts`, shortcut tests). Red.
+- [ ] **Step 3: Pure helpers**: order (you first, then speaking, then join order), row model, "joined 3 min ago" text from a clock input, language label from `languageLabel`.
+- [ ] **Step 4: `PeoplePanel.tsx`**: rows with avatar (`SpeakerChip`/tint), name, language chip, speaking indicator (animated only when not reduced motion), camera icon when on, mic icon for yourself, joined time; empty and one-person states; `role="dialog"` on the phone sheet, `role="complementary"` on desktop, labelled.
+- [ ] **Step 5: Wire**: the header count button, shortcut `P` (inert in inputs and other dialogs), Esc, focus return, layer order with the end dialog and shortcuts modal.
+- [ ] **Step 6: Real browser** at 390 and 1440 with three windows (fake cameras): joins and leaves update the list live, speaking dot follows speech, assistant card and drawer do not overlap.
+- [ ] **Step 7: DESIGN.md section 12**, regression list, PR.
+
+**Required tests (named):**
+- `peoplePanel.test.ts`: `you_are_first_then_speaking_then_join_order`, `joined_text_minutes_and_just_now`, `language_label_per_person`, `camera_state_from_ids`, `empty_room_shows_only_you`.
+- `roomShortcuts.test.ts` additions: `p_opens_panel`, `p_ignored_in_input_and_modal`, `escape_closes_panel_before_other_layers`.
+- If `joined_at` is added: `test_rooms.py::test_joined_at_is_set_once_and_is_monotonic` and a `protocol` round-trip test.
+
+**Acceptance (numbered; "check" says how to see it):**
+1. Clicking the people count in the header (or pressing `P`) opens the panel; Esc, the close button and outside click close it.
+2. It lists every person with name, language, camera state; yourself is marked "You".
+3. Someone joining or leaving updates the list within 1 s, in both windows.
+4. The speaking indicator follows who is speaking now.
+5. Keyboard: Tab stays inside the phone sheet, focus returns to the opener on close, `P` is ignored while typing.
+6. 390 px: bottom sheet, nothing hidden under the dock; 1440 px: drawer does not cover captions' controls and the assistant corner card stays visible.
+7. Screen reader names: panel and rows have accessible names (check with the accessibility tree).
+
+**Out of scope:** muting or removing other people, a host role, per-person volume, search, showing other people's microphone state (needs a protocol change).
+
+**Instructions for AI agents (read before touching anything):**
+1. Read every file under "Read first" completely before writing code; read `AGENTS.md` and the "Global constraints" of this plan too.
+2. Run every check yourself and paste the real output: `cd backend && python -m pytest -q && ruff check .` and `cd frontend && npm run lint && npm test && npm run build`. Never stub production code, never weaken, skip or delete an existing test, no `any`, `@ts-ignore` or `eslint-disable` to get green.
+3. Open the UI in a real browser at **390 px and 1440 px** (`/room/demo?demo=1` and two real windows for anything multi-person) and exercise **each** acceptance check; Chrome fake devices are fine for cameras (see the T-49 instruction 6). Write `NOT TESTED: <what>, because <reason>` for anything you could not see; never tick a box you did not run.
+4. Regression list, checked in the real UI before you open the PR: microphone (tap on, sentence cut, tap off), live captions, partial captions, translation, dubbing, camera tiles, stage page, `/listen` phones, reactions, keyboard shortcuts, the assistant card (a corner card on desktop: new panels must not overlap it at 1440 px or hide it at 390 px), recap.
+5. **REQUIRED EVIDENCE in the PR (no evidence, no merge):** the pasted output of every check above; screenshots at 390 px and 1440 px of each acceptance check and of the regression screens you touched; a short screen recording (at least 20 s) of the feature working in a real browser; the list of `NOT TESTED` items.
+6. A reviewer reproduces **one** acceptance check of their choice before merge. The task is **DONE only after the merge and after the author has watched it work** on `main` (AGENTS.md section 2).
+
+
+
+### T-60: Translated text chat
+
+**Goal:** a chat panel in the room. A person types a message in their own language and every reader sees it in their own language, translated by the server with the same translator as the captions; tapping a message shows the original. Chat lines also appear in the transcript and the recap. It shows the translation engine off the microphone and it is easy to demo.
+
+**Depends on:** T-37, T-06 (DONE). **Workstream:** D, C. **Owner:** unclaimed (claim as in `AGENTS.md` section 2). **Priority:** Should. Time box 1 to 2 hours for one person with an AI agent. **Independent** of T-57 to T-60 (the other three) and of all human tasks: it owns the files below, and shared files (`RoomScreen.tsx`, `ControlDock.tsx`, `protocol.py`, `main.py`, `protocol.ts`, `roomState.ts`) get only small, additive edits: whoever merges second merges `origin/main` and keeps both. Visible in the demo.
+
+**Decisions (fixed):**
+- New client message `chat` `{ text }` (1 to 500 characters after trimming, no control characters) and new server message `chat` `{ id, participant_id, name, source_language, original, text, target_language, translated }`: the server translates per **reader**, so each reader gets their own copy (text is in the reader's language; if the reader's language equals the source, `text == original`).
+- Translation uses `translate.get_translator(settings)` exactly like `pipeline.process_utterance` (Gemini first, NLLB fallback, mock in tests); one call per distinct target language in the room, run concurrently, with the same timeout and failure rule as captions: on failure the reader gets the original with `translated: false`. No new translator code.
+- Rate limit `CHAT_PER_MINUTE = 20` per connection (extra messages are dropped and the sender gets a new `error` code `chat_limit`, shown as a calm note), `MAX_CHAT_HISTORY = 200` per room (older dropped), history sent to a late joiner translated to their language.
+- Transcript and recap: chat lines are stored in the room transcript tagged `kind: "chat"` and appear in the transcript download, `.srt`/`.vtt` excluded (they have no timing), and the summary prompt sees them. Audience phones and the stage never receive chat.
+- Chat never touches the microphone, captions, dubbing or the assistant.
+
+**Files:** modify `backend/app/protocol.py`, `main.py`, `rooms.py` (history), `transcript_export.py` (text format only), `summary.py` (include chat), `frontend/lib/protocol.ts`, `roomState.ts`, `useRoomSocket.ts` (send), `RoomScreen.tsx`, `ControlDock.tsx` (one button), `roomShortcuts.ts` (+ test: `C`), `ShortcutsModal.tsx`, `docs/DESIGN.md` sections 6, 7, 10, 12; new `backend/app/chat.py` (validation, limiter, fan-out), `backend/tests/test_chat.py`, `frontend/components/cinema/ChatPanel.tsx`, `frontend/lib/chat.ts` (+ test), `frontend/app/chat.css` scoped under `.room`.
+
+**Read first (verify the names by opening them; if one moved, use the new name and say so in the PR):** `backend/app/pipeline.py` (how a translation is fanned out per reader language), `backend/app/translate.py` (`Translator`, `FallbackTranslator`, `GeminiTranslator`, `get_translator`), `backend/app/protocol.py`, `backend/app/main.py`, `backend/app/rooms.py`, `backend/app/transcript_export.py`, `backend/app/summary.py`, `backend/app/config.py`, `backend/tests/test_pipeline.py` and `test_translate.py` (fake translators), `frontend/lib/protocol.ts`, `roomState.ts`, `frontend/components/RoomScreen.tsx`, `cinema/TranscriptDrawer.tsx` (copy the drawer behaviour), `AssistantPanel.tsx` and `useAssistantCard.ts` (corner card: the chat panel must not collide with it), `frontend/lib/roomShortcuts.ts`, `docs/DESIGN.md` sections 6, 7, 10, 12.
+
+**Steps:**
+- [ ] **Step 1: Claim, branch `task/T-60-translated-chat`, baseline**, screenshots at 390 and 1440.
+- [ ] **Step 2: Backend tests first** (`test_chat.py`). Red.
+- [ ] **Step 3: `chat.py` and wiring**: validate, rate limit, history, per-language translation with the existing translator (concurrent, timeout), per-reader fan-out, late-join history, transcript and summary inclusion; `config.py` + `.env.example` for `CHAT_PER_MINUTE` and `MAX_CHAT_HISTORY` (documented in DESIGN.md section 10).
+- [ ] **Step 4: Frontend state and protocol**: `chat.ts` (append, cap, group by sender), `roomState` handles `chat` and history.
+- [ ] **Step 5: `ChatPanel.tsx`**: message list (translated text, small sender name and language chip), tap shows the original under it, input with Enter to send and Shift+Enter newline, character counter near the limit, unread dot on the dock button, panel opens from the dock or `C`; desktop right drawer that leaves the assistant corner card visible, phone bottom sheet; input never triggers room shortcuts.
+- [ ] **Step 6: Real browser, two or three windows** with different languages (tr, en, de), real or mock translator: message in Turkish appears in English and German, original on tap, history for a late joiner, rate limit note, download transcript contains the chat lines, recap mentions them.
+- [ ] **Step 7: DESIGN.md**, regression list, PR.
+
+**Required tests (named):**
+- `test_chat.py`: `message_is_translated_for_each_reader_language`, `same_language_reader_gets_original`, `translation_failure_falls_back_to_original`, `one_translator_call_per_target_language`, `empty_or_too_long_text_is_bad_message`, `rate_limit_is_enforced`, `history_is_capped`, `late_joiner_gets_history_in_own_language`, `viewers_and_stage_never_receive_chat`, `chat_is_in_transcript_download`, `chat_is_not_in_srt_or_vtt`, `summary_input_includes_chat`.
+- `chat.test.ts`: `append_caps_history`, `groups_consecutive_messages_by_sender`, `original_toggle_is_per_message`.
+- `roomShortcuts.test.ts` additions: `c_opens_chat`, `c_ignored_in_input_and_modal`.
+- `protocol.test.ts` additions for the new message shapes.
+
+**Acceptance (numbered; "check" says how to see it):**
+1. A Turkish message typed in window A appears in window B (English) and C (German) in their language within 3 s with the real translator, instantly with mock. Check: three windows.
+2. Tapping a message shows the original text; tapping again hides it.
+3. Same-language readers see the text unchanged and no translation call is made for them (backend test).
+4. A translator failure shows the original with a small "not translated" note, never an empty message.
+5. A late joiner sees the history in their own language.
+6. The transcript download contains the chat lines with sender and time; `.srt` and `.vtt` do not; the recap summary can mention them.
+7. Typing in the input never triggers shortcuts or the microphone; sending 21 messages in a minute shows the rate-limit note.
+8. 390 px and 1440 px: the panel does not overlap the assistant corner card or the dock; audience phones and the stage never show or load chat.
+
+**Out of scope:** attachments, emoji picker, markdown, editing or deleting messages, private messages, read receipts, text-to-speech of chat, chat on `/listen` phones.
+
+**Instructions for AI agents (read before touching anything):**
+1. Read every file under "Read first" completely before writing code; read `AGENTS.md` and the "Global constraints" of this plan too.
+2. Run every check yourself and paste the real output: `cd backend && python -m pytest -q && ruff check .` and `cd frontend && npm run lint && npm test && npm run build`. Never stub production code, never weaken, skip or delete an existing test, no `any`, `@ts-ignore` or `eslint-disable` to get green.
+3. Open the UI in a real browser at **390 px and 1440 px** (`/room/demo?demo=1` and two real windows for anything multi-person) and exercise **each** acceptance check; Chrome fake devices are fine for cameras (see the T-49 instruction 6). Write `NOT TESTED: <what>, because <reason>` for anything you could not see; never tick a box you did not run.
+4. Regression list, checked in the real UI before you open the PR: microphone (tap on, sentence cut, tap off), live captions, partial captions, translation, dubbing, camera tiles, stage page, `/listen` phones, reactions, keyboard shortcuts, the assistant card (a corner card on desktop: new panels must not overlap it at 1440 px or hide it at 390 px), recap.
+5. **REQUIRED EVIDENCE in the PR (no evidence, no merge):** the pasted output of every check above; screenshots at 390 px and 1440 px of each acceptance check and of the regression screens you touched; a short screen recording (at least 20 s) of the feature working in a real browser; the list of `NOT TESTED` items.
+6. A reviewer reproduces **one** acceptance check of their choice before merge. The task is **DONE only after the merge and after the author has watched it work** on `main` (AGENTS.md section 2).
+
+
 
 ---
 
