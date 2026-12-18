@@ -133,6 +133,8 @@ export class FakePeerConnection {
   signalingState: "stable" | "have-local-offer" | "have-remote-offer" | "closed" = "stable";
   connectionState: RTCPeerConnectionState = "new";
   iceConnectionState: RTCIceConnectionState = "new";
+  /** The fake never gathers by itself: tests emit candidates or set "complete" by hand. */
+  iceGatheringState: RTCIceGatheringState = "new";
   localDescription: { type: "offer" | "answer"; sdp: string } | null = null;
   remoteDescription: { type: "offer" | "answer"; sdp: string } | null = null;
   closed = false;
@@ -160,6 +162,11 @@ export class FakePeerConnection {
   rejectRemoteOffers = 0;
   /** Leave event.streams empty in ontrack (some browsers do with addTransceiver). */
   noStreamsInTrackEvent = false;
+  /** Every description call in order, "start" and "done" (for example "sld:offer:start"). */
+  ops: string[] = [];
+  /** Hold the next local offer inside setLocalDescription until `releaseOffer()`. */
+  holdNextOffer = false;
+  private releaseHeldOffer: (() => void) | null = null;
   private remoteSending = false;
   private negotiationPending = false;
   private iceGeneration = 0;
@@ -208,13 +215,20 @@ export class FakePeerConnection {
 
   async setLocalDescription(desc?: Desc): Promise<void> {
     this.assertOpen();
+    const kind = desc?.type === "rollback" ? "rollback" : this.signalingState === "have-remote-offer" ? "answer" : "offer";
+    this.ops.push(`sld:${kind}:start`);
     await Promise.resolve();
+    if (kind === "offer" && this.holdNextOffer) {
+      this.holdNextOffer = false;
+      await new Promise<void>((resolve) => (this.releaseHeldOffer = resolve));
+    }
     this.assertOpen();
-    if (desc?.type === "rollback") {
+    this.ops.push(`sld:${kind}:done`);
+    if (kind === "rollback") {
       this.rollback();
       return;
     }
-    if (this.signalingState === "have-remote-offer") {
+    if (kind === "answer") {
       this.answersMade += 1;
       this.localDescription = { type: "answer", sdp: this.sdp() };
       this.setSignaling("stable");
@@ -226,8 +240,15 @@ export class FakePeerConnection {
     this.setSignaling("have-local-offer");
   }
 
+  /** Let a held local offer finish (see `holdNextOffer`). */
+  releaseOffer(): void {
+    this.releaseHeldOffer?.();
+    this.releaseHeldOffer = null;
+  }
+
   async setRemoteDescription(desc: Desc): Promise<void> {
     this.assertOpen();
+    this.ops.push(`srd:${desc.type}:start`);
     await Promise.resolve();
     this.assertOpen();
     if (desc.type === "rollback") {

@@ -6,7 +6,7 @@ A browser meeting room where everyone speaks their own language and reads live s
 
 ## Demo in five lines
 
-1. Each person opens the app, enters a room name, a display name and their language (Turkish and English required).
+1. Each person opens the app, enters a room name, a display name and their language (Turkish, English or German).
 2. A person taps the microphone once and speaks; the browser cuts the speech into sentences at each pause.
 3. The server transcribes the audio with Whisper and translates it with NLLB-200 into every other participant's language.
 4. Everyone sees live subtitles in their own language with the speaker's name.

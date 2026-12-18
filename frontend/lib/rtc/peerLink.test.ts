@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { CameraClientMessage, PeerState } from "@/lib/rtc/contract";
-import { PeerLink, type PeerLinkOptions } from "@/lib/rtc/peerLink";
+import { GATHER_TIMEOUT_MS, NEGOTIATION_TIMEOUT_MS, PeerLink, type PeerLinkOptions } from "@/lib/rtc/peerLink";
 import {
   asFake,
   asStream,
@@ -132,6 +132,159 @@ describe("PeerLink negotiation", () => {
       expect(aStreams.at(-1)).toBeTruthy();
       expect(bStreams.at(-1)).toBeTruthy();
     });
+  });
+});
+
+describe("PeerLink glare while our own offer is still being made (review of PR #60)", () => {
+  it("an offer that arrives mid-offer waits for it, then rolls back explicitly and answers", async () => {
+    const { link, sent, pc } = makeLink({ selfId: "p_1", remoteId: "p_2", polite: true });
+    pc.holdNextOffer = true;
+    const started = link.setLocalStream(asStream(fakeCameraStream()));
+    await flush();
+    expect(pc.ops).toEqual(["sld:offer:start"]); // our offer is in flight
+    const answered = link.receive({ type: "rtc_offer", from: "p_2", sdp: offerSdp(true, 902) });
+    await flush();
+    // Their offer must not touch the connection while ours is still being set.
+    expect(pc.ops).toEqual(["sld:offer:start"]);
+    pc.releaseOffer();
+    await started;
+    await expect(answered).resolves.toBe(true);
+    await flush();
+    expect(pc.ops).toEqual([
+      "sld:offer:start",
+      "sld:offer:done",
+      "sld:rollback:start",
+      "sld:rollback:done",
+      "srd:offer:start",
+      "sld:answer:start",
+      "sld:answer:done",
+    ]);
+    expect(sent.map((m) => m.type)).toEqual(["rtc_offer", "rtc_answer"]);
+    expect(pc.signalingState).toBe("stable");
+  });
+
+  it("the impolite side still ignores an offer that arrives mid-offer", async () => {
+    const { link, sent, pc } = makeLink({ selfId: "p_2", remoteId: "p_1", polite: false });
+    pc.holdNextOffer = true;
+    const started = link.setLocalStream(asStream(fakeCameraStream()));
+    await flush();
+    const handled = link.receive({ type: "rtc_offer", from: "p_1", sdp: offerSdp(true, 903) });
+    pc.releaseOffer();
+    await started;
+    await expect(handled).resolves.toBe(true);
+    await flush();
+    expect(pc.ops.filter((op) => op.startsWith("srd"))).toEqual([]);
+    expect(pc.signalingState).toBe("have-local-offer");
+    expect(sent.map((m) => m.type)).toEqual(["rtc_offer"]);
+  });
+});
+
+describe("PeerLink stall check: no local ICE candidate after a negotiation", () => {
+  it("reports a stalled connection once when its own gathering yields nothing in time", async () => {
+    vi.useFakeTimers();
+    const onStalled = vi.fn();
+    const { link } = makeLink({ onStalled });
+    await link.setLocalStream(asStream(fakeCameraStream()));
+    await flush();
+    vi.advanceTimersByTime(GATHER_TIMEOUT_MS - 1);
+    expect(onStalled).not.toHaveBeenCalled();
+    vi.advanceTimersByTime(1);
+    expect(onStalled).toHaveBeenCalledTimes(1);
+    vi.advanceTimersByTime(60_000);
+    expect(onStalled).toHaveBeenCalledTimes(1);
+  });
+
+  it("the answering side checks too (the polite side that rolled back is the one that stalls)", async () => {
+    vi.useFakeTimers();
+    const onStalled = vi.fn();
+    const { link } = makeLink({ onStalled, polite: true });
+    await link.receive({ type: "rtc_offer", from: "p_1", sdp: offerSdp() });
+    await flush();
+    vi.advanceTimersByTime(GATHER_TIMEOUT_MS);
+    expect(onStalled).toHaveBeenCalledTimes(1);
+  });
+
+  it("is quiet when a candidate arrives, when gathering completes, and after close()", async () => {
+    vi.useFakeTimers();
+    const onStalled = vi.fn();
+    const one = makeLink({ onStalled });
+    await one.link.setLocalStream(asStream(fakeCameraStream()));
+    await flush();
+    one.pc.emitIceCandidate(ice("host 1"));
+    const two = makeLink({ onStalled });
+    await two.link.setLocalStream(asStream(fakeCameraStream()));
+    await flush();
+    two.pc.iceGatheringState = "complete";
+    const three = makeLink({ onStalled });
+    await three.link.setLocalStream(asStream(fakeCameraStream()));
+    await flush();
+    three.link.close();
+    vi.advanceTimersByTime(GATHER_TIMEOUT_MS * 2);
+    expect(onStalled).not.toHaveBeenCalled();
+  });
+});
+
+describe("PeerLink watchdog for a connection that never starts", () => {
+  /** Our offer, then their answer: both descriptions are set. */
+  async function negotiate(link: PeerLink, pc: FakePeerConnection) {
+    await flush();
+    expect(pc.signalingState).toBe("have-local-offer");
+    await link.receive({ type: "rtc_answer", from: "p_1", sdp: answerSdp(true) });
+    await flush();
+    expect(pc.signalingState).toBe("stable");
+  }
+
+  it("restarts ICE when the connection is still new after the timeout, then reports failed", async () => {
+    vi.useFakeTimers();
+    const { link, states, pc } = makeLink();
+    await link.setLocalStream(asStream(fakeCameraStream()));
+    await negotiate(link, pc);
+    vi.advanceTimersByTime(NEGOTIATION_TIMEOUT_MS - 1);
+    expect(pc.restartIceCalls).toBe(0);
+    expect(states.at(-1)).toBe("connecting");
+    vi.advanceTimersByTime(1);
+    expect(states.at(-1)).toBe("reconnecting");
+    vi.advanceTimersByTime(1_000);
+    expect(pc.restartIceCalls).toBe(1);
+    // Each restart renegotiates; still nothing connects.
+    for (const [restarts, delay] of [[2, 2_000], [3, 4_000]] as const) {
+      await negotiate(link, pc);
+      vi.advanceTimersByTime(NEGOTIATION_TIMEOUT_MS + delay);
+      expect(pc.restartIceCalls).toBe(restarts);
+    }
+    await negotiate(link, pc);
+    vi.advanceTimersByTime(NEGOTIATION_TIMEOUT_MS);
+    expect(states.at(-1)).toBe("failed");
+    vi.advanceTimersByTime(60_000);
+    expect(pc.restartIceCalls).toBe(3);
+  });
+
+  it("does nothing when the connection comes up in time, and close() clears it", async () => {
+    vi.useFakeTimers();
+    const { link, states, pc } = makeLink();
+    await link.setLocalStream(asStream(fakeCameraStream()));
+    await negotiate(link, pc);
+    vi.advanceTimersByTime(NEGOTIATION_TIMEOUT_MS / 2);
+    pc.setConnectionState("connected");
+    vi.advanceTimersByTime(NEGOTIATION_TIMEOUT_MS * 3);
+    expect(pc.restartIceCalls).toBe(0);
+    expect(states.at(-1)).toBe("connected");
+
+    const second = makeLink();
+    await second.link.setLocalStream(asStream(fakeCameraStream()));
+    await negotiate(second.link, second.pc);
+    second.link.close();
+    expect(vi.getTimerCount()).toBe(0);
+  });
+
+  it("the answering side arms it too", async () => {
+    vi.useFakeTimers();
+    const { link, states, pc } = makeLink();
+    await link.receive({ type: "rtc_offer", from: "p_1", sdp: offerSdp() });
+    await flush();
+    vi.advanceTimersByTime(NEGOTIATION_TIMEOUT_MS + 1_000);
+    expect(states.at(-1)).toBe("reconnecting");
+    expect(pc.restartIceCalls).toBe(1);
   });
 });
 

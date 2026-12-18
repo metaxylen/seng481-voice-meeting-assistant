@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { CameraClientMessage, RtcServerEvent } from "@/lib/rtc/contract";
-import { createCameraMesh, type CameraMeshCore, type CameraMeshCoreOptions } from "@/lib/rtc/mesh";
+import { createCameraMesh, MAX_AUTO_REBUILDS, type CameraMeshCore, type CameraMeshCoreOptions } from "@/lib/rtc/mesh";
+import { GATHER_TIMEOUT_MS } from "@/lib/rtc/peerLink";
 import {
   asFake,
   asStream,
@@ -234,6 +235,48 @@ describe("createCameraMesh, speaker role", () => {
     expect(created()[1].offersMade).toBe(1);
   });
 
+  it("replaces a stalled connection with a fresh one, at most MAX_AUTO_REBUILDS times until it connects", async () => {
+    vi.useFakeTimers();
+    const { mesh, sent } = lonely("p_1");
+    mesh.setRoster({ participantIds: ["p_1", "p_2"], camerasOn: ["p_1", "p_2"] });
+    mesh.setLocalStream(asStream(fakeCameraStream()));
+    await flush();
+    expect(created()).toHaveLength(1);
+    for (let rebuild = 1; rebuild <= MAX_AUTO_REBUILDS; rebuild += 1) {
+      vi.advanceTimersByTime(GATHER_TIMEOUT_MS);
+      await flush();
+      expect(created()).toHaveLength(rebuild + 1);
+      expect(created()[rebuild - 1].closed).toBe(true);
+      expect(created()[rebuild].offersMade).toBe(1); // the fresh connection negotiates again
+    }
+    vi.advanceTimersByTime(GATHER_TIMEOUT_MS * 3);
+    await flush();
+    expect(created()).toHaveLength(MAX_AUTO_REBUILDS + 1);
+    expect(sent.filter((m) => m.type === "rtc_offer")).toHaveLength(MAX_AUTO_REBUILDS + 1);
+    mesh.close();
+  });
+
+  it("a connection that came up earns its rebuilds back", async () => {
+    vi.useFakeTimers();
+    const { mesh } = lonely("p_1");
+    mesh.setRoster({ participantIds: ["p_1", "p_2"], camerasOn: ["p_1", "p_2"] });
+    mesh.setLocalStream(asStream(fakeCameraStream()));
+    await flush();
+    vi.advanceTimersByTime(GATHER_TIMEOUT_MS);
+    await flush();
+    expect(created()).toHaveLength(2);
+    created()[1].emitIceCandidate({ candidate: "candidate:host", sdpMid: "0", sdpMLineIndex: 0 });
+    created()[1].setConnectionState("connected");
+    mesh.reconnectPeer("p_2"); // later, a manual "Reconnect"
+    await flush();
+    for (let i = 0; i < MAX_AUTO_REBUILDS; i += 1) {
+      vi.advanceTimersByTime(GATHER_TIMEOUT_MS);
+      await flush();
+    }
+    expect(created()).toHaveLength(3 + MAX_AUTO_REBUILDS);
+    mesh.close();
+  });
+
   it("rebuilds the link when an offer cannot be applied to the old connection", async () => {
     const { mesh, sent } = lonely("p_2");
     mesh.setRoster({ participantIds: ["p_1", "p_2"], camerasOn: ["p_1"] });
@@ -317,7 +360,8 @@ describe("createCameraMesh snapshots, debug and cleanup", () => {
     mesh.setLocalStream(asStream(fakeCameraStream()));
     await flush();
     created()[0].setConnectionState("failed");
-    expect(vi.getTimerCount()).toBe(1);
+    // The ICE restart timer plus the gather check armed by the offer (PR #60 review fix).
+    expect(vi.getTimerCount()).toBe(2);
     mesh.close();
     expect(vi.getTimerCount()).toBe(0);
     const calls = changes.mock.calls.length;
