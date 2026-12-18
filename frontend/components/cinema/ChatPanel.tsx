@@ -132,10 +132,12 @@ export function ChatPanel({
       >
         {wide ? null : <span aria-hidden="true" className="chat-handle" />}
         <header className="flex items-center gap-3 px-5 pb-1 pt-4">
-          <h2 id="chat-panel-title" className="text-xl font-bold tracking-tight text-fg">
-            Chat
-          </h2>
-          <span className="text-sm text-muted">Everyone reads it in their language</span>
+          <div className="min-w-0">
+            <h2 id="chat-panel-title" className="text-xl font-bold tracking-tight text-fg">
+              Chat
+            </h2>
+            <p className="text-sm text-muted">Everyone reads it in their language</p>
+          </div>
           <button
             type="button"
             onClick={onClose}
