@@ -5,6 +5,19 @@
 import type { CameraClientMessage, PeerState, RtcServerEvent } from "@/lib/rtc/contract";
 
 export const DISCONNECT_GRACE_MS = 4_000;
+/**
+ * A connection still not up this long after a finished negotiation is treated as failed (ICE
+ * restart, then "failed"). Chrome can leave a connection at "new" for ever without firing
+ * "failed", for example when its candidate gathering stalls; on a LAN video starts in under 1 s.
+ */
+export const NEGOTIATION_TIMEOUT_MS = 6_000;
+/**
+ * A local description with not one ICE candidate after this long means this connection's
+ * gathering is dead: Chrome sometimes never gathers again after the polite side rolled its offer
+ * back (PR #60 review; 2 of 60 same-moment starts), and restartIce() does not revive it. The link
+ * reports `onStalled` and the mesh replaces the whole RTCPeerConnection.
+ */
+export const GATHER_TIMEOUT_MS = 2_000;
 export const RESTART_DELAYS_MS = [1_000, 2_000, 4_000] as const;
 export const MAX_VIDEO_BITRATE = 500_000;
 
@@ -29,6 +42,8 @@ export type PeerLinkOptions = {
   createStream?: () => MediaStream;
   /** Where non-fatal problems go (never a credential). Defaults to console.warn. */
   log?: (message: string) => void;
+  /** This connection gathers no ICE candidates: replace it (called at most once per link). */
+  onStalled?: () => void;
 };
 
 type SendParameters = RTCRtpSendParameters & { degradationPreference?: string };
@@ -51,6 +66,10 @@ export class PeerLink {
   private restarts = 0;
   private disconnectTimer: unknown = null;
   private restartTimer: unknown = null;
+  private watchdogTimer: unknown = null;
+  private gatherTimer: unknown = null;
+  private localCandidates = 0;
+  private stalled = false;
   /** Incoming signals and local stream changes run one after another, in arrival order. */
   private chain: Promise<unknown> = Promise.resolve();
 
@@ -61,9 +80,13 @@ export class PeerLink {
     this.pc = options.createPeerConnection({ iceServers: options.iceServers });
     const pc = this.pc;
 
-    pc.onnegotiationneeded = () => void this.makeOffer();
+    // Offers run in the same queue as incoming signals: a remote offer is never applied while our
+    // own setLocalDescription() is still running (that collision left Chrome gathering no
+    // candidates at all in about 4 of 10 same-moment starts, PR #60 review).
+    pc.onnegotiationneeded = () => void this.enqueue(() => this.makeOffer());
     pc.onicecandidate = (event) => {
       if (!event.candidate) return; // end of candidates is not sent
+      this.localCandidates += 1;
       this.send({ type: "rtc_ice", to: this.remoteId, candidate: event.candidate.toJSON() });
     };
     pc.ontrack = (event) => this.onTrack(event);
@@ -150,13 +173,16 @@ export class PeerLink {
   // --- negotiation ---
 
   private async makeOffer(): Promise<void> {
-    if (this.closed) return;
+    // Not stable: an offer is being answered; the browser asks again once it is stable.
+    if (this.closed || this.pc.signalingState !== "stable") return;
     try {
       this.makingOffer = true;
+      this.localCandidates = 0;
       await this.pc.setLocalDescription();
       const local = this.pc.localDescription;
       if (!this.closed && local?.type === "offer") {
         this.send({ type: "rtc_offer", to: this.remoteId, sdp: local.sdp });
+        this.armGatherCheck();
       }
     } catch (err) {
       if (!this.closed) this.log(`offer to ${this.remoteId} failed: ${describe(err)}`);
@@ -181,20 +207,26 @@ export class PeerLink {
         return true;
       }
       await this.flushIce();
+      this.armWatchdog();
       return true;
     }
     const collision = this.makingOffer || pc.signalingState !== "stable";
     this.ignoreOffer = !this.polite && collision;
     if (this.ignoreOffer) return true;
     try {
-      // While we have our own offer out, this rolls it back implicitly (polite side).
+      // Polite side with its own offer out: take it back explicitly before applying theirs.
+      if (collision) await pc.setLocalDescription({ type: "rollback" });
+      if (this.closed) return true;
       await pc.setRemoteDescription({ type: "offer", sdp: event.sdp });
       if (this.closed) return true;
       await this.flushIce();
+      this.localCandidates = 0;
       await pc.setLocalDescription();
       const local = pc.localDescription;
       if (!this.closed && local?.type === "answer") {
         this.send({ type: "rtc_answer", to: this.remoteId, sdp: local.sdp });
+        this.armWatchdog();
+        this.armGatherCheck();
       }
       return true;
     } catch (err) {
@@ -299,6 +331,33 @@ export class PeerLink {
 
   // --- connection state and recovery ---
 
+  /** After our own description: at least one local candidate must appear in GATHER_TIMEOUT_MS. */
+  private armGatherCheck(): void {
+    if (this.closed || this.stalled || !this.options.onStalled) return;
+    if (this.gatherTimer !== null) this.options.clearTimer(this.gatherTimer);
+    this.gatherTimer = this.options.setTimer(() => {
+      this.gatherTimer = null;
+      const pc = this.pc;
+      if (this.closed || this.stalled || this.localCandidates > 0) return;
+      if (pc.iceGatheringState === "complete" || pc.connectionState === "connected") return;
+      this.stalled = true;
+      this.log(`no ICE candidates for ${this.remoteId} in ${GATHER_TIMEOUT_MS} ms; replacing the connection`);
+      this.options.onStalled?.();
+    }, GATHER_TIMEOUT_MS);
+  }
+
+  /** Both descriptions are set: the connection must come up within NEGOTIATION_TIMEOUT_MS. */
+  private armWatchdog(): void {
+    if (this.closed || this.pc.connectionState === "connected") return;
+    if (this.watchdogTimer !== null) this.options.clearTimer(this.watchdogTimer);
+    this.watchdogTimer = this.options.setTimer(() => {
+      this.watchdogTimer = null;
+      if (this.closed || this.pc.connectionState === "connected") return;
+      this.log(`connection to ${this.remoteId} did not start in ${NEGOTIATION_TIMEOUT_MS} ms; restarting ICE`);
+      this.recover();
+    }, NEGOTIATION_TIMEOUT_MS);
+  }
+
   private onConnectionState(): void {
     if (this.closed) return;
     switch (this.pc.connectionState) {
@@ -347,8 +406,16 @@ export class PeerLink {
   private clearTimers(): void {
     if (this.disconnectTimer !== null) this.options.clearTimer(this.disconnectTimer);
     if (this.restartTimer !== null) this.options.clearTimer(this.restartTimer);
+    if (this.watchdogTimer !== null) this.options.clearTimer(this.watchdogTimer);
     this.disconnectTimer = null;
     this.restartTimer = null;
+    this.watchdogTimer = null;
+    this.clearGatherCheck();
+  }
+
+  private clearGatherCheck(): void {
+    if (this.gatherTimer !== null) this.options.clearTimer(this.gatherTimer);
+    this.gatherTimer = null;
   }
 
   private setState(state: PeerState): void {
