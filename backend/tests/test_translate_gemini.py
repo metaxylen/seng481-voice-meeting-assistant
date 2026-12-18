@@ -28,6 +28,8 @@ class FakePost:
 
 def _settings(**kw) -> Settings:
     kw.setdefault("mock_models", False)
+    # The fake Gemini replies in tr, en and de, so the room is limited to those three.
+    kw.setdefault("supported_languages", "tr,en,de")
     return Settings(gemini_api_key="k", _env_file=None, **kw)
 
 
