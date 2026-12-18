@@ -21,11 +21,11 @@ A browser meeting room where everyone speaks their own language and reads live s
 
 ## Features
 
-- **Live translated captions** in Turkish, English and German, with the speaker's name; 740 ms median from sentence end to caption on an M4 Pro laptop CPU (see the evaluation).
+- **Live translated captions** in Turkish, English and German, with the speaker's name. With a Gemini key, translation uses Gemini and falls back to NLLB-200 automatically (better wording; about 1.8 to 3.2 s caption latency measured); without a key, NLLB on the laptop CPU gives a 740 ms median in our evaluation.
 - **Hands-free microphone:** tap once, speak, and each sentence is cut at the pause and sent automatically.
 - **Stage mode:** a projector page with giant captions in two languages, a QR code and a live audience counter.
 - **Audience phones:** scan the QR code, pick a language, read along; tested with 80 simulated phones, limit 300 per room. Phones can send emoji reactions that show on the stage.
-- **Live AI assistant:** live notes, decisions and action items, and "ask the meeting" (Gemini; without a key the panel says it needs one).
+- **Live AI assistant:** a persistent card at the bottom right of the room on desktop with live notes, decisions and action items, and "ask the meeting" (Gemini; without a key the card says it needs one).
 - **Dubbing:** translated sentences read aloud with a distinct ElevenLabs voice per speaker (optional, needs a key). Tested end to end with real ElevenLabs and Gemini keys on 2026-12-18; see the report, section 7.
 - **Highlights, recap and analytics:** decisions, actions, questions and dates are picked out of the captions; the end screen has a summary, action items, talk time and pace.
 - **Downloads:** transcript as TXT, SRT or VTT in any meeting language.
@@ -34,7 +34,7 @@ A browser meeting room where everyone speaks their own language and reads live s
 
 ## Run it in 2 commands (no model downloads, no keys)
 
-This starts the whole app with fake speech-to-text and translation (`MOCK_MODELS=1`), so you can try every screen in a minute. You need Python 3.11 or later and Node.js 20.9 or later (see [Prerequisites](#prerequisites)). Open two terminals in the repository root.
+This starts the whole app with fake speech-to-text and translation (`MOCK_MODELS=1`), so you can try every screen in a minute. You need Python 3.11 or later (use `python3` if `python3.11` is not on your PATH) and Node.js 20.9 or later (see [Prerequisites](#prerequisites)). Open two terminals in the repository root.
 
 ```bash
 # terminal 1: backend on http://localhost:8000
@@ -47,6 +47,8 @@ cd frontend && npm install && npm run dev
 ```
 
 Then open <http://localhost:3000> in two browser windows (one normal, one private), join the same room with different names and languages, tap the microphone in one window, and the other shows a caption. With mock models the caption text is a placeholder ("[en] mock transcript"); the real translation needs the next section. To look at the room screen alone, without a backend, open <http://localhost:3000/room/demo?demo=1> (scripted fake meeting, development mode only).
+
+**Demo day:** `scripts/demo.sh` starts the backend, the production frontend and a public tunnel in one command, and the pages reconnect by themselves if the connection drops (see [docs/DEMO.md](docs/DEMO.md)).
 
 Microphone access works only on `localhost` or HTTPS. If port 8000 or 3000 is busy, see [Troubleshooting](#troubleshooting).
 

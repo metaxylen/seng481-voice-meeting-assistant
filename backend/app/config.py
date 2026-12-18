@@ -34,13 +34,19 @@ class Settings(BaseSettings):
     whisper_compute_type: str = "float32" if _APPLE_SILICON else "int8"
     whisper_beam_size: int = 1
     whisper_cpu_threads: int = 0
-    translator_backend: str = "nllb"
+    # "auto": Gemini when GEMINI_API_KEY is set (NLLB is the fallback), else NLLB only.
+    # "gemini": same but never silently NLLB-only; "nllb": NLLB only; "mock": test double.
+    translator_backend: str = "auto"
+    gemini_translate_model: str = "gemini-3.1-flash-lite"
+    gemini_translate_timeout_s: float = Field(default=3.0, gt=0)
+    # After a Gemini failure (timeout, 429, bad reply) use NLLB for this many seconds.
+    gemini_translate_cooldown_s: float = Field(default=15.0, ge=0)
     nllb_model: str = "facebook/nllb-200-distilled-600M"
     nllb_device: str = "cpu"
     nllb_engine: str = "ctranslate2"
     nllb_ct2_dir: str = "~/.cache/meeting-translate/nllb-200-distilled-600M-ct2-int8"
     nllb_compute_type: str = "int8"
-    nllb_beam_size: int = 2
+    nllb_beam_size: int = 4
     nllb_threads: int = 4
     warm_up_models: bool = True
     summary_backend: str = "auto"

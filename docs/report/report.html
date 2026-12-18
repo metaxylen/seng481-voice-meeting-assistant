@@ -12,7 +12,7 @@ th{background:#e8e8e8}
 code{font-family:Menlo,monospace;font-size:8.6pt;background:#f1f1f1;padding:0 2pt}
 img{max-width:100%;display:block;margin:6pt auto;border:1px solid #ccc}
 img[src$=".svg"]{border:none;max-height:none;width:100%}
-figure.fig{margin:8pt 0;break-inside:avoid;text-align:center}figure.fig img{max-height:100mm;width:auto}
+figure.fig{margin:8pt 0;break-inside:avoid;text-align:center}figure.fig img{max-height:64mm;width:auto}
 .keep{margin-top:4pt}ol{font-size:8.6pt}ol li{margin-bottom:1pt}.pb{break-after:page}
 .title-page{text-align:center;padding-top:50mm}
 .title-page .course{font-size:14pt;letter-spacing:.08em;text-transform:uppercase;color:#444}
@@ -24,7 +24,7 @@ figure.fig{margin:8pt 0;break-inside:avoid;text-align:center}figure.fig img{max-
 .team li{margin:3pt 0}
 .title-page .date{margin-top:30pt;font-size:12pt;text-align:center}.repo{font-size:10pt;color:#555;text-align:center}
 .figrow{display:flex;gap:14pt;align-items:flex-start;justify-content:center;break-inside:avoid}
-.figrow figure{margin:0;flex:1}.figrow figure.narrow{flex:0 0 28%}
+.figrow figure{margin:0;flex:1}.figrow figure.narrow{flex:0 0 22%}.figrow figure img{max-height:60mm;width:auto}
 figcaption{font-size:9pt;color:#333;text-align:center}
 </style></head><body><div class="title-page">
 <p class="course">SENG 481 Introduction to Generative AI</p>
@@ -48,7 +48,7 @@ figcaption{font-size:9pt;color:#333;text-align:center}
 
 <h2 id="abstract">Abstract</h2>
 <p>We built a browser meeting room in which every participant speaks their own language and reads live subtitles in theirs. Turkish, English and German are supported. A voice-activity detector in the browser cuts speech into sentences. The server transcribes each sentence with Whisper (through faster-whisper), translates the text once per target language with Meta's NLLB-200 (distilled, 600M parameters, run through CTranslate2), and sends the result to every reader at the same moment. Around this core the project adds a projector "stage" view, audience phones that join by QR code, live emoji reactions, auto-detected highlights, a live AI assistant, a recap with analytics, subtitle and transcript downloads, optional dubbing with ElevenLabs voices, and peer-to-peer camera video.</p>
-<p>On an Apple M4 Pro laptop (CPU only) a spoken sentence of two to three seconds reaches the other participants in a median of 740 ms. Whisper <code>small</code> reaches a word error rate (WER) of 15.6 % on Turkish and 11.4 % on English test clips; NLLB-600M reaches BLEU 46.2 (Turkish to English) and 32.0 (English to Turkish) on 30 sentences. These numbers come from small, partly synthetic test sets and we say so wherever they appear. The backend has 401 automated tests and the frontend 421; a test with 80 simulated phones showed no missed or wrong-language captions. The AI coding agents we used are listed in the AI tools statement in section 9.</p>
+<p>On an Apple M4 Pro laptop (CPU only) a spoken sentence of two to three seconds reaches the other participants in a median of 740 ms with the local models (with optional Gemini translation, about 1.8 to 3.2 s were measured, for better wording). Whisper <code>small</code> reaches a word error rate (WER) of 15.6 % on Turkish and 11.4 % on English test clips; NLLB-600M reaches BLEU 46.2 (Turkish to English) and 32.0 (English to Turkish) on 30 sentences. These numbers come from small, partly synthetic test sets and we say so wherever they appear. The backend has 401 automated tests and the frontend 421; a test with 80 simulated phones showed no missed or wrong-language captions. The AI coding agents we used are listed in the AI tools statement in section 9.</p>
 <h2 id="1-problem-and-goals">1. Problem and goals</h2>
 <p>People who do not share a language still have to sit in the same meeting. Human interpreters are expensive and slow to arrange, and generic translation apps work on one phone, one person at a time. The task assigned to our team was a voice translation assistant for meetings.</p>
 <p>We turned the topic into five goals.</p>
@@ -66,12 +66,13 @@ figcaption{font-size:9pt;color:#333;text-align:center}
 <p><strong>Life of one sentence.</strong> (1) The participant taps the microphone once. The browser asks for the microphone a single time and keeps the stream open. (2) A segmenter reads the signal level every 50 ms, learns the room noise in the first 300 ms, starts a sentence when the level rises above 2.5 times the noise and ends it after 800 ms of quiet; clips shorter than 400 ms are dropped, and a short pre-roll keeps the first syllable. (3) The clip is sent as one JSON <code>utterance</code> message with base64 audio. (4) The backend checks limits, runs speech-to-text in a worker thread behind a semaphore, and sends the speaker a <code>transcript</code> message so they can see what the model heard. (5) For each distinct target language among the other readers it runs the translator once, however many people read that language. (6) It sends one <code>translation</code> message per reader, concurrently, with the timings of each stage, and stores the line in the transcript.</p>
 <p>The full message protocol (join, utterance, translation, summary, reaction, camera and signaling messages, error codes) is specified in <code>docs/DESIGN.md</code> section 6 and is covered by protocol tests on both sides.</p>
 <h2 id="3-components">3. Components</h2>
+<p><strong>One-command demo start.</strong> <code>scripts/demo.sh</code> starts the backend, the production frontend, a same-origin proxy and a public Cloudflare tunnel with one command, prints the room links and QR code, and every page reconnects automatically if the connection drops.</p>
 <p><strong>Hands-free microphone and voice-activity detection.</strong> The first version needed a held button. We replaced it with a single-tap microphone and an automatic sentence cutter because holding a key during a meeting was unnatural. The segmenter is a pure function with its own unit tests; a browser without <code>AudioContext</code> falls back to tap-to-record.</p>
 <p><strong>Speech to text.</strong> faster-whisper runs Whisper <code>small</code> on the CPU with greedy decoding; on Apple Silicon it uses float32, elsewhere int8. The built-in voice-activity filter removes silence. Safari-style MP4 audio and Chrome WebM/Opus were both decoded in our integration test.</p>
-<p><strong>Translation.</strong> NLLB-200 distilled 600M converted once to CTranslate2 int8 (about 600 MB on disk), four CPU threads, beam size 2. The plain transformers engine remains available as a fallback.</p>
+<p><strong>Translation.</strong> Two paths. The local path is NLLB-200 distilled 600M converted once to CTranslate2 int8 (about 600 MB on disk), four CPU threads, beam size 2; it needs no key and no internet (the plain transformers engine is a further fallback). When a Gemini key is configured, live translation goes through Gemini first, because its wording is more accurate, and falls back to NLLB automatically if a call fails or times out. In our measurement the caption then arrives about 1.8 to 3.2 s after the sentence, slower than the 740 ms of the pure local path. The evaluation in section 5 measures the local NLLB path only.</p>
 <p><strong>Rooms and live captions.</strong> Speakers see the newest line large and older lines fading, a participant list with "who is speaking" indicators that appear before the caption arrives, adjustable caption size, search and copy, and an invite link. A meeting clock and keyboard shortcuts (Space for the microphone) round out the screen.</p>
 <p><strong>Dubbing.</strong> With "read translations aloud" on, each translated sentence is synthesised with ElevenLabs (Flash v2.5, covering Turkish, English and German). Each speaker gets a distinct voice for the whole meeting, so the listener can tell who is talking without looking.</p>
-<p><strong>Summary and live AI assistant.</strong> At the end of the meeting every participant gets a summary and action items in their own language, from Gemini when a key is configured and from a rule-based extractive fallback otherwise (the screen says which one it is). During the meeting an assistant panel shows live notes, decisions and action items with owners, refreshed at most every 30 seconds, and lets anyone ask a question about what was said so far.</p>
+<p><strong>Summary and live AI assistant.</strong> The assistant is a persistent card at the bottom right of the room on desktop, always in view. At the end of the meeting every participant gets a summary and action items in their own language, from Gemini when a key is configured and from a rule-based extractive fallback otherwise (the screen says which one it is). During the meeting the card shows live notes, decisions and action items with owners, refreshed at most every 30 seconds, and lets anyone ask a question about what was said so far.</p>
 <p><strong>Stage, audience phones and reactions.</strong> The stage page is a projector view with giant captions, two languages side by side, a QR code, and a live count of the audience per language. Audience members scan the QR code, choose a language and read along on their phones without installing anything; they cannot speak. They can tap emoji reactions, which the server batches every 250 ms for the stage. Translation still runs once per language, not once per viewer, so 80 or 300 phones cost almost nothing extra.</p>
 <p><strong>Recap and downloads.</strong> The end-of-meeting screen shows length, utterances, words, talk time per person, languages and pace, plus the summary. The transcript downloads as TXT, SRT or VTT in any meeting language; subtitle cues are timed from the room start so they line up with a recording.</p>
 <p><strong>Camera video.</strong> Speakers can switch on a camera. Video travels peer to peer over WebRTC between speakers and to the stage; the backend only relays offers, answers and ICE candidates and limits the number of cameras per room. Audience phones never receive video.</p>
@@ -103,12 +104,12 @@ figcaption{font-size:9pt;color:#333;text-align:center}
 </tr>
 <tr>
 <td>Translation</td>
-<td>NLLB-200 distilled 600M through CTranslate2 int8</td>
+<td>NLLB-200 distilled 600M through CTranslate2 int8, with Gemini as an optional higher-quality first choice and NLLB as automatic fallback</td>
 <td>Covers 200 languages including Turkish and German, translates directly between any pair, small enough for a CPU, no per-request cost</td>
 <td>The licence is CC-BY-NC 4.0 (fine for a course project, not for a commercial product); idioms and numbers are sometimes wrong</td>
 </tr>
 <tr>
-<td>Summary and assistant</td>
+<td>Summary, assistant, optional live translation</td>
 <td>Gemini (free tier) with an extractive fallback</td>
 <td>A language model writes much better summaries than rules; the fallback keeps the product working with no key</td>
 <td>Needs an API key and internet; quota can run out, then the fallback answers</td>
@@ -319,11 +320,11 @@ figcaption{font-size:9pt;color:#333;text-align:center}
 <tbody>
 <tr>
 <td>Alparslan Kılınç</td>
-<td>Repository, CI and commit rules; backend skeleton, rooms, WebSocket endpoint, speech-to-text and translation wiring, transcripts, summary; the evaluation scripts, report and final integration check; demo script; hands-free microphone, home and room redesign, faster translation, stage mode, audience phones with QR, reactions, highlights, recap analytics; review and integration of team pull requests; merged PRs #1-#9, #19-#23, #26-#28, #34-#37, #39-#41, #44, #45, #56, #61 (plus the plan and camera follow-up PRs #58, #59, #63)</td>
+<td>Repository, CI and commit rules; backend skeleton, rooms, WebSocket endpoint, speech-to-text and translation wiring, transcripts, summary; the evaluation scripts, report and final integration check; demo script; hands-free microphone, home and room redesign, faster translation, stage mode, audience phones with QR, reactions, highlights, recap analytics; review and integration of team pull requests; merged PRs #1-#9, #19-#23, #26-#28, #34-#37, #39-#41, #44, #45, #56, #61, #64-#67, #69, #70 (plus the plan and camera follow-up PRs #58, #59, #63), including Gemini deadlines and backoff, Gemini translation with NLLB fallback, the one-command demo start and the assistant corner card</td>
 </tr>
 <tr>
 <td>Semiha Çıtırkı</td>
-<td>Visual polish (T-21), third language German (T-22), subtitle file download in SRT and VTT (T-47), live meeting clock (T-48); merged PRs #11, #13, #52, #54</td>
+<td>Visual polish (T-21), third language German (T-22), subtitle file download in SRT and VTT (T-47), live meeting clock (T-48); merged PRs #11, #13, #51, #52, #54</td>
 </tr>
 <tr>
 <td>Serenay Kumandaveren</td>

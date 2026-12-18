@@ -1,0 +1,25 @@
+/*
+  The live AI assistant as a corner card (desktop, >= 1024 px). Everything is scoped under .cinema.
+  While the card is open, .cinema[data-card="open"] reserves a right-hand column (--card-col) so the
+  top bar, camera tiles, captions and the control dock all centre in the space left of the card and
+  never sit under it. The drawer (below 1024 px) does not use any of this.
+*/
+
+.cinema {
+  --card-w: 22rem;
+  --card-col: 24.5rem; /* card width + 1 rem right margin + 1.5 rem gap */
+}
+
+.cinema .assistant-card {
+  width: var(--card-w);
+  max-height: min(50dvh, 32rem);
+}
+
+@media (min-width: 1024px) {
+  .cinema[data-card="open"] {
+    padding-right: var(--card-col);
+  }
+  .cinema[data-card="open"] .dock-zone {
+    right: var(--card-col);
+  }
+}

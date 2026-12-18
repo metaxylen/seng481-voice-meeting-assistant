@@ -103,7 +103,7 @@ Priority: **Must** = core pipeline, rooms, subtitles, transcript, CI, evaluation
 | T-38 | Faster translation (target under 2 s per sentence) | 6 | Must | T-10 | DONE | Alparslan | fix/faster-translation | 2026-12-15 |
 | T-39 | Stage mode: projector screen with giant live captions and live audience counter | 6 | Must | T-37 | DONE | Alparslan | fix/audience-stage | 2026-12-15 |
 | T-40 | The whole audience joins from their phones (QR, 80 people) | 6 | Must | T-33 | DONE | Alparslan | fix/audience-stage | 2026-12-15 |
-| T-41 | Live AI meeting assistant panel | 6 | Should | T-18 | DONE | Zerda Güngör | task/T-41-ai-assistant | 2026-12-18 |
+| T-41 | Live AI meeting assistant panel | 6 | Should | T-18 | DONE | Zerda Güngör | task/T-41-ai-assistant | 2026-12-16 |
 | T-42 | "Who is talking" live indicators | 6 | Should | T-35 | DONE | Zerda Güngör | task/T-42-speaking-indicator | 2026-12-15 |
 | T-43 | Meeting analytics on the recap (talk time, languages, pace) | 6 | Should | T-19 | DONE | Alparslan | fix/recap-analytics | 2026-12-15 |
 | T-44 | Live emoji reactions from phones on the stage | 6 | Should | T-39, T-40 | DONE | Alparslan | fix/audience-stage | 2026-12-15 |

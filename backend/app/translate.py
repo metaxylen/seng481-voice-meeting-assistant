@@ -1,6 +1,12 @@
+import json
 import logging
 import os
 import shutil
+import threading
+import time
+import urllib.request
+from collections import OrderedDict
+from collections.abc import Callable
 from pathlib import Path
 from typing import Any, Protocol
 
@@ -92,7 +98,9 @@ class Ct2NllbTranslator:
             return
         from ctranslate2.converters import TransformersConverter
 
-        logger.info("Converting %s to CTranslate2 (one time) into %s", self.model_name, self.model_dir)
+        logger.info(
+            "Converting %s to CTranslate2 (one time) into %s", self.model_name, self.model_dir
+        )
         self.model_dir.parent.mkdir(parents=True, exist_ok=True)
         # Convert into a temporary folder first so an interrupted run never leaves a broken one.
         tmp_dir = self.model_dir.with_name(self.model_dir.name + ".tmp")
@@ -152,9 +160,145 @@ class Ct2NllbTranslator:
         return self._tokenizer.decode(ids, skip_special_tokens=True)
 
 
+GEMINI_URL = "https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent"
+
+
+def _http_post(url: str, api_key: str, body: dict, timeout: float) -> dict:
+    request = urllib.request.Request(
+        url,
+        json.dumps(body).encode(),
+        {"Content-Type": "application/json", "x-goog-api-key": api_key},
+    )
+    with urllib.request.urlopen(request, timeout=timeout) as response:
+        return json.load(response)
+
+
+class GeminiTranslator:
+    """Higher-quality translation with Gemini (measured 32/32 good lines against 19/32 for NLLB).
+
+    One request translates the sentence into every enabled language at once and the answers are
+    cached, so the second `translate` call for the same utterance costs nothing. Raises on any
+    failure (timeout, quota, bad reply); `FallbackTranslator` turns that into an NLLB translation.
+    """
+
+    CACHE_SIZE = 64
+
+    def __init__(
+        self,
+        settings: Settings,
+        post: Callable[[str, str, dict, float], dict] = _http_post,
+    ) -> None:
+        self.api_key = settings.gemini_api_key
+        self.model = settings.gemini_translate_model
+        self.timeout = settings.gemini_translate_timeout_s
+        self.languages = settings.supported_language_codes
+        self._post = post
+        self._cache: OrderedDict[tuple[str, str], dict[str, str]] = OrderedDict()
+        self._lock = threading.Lock()
+
+    def warm_up(self) -> None:
+        return None
+
+    def _prompt(self, text: str, source: str, targets: list[str]) -> str:
+        names = {c: get_language(c).name for c in [source, *targets]}
+        wanted = ", ".join(f'"{c}" ({names[c]})' for c in targets)
+        return (
+            f"You translate live meeting speech from {names[source]}. Translate the sentence "
+            f"into these languages: {wanted}. Keep names, numbers and meaning exact; keep every "
+            "sentence, do not add or drop anything; use natural spoken style. Reply with a JSON "
+            "object whose keys are the language codes and whose values are the translations.\n\n"
+            f"{text}"
+        )
+
+    def _request(self, text: str, source: str, targets: list[str]) -> dict[str, str]:
+        body = {
+            "contents": [{"parts": [{"text": self._prompt(text, source, targets)}]}],
+            "generationConfig": {
+                "temperature": 0,
+                "responseMimeType": "application/json",
+                "thinkingConfig": {"thinkingBudget": 0},
+            },
+        }
+        reply = self._post(GEMINI_URL.format(model=self.model), self.api_key, body, self.timeout)
+        raw = reply["candidates"][0]["content"]["parts"][0]["text"]
+        data = json.loads(raw)
+        result = {}
+        for code in targets:
+            value = data.get(code)
+            if not isinstance(value, str) or not value.strip():
+                raise ValueError(f"Gemini returned no {code} translation")
+            result[code] = value.strip()
+        return result
+
+    def translate(self, text: str, source: str, target: str) -> str:
+        if source == target or text.strip() == "":
+            return text
+        key = (source, text)
+        with self._lock:
+            cached = self._cache.get(key)
+            if cached is not None and target in cached:
+                return cached[target]
+        targets = [c for c in self.languages if c != source]
+        if target not in targets:
+            targets.append(target)
+        result = self._request(text, source, targets)
+        with self._lock:
+            self._cache[key] = result
+            while len(self._cache) > self.CACHE_SIZE:
+                self._cache.popitem(last=False)
+        return result[target]
+
+
+class FallbackTranslator:
+    """Try the primary translator; on failure use the fallback and pause the primary for a while.
+
+    The pause keeps a quota error or an outage from adding the primary's timeout to every
+    utterance of a live meeting.
+    """
+
+    def __init__(
+        self,
+        primary: Translator,
+        fallback: Translator,
+        cooldown_s: float,
+        clock: Callable[[], float] = time.monotonic,
+    ) -> None:
+        self.primary = primary
+        self.fallback = fallback
+        self.cooldown_s = cooldown_s
+        self._clock = clock
+        self._paused_until = 0.0
+
+    def warm_up(self) -> None:
+        self.fallback.warm_up()  # NLLB must be ready before the first outage
+        self.primary.warm_up()
+
+    def translate(self, text: str, source: str, target: str) -> str:
+        if source == target or text.strip() == "":
+            return text
+        if self._clock() >= self._paused_until:
+            try:
+                return self.primary.translate(text, source, target)
+            except Exception as exc:  # noqa: BLE001 - any Gemini failure means use NLLB
+                self._paused_until = self._clock() + self.cooldown_s
+                logger.warning(
+                    "Gemini translation failed (%s); using NLLB for %.0f s",
+                    type(exc).__name__,
+                    self.cooldown_s,
+                )
+        return self.fallback.translate(text, source, target)
+
+
 def get_translator(settings: Settings) -> Translator:
     if settings.mock_models or settings.translator_backend == "mock":
         return MockTranslator()
     if settings.nllb_engine == "ctranslate2":
-        return Ct2NllbTranslator(settings)
-    return NllbTranslator(settings.nllb_model, settings.nllb_device)
+        nllb: Translator = Ct2NllbTranslator(settings)
+    else:
+        nllb = NllbTranslator(settings.nllb_model, settings.nllb_device)
+    wants_gemini = settings.translator_backend in ("auto", "gemini")
+    if wants_gemini and settings.gemini_api_key:
+        return FallbackTranslator(
+            GeminiTranslator(settings), nllb, settings.gemini_translate_cooldown_s
+        )
+    return nllb
