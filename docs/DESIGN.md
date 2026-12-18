@@ -270,6 +270,8 @@ Backend variables are read in `backend/app/config.py` (`Settings`) from the proc
 | `MAX_AUDIO_BYTES` | `2000000` | Largest accepted decoded audio |
 | `MAX_UTTERANCE_SECONDS` | `30` | Longest accepted `duration_ms` |
 | `ROOM_TTL_MINUTES` | `120` | Idle rooms are dropped after this |
+| `DEMO_ROOM_ENABLED` | `1` | `1` replays the saved demo meeting in the room named by `DEMO_ROOM_ID` while someone is in it; `0` switches the demo room off |
+| `DEMO_ROOM_ID` | `canli-demo` | Room id of the saved demo meeting |
 | `MODEL_CONCURRENCY` | `1` | Parallel model calls. Keep at 1: the model classes are not thread-safe (section 4) |
 | `MOCK_MODELS` | `0` | `1` forces mock STT, translation, summary and TTS (no downloads, no keys) |
 | `WHISPER_BACKEND` | `faster-whisper` | `faster-whisper` or `mock` |
