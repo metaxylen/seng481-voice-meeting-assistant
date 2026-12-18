@@ -114,6 +114,8 @@ Priority: **Must** = core pipeline, rooms, subtitles, transcript, CI, evaluation
 | T-49 | Camera signaling and WebRTC mesh engine | 6 | Must | T-37, T-42 | DONE | Yiğit Burak Çetin | task/T-49-camera-video | 2026-12-18 |
 | T-50 | Meeting room camera UI | 6 | Must | T-37, T-42 | DONE | Yiğit Burak Çetin | task/T-50-camera-ui | 2026-12-18 |
 | T-51 | Stage video, end-to-end multi-device test and demo readiness | 6 | Must | T-49, T-50 | IN PROGRESS | Alparslan | task/T-51-stage-video | 2026-12-18 |
+| T-52 | Live streaming captions while you speak | 6 | Must | T-35, T-38, T-42 | IN PROGRESS | Alparslan | task/T-52-live-partials | 2026-12-18 |
+| T-53 | Faster sentence end (adaptive end-of-speech) | 6 | Must | T-35 | IN PROGRESS | Alparslan | task/T-53-faster-end | 2026-12-18 |
 
 ## Phases and parallel work
 
@@ -125,7 +127,7 @@ Priority: **Must** = core pipeline, rooms, subtitles, transcript, CI, evaluation
 | 3 Text-to-speech | ElevenLabs read-aloud | T-23 can start right after T-02, even during Phase 1; T-24 after T-10; T-25 after T-24 |
 | 4 Evaluation | WER, BLEU, latency, report | T-26, T-27 start as soon as T-05 and T-06 are DONE; T-28 after T-10 and T-26; T-29 last |
 | 5 Demo | Integration test, script, checklist, rehearsal | T-30, then T-31 |
-| 6 Wow | What the 80 people in the room see and use: the audience joins on their phones, giant captions on the projector, live reactions, an AI assistant | T-35 to T-38 run now; T-39, T-40, T-41, T-43 start any time (new files, plug-in notes); T-42 after T-35; T-44 after T-39 and T-40; T-45 any time; T-49 (camera engine) and T-50 (camera UI) in parallel after T-37 and T-42; T-51 (stage video and the real-device camera test) after both; T-46 last |
+| 6 Wow | What the 80 people in the room see and use: the audience joins on their phones, giant captions on the projector, live reactions, an AI assistant | T-35 to T-38 run now; T-39, T-40, T-41, T-43 start any time (new files, plug-in notes); T-42 after T-35; T-44 after T-39 and T-40; T-45 any time; T-49 (camera engine) and T-50 (camera UI) in parallel after T-37 and T-42; T-51 (stage video and the real-device camera test) after both; T-52 (live interim captions) and T-53 (adaptive end of speech) in parallel, any time after T-35; T-46 last |
 
 Interface summary used by many tasks (details in each task):
 
@@ -2318,6 +2320,34 @@ A **reviewer who is not the author** checks out the PR branch, runs backend and 
 - Rehearsing the demo with the camera off because "it works" and then enabling it on the day.
 
 **Out of scope:** changes to the engine, the signaling or the room tiles (open an issue or a fix PR against T-49 or T-50); a media server (SFU), recording video, WebRTC audio, camera on the audience phones, a camera preview on the ready screen, choosing between several cameras; deploying anything to the cloud; paying for a TURN service (free options only; ask the human before any spend).
+
+### T-52: Live streaming captions while you speak
+
+**Goal:** nothing appears while a person talks. Baseline (dev Mac, Whisper `small` float32 beam 1, NLLB CT2 int8): the segmenter waits 800 ms of silence, sends the whole utterance, speech to text takes about 0.5 s and translation about 0.2 s, so the caption arrives about 0.75 s after sending and about 1.5 s after the speaker stops; dubbing follows 0.5 to 0.8 s later. After this task interim words show on the room, the stage and `/listen` about 0.7 to 1 s after speech starts, dim and italic, and the final caption replaces them in place. Transcript, recap, analytics, highlights and dubbing see finals only.
+
+**Depends on:** T-35, T-38, T-42, T-39 (DONE). **Workstream:** B, C, D. **Owner:** Alparslan (in progress), parallel with T-53. **Out of scope:** Whisper on GPU or MLX (decided against for now).
+
+**Design:** growing window re-transcribed (no streaming state in faster-whisper): first `partial_utterance` after 400 ms of speech, then every 900 ms, window up to 10 s, from the same MediaRecorder started with `start(250)` (WebM prefix is valid audio). The utterance id is created at segmenter `start` and shared by partials and the final. Server: one partial per speaker in flight, run only when the model semaphore is free (never queued, so finals are never delayed), stale partials (lower `seq`, or final already received) dropped, no `error` ever sent for a partial, at most one per 700 ms and 40 per utterance. Broadcast `caption_partial` `{utterance_id, seq, speaker_id, speaker_name, source_language, target_language, source_text, text|null, ts}` with the same fan-out as `translation` plus the sender; interim translation throttled (`PARTIAL_TRANSLATE`). Settings: `PARTIAL_CAPTIONS=1` (kill switch), `PARTIAL_FIRST_MS`, `PARTIAL_EVERY_MS`, `PARTIAL_MAX_WINDOW_MS`, `PARTIAL_MIN_INTERVAL_MS`, `PARTIAL_TRANSLATE`. UI: partials live in their own `partials` state (never in `lines`), rendered as `.cap-partial` in the slot of the next line with reserved height; the "is speaking" placeholder hides while a partial is visible; German works like the others.
+
+**Files:** new `backend/app/partial.py`, `frontend/lib/partialPlan.ts`, `frontend/lib/partialCaptions.ts` (+ tests), `backend/eval/run_partial_latency.py`; modify `backend/app/protocol.py`, `main.py`, `config.py`, `.env.example`, `frontend/lib/useRecorder.ts`, `useHandsFreeMic.ts`, `protocol.ts`, `useRoomSocket.ts`, `roomState.ts`, `viewerState.ts`, `stage.ts`, `RoomScreen.tsx`, `cinema/CaptionStage.tsx`, `StageScreen.tsx`, `ListenScreen.tsx`, `docs/DESIGN.md` (sections 6, 10), `docs/EVALUATION.md`. Not `segmenter.ts` (T-53).
+
+**Acceptance:** (1) first interim words visible at most about 700 ms after speech starts on the dev Mac (about 1.1 s translated); (2) median speaker-stops-to-final not more than 100 ms worse than before; (3) the final replaces the interim text in place, no flicker or jump; (4) transcript, `.srt`, recap and dubbing contain no interim text; (5) visible on the room, stage and a 390 px `/listen` in tr, en, de; (6) `PARTIAL_CAPTIONS=0` restores today's behaviour; (7) a before/after latency table with CPU numbers from `run_partial_latency` in `docs/EVALUATION.md`.
+
+**Tests:** backend (mock models): partial delivered, dropped when the model is busy, dropped when stale after the final, lower `seq` dropped, rate limit, no `error` on bad audio, no transcript entry, no tts, two speakers both get partials, German language passed; frontend: `partialPlan` timing, `partialCaptions` reducer (add, replace by final, expire), `roomState` keeps partials out of `lines`, protocol parsing. Check commands: `cd backend && python -m pytest -q && ruff check .`; `cd frontend && npm run lint && npm test && npm run build`. Verify in a real browser with two windows and the stage.
+
+### T-53: Faster sentence end (adaptive end-of-speech)
+
+**Goal:** the segmenter waits a fixed 800 ms (`SILENCE_MS`) after the speaker stops before sending, the biggest piece of the baseline (about 1.5 s from stop to caption). Make the wait adaptive: about 450 to 600 ms when the sentence clearly ended (falling energy), 800 ms for very short fragments, never below 600 ms in a noisy room, so the median wait is at most 550 ms without chopping sentences.
+
+**Depends on:** T-35 (DONE). **Workstream:** D. **Owner:** Alparslan (in progress), parallel with T-52. **Out of scope:** Whisper on GPU or MLX; a neural VAD.
+
+**Files:** modify `frontend/lib/segmenter.ts` and `segmenter.test.ts` (old tests stay), new `frontend/lib/endpointing.ts` + test (pure `chooseWait`, constants `SILENCE_MS_FAST=450`, `SILENCE_MS_NORMAL=600`, `SILENCE_MS_LONG=800`, bounds), a small measurement script `frontend/tools/endpointing-eval.ts` over recorded or synthetic tr/en/de clips with mid-sentence pauses (split errors and wait at fixed 800, 650, 500 and adaptive), `docs/EVALUATION.md` (table), `docs/DESIGN.md` section 8. Not `useHandsFreeMic.ts` or anything T-52 owns.
+
+**Acceptance:** (1) median end-of-speech wait at most 550 ms on the clean set; (2) split-error rate at most the 800 ms rate plus 2 percentage points; (3) a 4 s sentence with a 500 ms mid-sentence pause stays one caption; (4) works with pink noise at SNR 20 dB; (5) cough still discarded, `flush` still immediate, `MIN_SPEECH_MS` and the `start` event unchanged (T-52 uses them); (6) table in `docs/EVALUATION.md`.
+
+**Tests:** segmenter unit tests with synthetic envelopes for each rule (short fragment, falling trail, abrupt stop, long utterance, mid-sentence pause kept together, noisy room floor, bounds, flush, max segment, cough) and `chooseWait` boundaries; the measurement script on a fake envelope. Checks as in T-52. Verify with a real microphone: five sentences with and without a mid-sentence pause.
+
+**Interaction:** T-52 and T-53 own different files and can merge in either order; whoever merges second re-runs the other's checks.
 
 ---
 
