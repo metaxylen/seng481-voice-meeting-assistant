@@ -108,7 +108,7 @@ A conflict means two people changed the same lines. Git stops and marks the file
 - Run the task's checks before marking it `DONE`.
 - Keep changes inside the files the task lists, unless the plan says otherwise.
 - Keep the progress table the single place for status. Your own row only.
-- Keep the stack as written in `docs/DESIGN.md`: no WebRTC audio and no media server: camera video between speakers is peer-to-peer (T-49), no database, no authentication, no voice cloning. When a task seems to need one, stop and ask the human.
+- Keep the stack as written in `docs/DESIGN.md`: no media server: camera video and live voice between speakers are peer-to-peer WebRTC meshes (T-49, PR #82), and only the signaling goes through the backend, no database, no authentication, no voice cloning. When a task seems to need one, stop and ask the human.
 - Keep model downloads out of tests: backend tests use mocks (`MOCK_MODELS=1`); real-model tests carry `@pytest.mark.slow` and run only with `RUN_SLOW=1`.
 - Keep names identical to `docs/DESIGN.md` and the task's Interfaces block (message types such as `join`, `utterance`, `transcript`, `translation`, `tts_audio`, `summary`, `meeting_ended`, `error`; env vars such as `MOCK_MODELS`, `WHISPER_MODEL`, `SUPPORTED_LANGUAGES`).
 - Change a name in all documents in the same pull request.
