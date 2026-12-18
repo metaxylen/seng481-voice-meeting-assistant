@@ -48,7 +48,7 @@ figcaption{font-size:9pt;color:#333;text-align:center}
 
 <h2 id="abstract">Abstract</h2>
 <p>We built a browser meeting room in which every participant speaks their own language and reads live subtitles in theirs. Turkish, English and German are supported. A voice-activity detector in the browser cuts speech into sentences. The server transcribes each sentence with Whisper (through faster-whisper), translates the text once per target language with Meta's NLLB-200 (distilled, 600M parameters, run through CTranslate2), and sends the result to every reader at the same moment. Around this core the project adds a projector "stage" view, audience phones that join by QR code, live emoji reactions, auto-detected highlights, a live AI assistant, a recap with analytics, subtitle and transcript downloads, optional dubbing with ElevenLabs voices, and peer-to-peer camera video.</p>
-<p>On an Apple M4 Pro laptop (CPU only) a spoken sentence of two to three seconds reaches the other participants in a median of 740 ms. Whisper <code>small</code> reaches a word error rate (WER) of 15.6 % on Turkish and 11.4 % on English test clips; NLLB-600M reaches BLEU 46.2 (Turkish to English) and 32.0 (English to Turkish) on 30 sentences. These numbers come from small, partly synthetic test sets and we say so wherever they appear. The backend has 396 automated tests and the frontend 412; a test with 80 simulated phones showed no missed or wrong-language captions. The AI coding agents we used are listed in the AI tools statement in section 9.</p>
+<p>On an Apple M4 Pro laptop (CPU only) a spoken sentence of two to three seconds reaches the other participants in a median of 740 ms. Whisper <code>small</code> reaches a word error rate (WER) of 15.6 % on Turkish and 11.4 % on English test clips; NLLB-600M reaches BLEU 46.2 (Turkish to English) and 32.0 (English to Turkish) on 30 sentences. These numbers come from small, partly synthetic test sets and we say so wherever they appear. The backend has 401 automated tests and the frontend 421; a test with 80 simulated phones showed no missed or wrong-language captions. The AI coding agents we used are listed in the AI tools statement in section 9.</p>
 <h2 id="1-problem-and-goals">1. Problem and goals</h2>
 <p>People who do not share a language still have to sit in the same meeting. Human interpreters are expensive and slow to arrange, and generic translation apps work on one phone, one person at a time. The task assigned to our team was a voice translation assistant for meetings.</p>
 <p>We turned the topic into five goals.</p>
@@ -272,7 +272,7 @@ figcaption{font-size:9pt;color:#333;text-align:center}
 <tbody>
 <tr>
 <td>Backend unit and integration tests (<code>MOCK_MODELS=1 pytest -q</code>)</td>
-<td>396 passed, 5 skipped (the skipped ones load real models and need <code>RUN_SLOW=1</code>)</td>
+<td>401 passed, 5 skipped (the skipped ones load real models and need <code>RUN_SLOW=1</code>)</td>
 </tr>
 <tr>
 <td>Backend lint (<code>ruff check .</code>)</td>
@@ -280,7 +280,7 @@ figcaption{font-size:9pt;color:#333;text-align:center}
 </tr>
 <tr>
 <td>Frontend tests (<code>npm test</code>, vitest)</td>
-<td>412 tests in 44 files passed</td>
+<td>421 tests in 45 files passed</td>
 </tr>
 <tr>
 <td>Frontend lint and production build</td>

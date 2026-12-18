@@ -22,7 +22,7 @@
 
 We built a browser meeting room in which every participant speaks their own language and reads live subtitles in theirs. Turkish, English and German are supported. A voice-activity detector in the browser cuts speech into sentences. The server transcribes each sentence with Whisper (through faster-whisper), translates the text once per target language with Meta's NLLB-200 (distilled, 600M parameters, run through CTranslate2), and sends the result to every reader at the same moment. Around this core the project adds a projector "stage" view, audience phones that join by QR code, live emoji reactions, auto-detected highlights, a live AI assistant, a recap with analytics, subtitle and transcript downloads, optional dubbing with ElevenLabs voices, and peer-to-peer camera video.
 
-On an Apple M4 Pro laptop (CPU only) a spoken sentence of two to three seconds reaches the other participants in a median of 740 ms. Whisper `small` reaches a word error rate (WER) of 15.6 % on Turkish and 11.4 % on English test clips; NLLB-600M reaches BLEU 46.2 (Turkish to English) and 32.0 (English to Turkish) on 30 sentences. These numbers come from small, partly synthetic test sets and we say so wherever they appear. The backend has 396 automated tests and the frontend 412; a test with 80 simulated phones showed no missed or wrong-language captions. The AI coding agents we used are listed in the AI tools statement in section 9.
+On an Apple M4 Pro laptop (CPU only) a spoken sentence of two to three seconds reaches the other participants in a median of 740 ms. Whisper `small` reaches a word error rate (WER) of 15.6 % on Turkish and 11.4 % on English test clips; NLLB-600M reaches BLEU 46.2 (Turkish to English) and 32.0 (English to Turkish) on 30 sentences. These numbers come from small, partly synthetic test sets and we say so wherever they appear. The backend has 401 automated tests and the frontend 421; a test with 80 simulated phones showed no missed or wrong-language captions. The AI coding agents we used are listed in the AI tools statement in section 9.
 
 ## 1. Problem and goals
 
@@ -145,9 +145,9 @@ The 80 viewers add a few milliseconds, because translation runs per language and
 
 | Check | Result |
 | --- | --- |
-| Backend unit and integration tests (`MOCK_MODELS=1 pytest -q`) | 396 passed, 5 skipped (the skipped ones load real models and need `RUN_SLOW=1`) |
+| Backend unit and integration tests (`MOCK_MODELS=1 pytest -q`) | 401 passed, 5 skipped (the skipped ones load real models and need `RUN_SLOW=1`) |
 | Backend lint (`ruff check .`) | no findings |
-| Frontend tests (`npm test`, vitest) | 412 tests in 44 files passed |
+| Frontend tests (`npm test`, vitest) | 421 tests in 45 files passed |
 | Frontend lint and production build | passed |
 | Continuous integration (GitHub Actions) | three jobs on every pull request: backend, frontend, and a commit-message check |
 

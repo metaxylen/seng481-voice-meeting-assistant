@@ -63,8 +63,8 @@ The first start downloads about 0.5 GB for Whisper `small` and about 2.5 GB for 
 ## Tests
 
 ```bash
-cd backend && MOCK_MODELS=1 python -m pytest -q && ruff check .    # 396 passed, 5 skipped
-cd frontend && npm test && npm run lint && npm run build           # 412 tests in 44 files
+cd backend && MOCK_MODELS=1 python -m pytest -q && ruff check .    # 401 passed, 5 skipped
+cd frontend && npm test && npm run lint && npm run build           # 421 tests in 45 files
 ```
 
 CI (GitHub Actions) runs the same checks and a commit-message check on every pull request. The evaluation scripts (WER, BLEU, latency, load) are in `backend/eval/`; see [docs/EVALUATION.md](docs/EVALUATION.md).
