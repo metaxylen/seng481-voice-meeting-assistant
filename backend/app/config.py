@@ -18,9 +18,11 @@ class Settings(BaseSettings):
     backend_host: str = "127.0.0.1"
     backend_port: int = 8000
     allowed_origins: str = "http://localhost:3000"
-    supported_languages: str = "tr,en"
+    supported_languages: str = "tr,en,de"
     max_participants: int = 6
     max_viewers: int = 300
+    # Cameras on at once in one room (T-49): a peer-to-peer mesh of 4 fits one laptop's upload.
+    max_cameras: int = Field(default=4, ge=1)
     max_audio_bytes: int = 2_000_000
     max_utterance_seconds: int = 30
     room_ttl_minutes: int = 120

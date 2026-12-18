@@ -11,4 +11,17 @@ describe("buildTranscriptUrl", () => {
   it("encodes unusual characters", () => {
     expect(buildTranscriptUrl("http://localhost:8000", "a b", "tr")).toContain("/rooms/a%20b/");
   });
+
+  it("adds the subtitle format when one is asked for", () => {
+    expect(buildTranscriptUrl("http://localhost:8000", "demo", "en", "srt")).toBe(
+      "http://localhost:8000/rooms/demo/transcript?lang=en&format=srt",
+    );
+    expect(buildTranscriptUrl("http://localhost:8000", "demo", "en", "vtt")).toMatch(/&format=vtt$/);
+  });
+
+  it("keeps the plain url for txt", () => {
+    expect(buildTranscriptUrl("http://localhost:8000", "demo", "en", "txt")).toBe(
+      "http://localhost:8000/rooms/demo/transcript?lang=en",
+    );
+  });
 });

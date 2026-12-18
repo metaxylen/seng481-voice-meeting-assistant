@@ -7,6 +7,10 @@ from typing import Annotated, Literal
 
 from pydantic import BaseModel, Field, StrictBool, TypeAdapter, ValidationError, field_validator
 
+# Camera signaling (T-49): one SDP is a few KB, one ICE candidate a few hundred bytes.
+MAX_SDP_CHARS = 16_384
+MAX_CANDIDATE_BYTES = 4_096
+
 # The fixed reaction set (T-44). The same list lives in frontend/lib/reactions.ts.
 REACTION_EMOJIS: tuple[str, ...] = ("👏", "😂", "😮", "❤️", "🔥")
 
@@ -30,6 +34,7 @@ class ErrorCode(StrEnum):
     TEST_BUSY = "test_busy"
     TEST_LIMIT = "test_limit"
     TEST_AFTER_JOIN = "test_after_join"
+    CAMERA_LIMIT = "camera_limit"
 
 
 class ProtocolError(Exception):
@@ -120,6 +125,45 @@ class AskMessage(BaseModel):
         return value
 
 
+class CameraMessage(BaseModel):
+    """My camera started (on) or stopped (T-49). Only the state: video goes peer to peer."""
+
+    type: Literal["camera"]
+    on: StrictBool
+
+
+_PeerId = Annotated[str, Field(min_length=1, max_length=40)]
+_Sdp = Annotated[str, Field(min_length=1, max_length=MAX_SDP_CHARS)]
+
+
+class RtcOfferMessage(BaseModel):
+    type: Literal["rtc_offer"]
+    to: _PeerId
+    sdp: _Sdp
+
+
+class RtcAnswerMessage(BaseModel):
+    type: Literal["rtc_answer"]
+    to: _PeerId
+    sdp: _Sdp
+
+
+class RtcIceMessage(BaseModel):
+    type: Literal["rtc_ice"]
+    to: _PeerId
+    candidate: dict
+
+    @field_validator("candidate")
+    @classmethod
+    def _small(cls, value: dict) -> dict:
+        # Measured as compact JSON, the way the browser sends it.
+        if len(json.dumps(value, separators=(",", ":")).encode()) > MAX_CANDIDATE_BYTES:
+            raise ValueError("candidate is too large")
+        return value
+
+
+RtcMessage = RtcOfferMessage | RtcAnswerMessage | RtcIceMessage
+
 ClientMessage = (
     JoinMessage
     | UtteranceMessage
@@ -129,6 +173,10 @@ ClientMessage = (
     | SpeakingMessage
     | ReactMessage
     | AskMessage
+    | CameraMessage
+    | RtcOfferMessage
+    | RtcAnswerMessage
+    | RtcIceMessage
 )
 
 _client_adapter: TypeAdapter[ClientMessage] = TypeAdapter(
@@ -152,6 +200,8 @@ class JoinedMessage(BaseModel):
     participants: list[ParticipantInfo]
     # Whether the live AI assistant (T-41) runs in this room. False: the panel explains why.
     assistant: bool = False
+    # When the room was created (Unix seconds): the meeting clock counts from here (T-48).
+    started_at: float = 0.0
 
 
 class ParticipantsMessage(BaseModel):
@@ -267,6 +317,41 @@ class SpeakingStatusMessage(BaseModel):
     active: bool
 
 
+class CameraStatusMessage(BaseModel):
+    """Someone's camera went on or off (T-49). Never sent to audience phones."""
+
+    type: Literal["camera"] = "camera"
+    participant_id: str
+    on: bool
+
+
+# The relayed signaling messages carry `from` (a Python keyword): the field is `from_id` and
+# `to_json` writes it under its alias.
+class RtcOfferRelay(BaseModel):
+    type: Literal["rtc_offer"] = "rtc_offer"
+    from_id: str = Field(serialization_alias="from")
+    sdp: str
+
+
+class RtcAnswerRelay(BaseModel):
+    type: Literal["rtc_answer"] = "rtc_answer"
+    from_id: str = Field(serialization_alias="from")
+    sdp: str
+
+
+class RtcIceRelay(BaseModel):
+    type: Literal["rtc_ice"] = "rtc_ice"
+    from_id: str = Field(serialization_alias="from")
+    candidate: dict
+
+
+class RtcCloseMessage(BaseModel):
+    """A speaker or the stage left: close the video connection with this id (T-49)."""
+
+    type: Literal["rtc_close"] = "rtc_close"
+    participant_id: str
+
+
 class MeetingEndedMessage(BaseModel):
     type: Literal["meeting_ended"] = "meeting_ended"
 
@@ -309,4 +394,5 @@ def validate_join(msg: JoinMessage) -> None:
 
 
 def to_json(message: BaseModel) -> dict:
-    return message.model_dump(mode="json")
+    # by_alias: only the rtc relays have an alias (`from`); every other model is unchanged.
+    return message.model_dump(mode="json", by_alias=True)

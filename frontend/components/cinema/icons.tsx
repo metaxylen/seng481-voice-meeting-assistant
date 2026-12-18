@@ -82,6 +82,14 @@ export const TextSizeIcon = ({ className = "size-6" }: P) => (
   </svg>
 );
 
+export const MoreIcon = ({ className = "size-6" }: P) => (
+  <svg {...base} className={className}>
+    <circle cx="5" cy="10" r="1.3" fill="currentColor" />
+    <circle cx="10" cy="10" r="1.3" fill="currentColor" />
+    <circle cx="15" cy="10" r="1.3" fill="currentColor" />
+  </svg>
+);
+
 export const OriginalIcon = ({ className = "size-6" }: P) => (
   <svg {...base} className={className}>
     <path d="M3 5.5h8M7 3.5v2M4.4 5.5c.5 2.6 2.4 4.7 5 5.7M9.6 5.5c-.6 2.8-2.7 5-5.6 6" />

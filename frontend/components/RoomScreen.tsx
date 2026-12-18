@@ -2,34 +2,47 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
 import { AssistantPanel } from "@/components/AssistantPanel";
 import { BrandMark } from "@/components/BrandMark";
 import { ErrorBanner } from "@/components/ErrorBanner";
 import { MeetingEndedPanel } from "@/components/MeetingEndedPanel";
 import { MicControl, MicStatus } from "@/components/MicControl";
 import { speakerTint } from "@/components/SpeakerChip";
+import { CameraButton, CameraNote } from "@/components/cinema/CameraButton";
 import { CaptionStage } from "@/components/cinema/CaptionStage";
 import { ControlDock } from "@/components/cinema/ControlDock";
 import { EndDialog } from "@/components/cinema/EndDialog";
+import { LiveStatusPill } from "@/components/cinema/LiveStatusPill";
+import { ShortcutsModal } from "@/components/cinema/ShortcutsModal";
 import { CheckIcon, LinkIcon, PeopleIcon, SpeakerIcon } from "@/components/cinema/icons";
 import { PeopleRow } from "@/components/cinema/PeopleRow";
 import { TranscriptDrawer } from "@/components/cinema/TranscriptDrawer";
+import { VideoGrid } from "@/components/cinema/VideoGrid";
 import { TINT_VAR } from "@/components/cinema/tint";
 import "@/app/cinema.css";
+import "@/app/camera.css";
 import { blobToBase64 } from "@/lib/audio";
 import { AudioQueue, createAudioPlayer, toDataUrl } from "@/lib/audioQueue";
 import { hasFreshNotes } from "@/lib/assistant";
+import { cameraButtonModel } from "@/lib/cameraButton";
+import { buildTiles } from "@/lib/cameraTiles";
 import { BACKEND_HTTP_URL } from "@/lib/config";
 import { dubbingVolume, voiceLabel } from "@/lib/dubbing";
 import { collectHighlights } from "@/lib/highlights";
 import { buildInviteUrl } from "@/lib/invite";
 import { buildTranscriptUrl } from "@/lib/transcriptUrl";
+import { isInteractiveTarget, resolveShortcut, topmostLayer } from "@/lib/roomShortcuts";
+import type { CameraStatus } from "@/lib/rtc/contract";
+import { useRoomCamera, useRoomCameraPeople } from "@/lib/rtc/cameraProvider";
 import { useCaptionSize } from "@/lib/useCaptionSize";
 import { useHandsFreeMic } from "@/lib/useHandsFreeMic";
 import type { RecordedAudio } from "@/lib/useRecorder";
 import type { RoomApi } from "@/lib/useRoomSocket";
 import { useSpeakingIds } from "@/lib/useSpeakingIds";
+
+/** Camera states that explain themselves in the note above the dock (T-50). */
+const CAMERA_PROBLEMS: readonly CameraStatus[] = ["denied", "unavailable", "busy", "limit"];
 
 const STATUS_TEXT = {
   open: "Live",
@@ -161,6 +174,10 @@ export function RoomScreen({
         language={language}
         summary={room.summary}
         transcriptUrl={buildTranscriptUrl(BACKEND_HTTP_URL, roomId, language)}
+        subtitleUrls={{
+          srt: buildTranscriptUrl(BACKEND_HTTP_URL, roomId, language, "srt"),
+          vtt: buildTranscriptUrl(BACKEND_HTTP_URL, roomId, language, "vtt"),
+        }}
         onLeave={() => {
           room.leave();
           router.push("/");
@@ -193,16 +210,21 @@ function TopLine({
   onInvite,
   onLeave,
   readAloud,
+  isSpeaking,
+  startedAt,
 }: {
   roomId: string;
   demo?: boolean;
   status: RoomApi["status"];
+  /** Room start in Unix seconds (T-48); null counts from when this screen opened. */
+  startedAt: number | null;
   people: number;
   inviteCopied: boolean;
   onInvite: () => void;
   onLeave: () => void;
   /** Present when the participant joined with read-aloud. */
   readAloud?: { muted: boolean; toggle: () => void };
+  isSpeaking?: boolean;
 }) {
   const live = status === "open";
   return (
@@ -231,6 +253,14 @@ function TopLine({
         </span>
       ) : null}
       <div className="ml-auto flex shrink-0 items-center gap-2">
+        <div>
+          <LiveStatusPill
+            participantCount={people}
+            isSpeaking={Boolean(isSpeaking)}
+            active={live}
+            startedAt={startedAt}
+          />
+        </div>
         <span
           aria-label={`${people} ${people === 1 ? "person" : "people"} in the room`}
           className="flex min-h-11 items-center gap-1.5 rounded-full px-2.5 text-base font-bold tabular-nums text-soft"
@@ -268,38 +298,7 @@ function TopLine({
 }
 
 /** What the stage says before anyone has spoken. */
-function EmptyStage({
-  alone,
-  status,
-  onInvite,
-  copied,
-}: {
-  alone: boolean;
-  status: RoomApi["status"];
-  onInvite: () => void;
-  copied: boolean;
-}) {
-  // Without a connection nobody can be counted yet, so "you are the only one here" would be a lie.
-  if (status !== "open") {
-    const lost = status === "closed";
-    return (
-      <div className="flex max-w-2xl flex-col items-center gap-5 text-center">
-        <div aria-hidden="true" className="flex w-52 flex-col items-center gap-2.5">
-          <span className="h-2 w-2/3 rounded-full bg-white/10" />
-          <span className="h-2 w-5/6 rounded-full bg-white/10" />
-          <span className={"h-3 w-1/2 rounded-full " + (lost ? "bg-white/10" : "live-dot bg-amber/70")} />
-        </div>
-        <h1 className="text-[2.25rem] font-bold leading-[1.08] tracking-[-0.02em] text-fg sm:text-6xl">
-          {lost ? "You are offline." : "Connecting…"}
-        </h1>
-        <p className="max-w-md text-lg leading-snug text-soft sm:text-xl">
-          {lost
-            ? "The room cannot be reached right now. Reconnect to see who is here and read the captions."
-            : "Joining the room. Captions appear here as soon as you are in."}
-        </p>
-      </div>
-    );
-  }
+function EmptyStage({ alone, onInvite, copied }: { alone: boolean; onInvite: () => void; copied: boolean }) {
   return (
     <div className="flex max-w-2xl flex-col items-center gap-5 text-center">
       <div aria-hidden="true" className="flex w-52 flex-col items-center gap-2.5">
@@ -353,11 +352,12 @@ function CinemaRoom({
   const [assistantOpen, setAssistantOpen] = useState(false);
   // Timestamp of the notes the reader last saw, for the "new notes" dot (T-41).
   const [notesSeenTs, setNotesSeenTs] = useState(0);
-  const [assistantDraft, setAssistantDraft] = useState("");
   const [endOpen, setEndOpen] = useState(false);
   const [inviteCopied, setInviteCopied] = useState(false);
   const [showOriginal, setShowOriginal] = useState(true);
   const [captionSize, chooseCaptionSize] = useCaptionSize();
+  const [zenMode, setZenMode] = useState(false);
+  const [shortcutsOpen, setShortcutsOpen] = useState(false);
   const copyTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   async function onRecorded(audio: RecordedAudio): Promise<void> {
@@ -374,6 +374,40 @@ function CinemaRoom({
     speakers: room.speakers,
     override: speakingOverride,
   });
+
+  // Camera tiles (T-50): the provider picks the real engine (T-49) or the dev-only fake.
+  const camera = useRoomCamera({
+    selfId: selfId ?? null,
+    status: room.status,
+    participants: room.participants,
+    ended: room.ended,
+    camera: room.camera,
+  });
+  const tilePeople = useRoomCameraPeople(room.participants, selfId ?? null);
+  const tiles = useMemo(
+    () => buildTiles({ participants: tilePeople, selfId, camera, speakingIds: speaking }),
+    [tilePeople, selfId, camera, speaking],
+  );
+  const showTiles = camera.camerasOn.length > 0;
+  const cameraModel = cameraButtonModel(camera.status, camera.error, camera.supported, camera.roomFull);
+  // The note opens by itself when the camera ends in a problem and closes once it is on or off.
+  const [cameraNoteOpen, setCameraNoteOpen] = useState(false);
+  const [seenCameraStatus, setSeenCameraStatus] = useState<CameraStatus>(camera.status);
+  if (seenCameraStatus !== camera.status) {
+    setSeenCameraStatus(camera.status);
+    if (CAMERA_PROBLEMS.includes(camera.status)) setCameraNoteOpen(true);
+    else if (camera.status === "on" || camera.status === "off") setCameraNoteOpen(false);
+  }
+  const cameraNoteShown = cameraNoteOpen && cameraModel.note !== null;
+  const { toggle: toggleCamera, retry: retryCamera } = camera;
+  const pressCamera = useCallback(() => {
+    if (cameraModel.problem) {
+      setCameraNoteOpen(true);
+      if (cameraModel.action === "retry") void retryCamera();
+      return;
+    }
+    void toggleCamera();
+  }, [cameraModel.problem, cameraModel.action, retryCamera, toggleCamera]);
 
   // Tell the room when your mic hears you (T-42). Only real changes are sent.
   const sentSpeaking = useRef(false);
@@ -419,20 +453,54 @@ function CinemaRoom({
   }
 
   const notesTs = room.assistant.notes?.ts ?? 0;
-  function toggleAssistant() {
+  const toggleAssistant = useCallback(() => {
     // Opening or closing counts as having seen the notes that are there now.
     setNotesSeenTs(notesTs);
-    // One side panel at a time, like Meet and Zoom: opening notes closes the transcript.
-    if (!assistantOpen) setTranscriptOpen(false);
     setAssistantOpen((o) => !o);
-  }
-  function toggleTranscript() {
-    if (!transcriptOpen && assistantOpen) {
-      setNotesSeenTs(notesTs);
-      setAssistantOpen(false);
+  }, [notesTs]);
+
+  // Room shortcuts. Letter keys stay out of fields, buttons and open dialogs; Escape closes
+  // only the topmost layer per press (capture phase, so the panels' own Escape handlers stay quiet).
+  useEffect(() => {
+    function onKey(e: KeyboardEvent) {
+      if (e.key === "Escape") {
+        const layer = topmostLayer({
+          end: endOpen,
+          shortcuts: shortcutsOpen,
+          assistant: assistantOpen,
+          transcript: transcriptOpen,
+          cameraNote: cameraNoteShown,
+        });
+        if (!layer) return;
+        e.preventDefault();
+        e.stopPropagation();
+        if (layer === "end") setEndOpen(false);
+        else if (layer === "shortcuts") setShortcutsOpen(false);
+        else if (layer === "assistant") toggleAssistant();
+        else if (layer === "transcript") setTranscriptOpen(false);
+        else setCameraNoteOpen(false);
+        return;
+      }
+      const action = resolveShortcut({
+        key: e.key,
+        metaKey: e.metaKey,
+        ctrlKey: e.ctrlKey,
+        altKey: e.altKey,
+        interactive: isInteractiveTarget(e.target),
+        modalOpen: endOpen || shortcutsOpen,
+      });
+      if (!action) return;
+      e.preventDefault();
+      if (action === "shortcuts") setShortcutsOpen(true);
+      else if (action === "zen") setZenMode((v) => !v);
+      else if (action === "transcript") setTranscriptOpen((v) => !v);
+      else if (action === "assistant") toggleAssistant();
+      else if (action === "camera") pressCamera();
+      else setShowOriginal((v) => !v);
     }
-    setTranscriptOpen((o) => !o);
-  }
+    window.addEventListener("keydown", onKey, true);
+    return () => window.removeEventListener("keydown", onKey, true);
+  }, [endOpen, shortcutsOpen, assistantOpen, transcriptOpen, toggleAssistant, cameraNoteShown, pressCamera]);
 
   const lastLine = room.lines.at(-1);
   const glowTint = lastLine ? speakerTint(lastLine.speakerName, lastLine.own) : "amber";
@@ -440,34 +508,70 @@ function CinemaRoom({
 
   return (
     <div className="cinema" style={{ "--glow": TINT_VAR[glowTint] } as CSSProperties}>
-      <div className="cinema-main">
-      <TopLine
-        roomId={roomId}
-        demo={demo}
-        status={room.status}
-        people={room.participants.length}
-        inviteCopied={inviteCopied}
-        onInvite={onCopyInvite}
-        onLeave={room.leave}
-        readAloud={tts ? { muted: readAloud.muted, toggle: readAloud.toggleMute } : undefined}
-      />
-
-      <section aria-label="People" className="relative z-10 px-3 pb-2 pt-1 sm:pt-3">
-        <PeopleRow
-          participants={room.participants}
-          selfId={selfId}
-          speakingIds={speaking}
-          subscribeLevel={mic.subscribeLevel}
+      {!zenMode ? (
+        <TopLine
+          roomId={roomId}
+          demo={demo}
+          status={room.status}
+          people={room.participants.length}
+          inviteCopied={inviteCopied}
+          onInvite={onCopyInvite}
+          onLeave={room.leave}
+          readAloud={tts ? { muted: readAloud.muted, toggle: readAloud.toggleMute } : undefined}
+          isSpeaking={speaking.size > 0}
+          startedAt={room.startedAt}
         />
-      </section>
+      ) : (
+        <button
+          type="button"
+          onClick={() => setZenMode(false)}
+          aria-label="Exit focus mode"
+          title="Exit focus mode (Z)"
+          className="glass absolute right-3 top-[max(0.75rem,env(safe-area-inset-top))] z-10 flex min-h-11 items-center gap-2 rounded-full px-4 text-sm font-semibold text-soft transition-colors hover:bg-white/12 hover:text-fg sm:right-6 sm:top-4"
+        >
+          <span aria-hidden="true" className="live-dot size-2 rounded-full bg-amber" />
+          Focus mode
+          {camera.status === "on" ? (
+            <>
+              <span aria-hidden="true" className="text-muted">
+                &middot;
+              </span>
+              <span className="zen-cam">Camera on</span>
+            </>
+          ) : null}
+          <span aria-hidden="true" className="text-muted">
+            &middot;
+          </span>
+          <span>Exit</span>
+          <kbd aria-hidden="true" className="rounded border border-white/20 px-1.5 py-px font-sans text-[0.75rem] max-sm:hidden">
+            Z
+          </kbd>
+        </button>
+      )}
+
+      {!zenMode && showTiles ? <VideoGrid tiles={tiles} onReconnect={camera.reconnectPeer} /> : null}
+
+      {!zenMode && !showTiles ? (
+        <section aria-label="People" className="relative z-10 px-3 pb-2 pt-1 sm:pt-3">
+          <PeopleRow
+            participants={room.participants}
+            selfId={selfId}
+            speakingIds={speaking}
+            subscribeLevel={mic.subscribeLevel}
+          />
+        </section>
+      ) : null}
 
       <main className="relative flex min-h-0 flex-1 flex-col">
-        <CaptionStage lines={room.lines} size={captionSize} marks={marks} showOriginal={showOriginal}
+        <CaptionStage
+          lines={room.lines}
+          size={captionSize}
+          marks={marks}
+          showOriginal={showOriginal}
           dubbing={readAloud.dubbing}
         >
           <EmptyStage
             alone={room.participants.length <= 1}
-            status={room.status}
             onInvite={onCopyInvite}
             copied={inviteCopied}
           />
@@ -490,24 +594,34 @@ function CinemaRoom({
               Read aloud unavailable
             </p>
           ) : null}
+          {cameraNoteShown ? (
+            <CameraNote
+              model={cameraModel}
+              onAction={() => void retryCamera()}
+              onClose={() => setCameraNoteOpen(false)}
+            />
+          ) : null}
         </div>
         <ControlDock
           mic={<MicControl mic={mic} disabled={!open} />}
+          camera={<CameraButton model={cameraModel} onPress={pressCamera} />}
           captionSize={captionSize}
           onCaptionSize={chooseCaptionSize}
           transcriptOpen={transcriptOpen}
-          onTranscript={toggleTranscript}
+          onTranscript={() => setTranscriptOpen((o) => !o)}
           linesCount={room.lines.length}
           assistantOpen={assistantOpen}
           onAssistant={toggleAssistant}
           assistantFresh={hasFreshNotes(room.assistant.notes, notesSeenTs)}
           showOriginal={showOriginal}
           onShowOriginal={() => setShowOriginal((v) => !v)}
+          zenMode={zenMode}
+          onZenMode={() => setZenMode((v) => !v)}
+          onShortcuts={() => setShortcutsOpen(true)}
           onEnd={() => setEndOpen(true)}
           endDisabled={!open}
         />
         <MicStatus mic={mic} disabled={!open} />
-      </div>
       </div>
 
       {transcriptOpen ? (
@@ -527,11 +641,10 @@ function CinemaRoom({
           selfName={selfName}
           canAsk={open && room.assistant.available === true}
           onAsk={room.ask}
-          draft={assistantDraft}
-          onDraft={setAssistantDraft}
           onClose={toggleAssistant}
         />
       ) : null}
+      <ShortcutsModal open={shortcutsOpen} onClose={() => setShortcutsOpen(false)} />
       {endOpen ? (
         <EndDialog
           onLeave={leaveRoom}

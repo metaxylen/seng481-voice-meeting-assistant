@@ -20,7 +20,7 @@ Every task includes these implicitly.
 - Names (functions, message types, env vars, file paths) are exactly as written in DESIGN.md and in the Interfaces block of each task. If you need to rename one, change DESIGN.md and every task that mentions it in the same PR.
 - Backend commands run from `backend/`: tests `python -m pytest -q`, lint `ruff check .`. Frontend commands run from `frontend/`: `npm run lint`, `npm test`, `npm run build`.
 - UI: dark theme, no green accent, no plain white page, mobile first (390 px), readable subtitles.
-- No database, no auth, no WebRTC, no voice cloning. Keep every file small and boring.
+- No database, no auth, no WebRTC audio and no media server: camera video between speakers is peer-to-peer (T-49), no voice cloning. Keep every file small and boring.
 
 ## Review focus
 
@@ -109,6 +109,11 @@ Priority: **Must** = core pipeline, rooms, subtitles, transcript, CI, evaluation
 | T-44 | Live emoji reactions from phones on the stage | 6 | Should | T-39, T-40 | DONE | Alparslan | fix/audience-stage | 2026-12-15 |
 | T-45 | Dubbing mode: each speaker heard in a distinct translated voice | 6 | Could | T-25 | DONE | Zerda Güngör | task/T-45-dubbing | 2026-12-15 |
 | T-46 | Launch trailer video for the demo opening | 6 | Should | T-36, T-37 | IN PROGRESS | Alparslan | - | 2026-12-15 |
+| T-47 | Subtitle file download (.srt and .vtt) | 6 | Could | T-16, T-19 | DONE | Semiha Çıtırkı | task/T-47-subtitle-download | 2026-12-18 |
+| T-48 | Live meeting clock in the room header | 6 | Could | T-37 | DONE | Semiha Çıtırkı | task/T-48-meeting-clock | 2026-12-18 |
+| T-49 | Camera signaling and WebRTC mesh engine | 6 | Must | T-37, T-42 | DONE | Yiğit Burak Çetin | task/T-49-camera-video | 2026-12-18 |
+| T-50 | Meeting room camera UI | 6 | Must | T-37, T-42 | DONE | Yiğit Burak Çetin | task/T-50-camera-ui | 2026-12-18 |
+| T-51 | Stage video, end-to-end multi-device test and demo readiness | 6 | Must | T-49, T-50 | IN PROGRESS | Alparslan | task/T-51-stage-video | 2026-12-18 |
 
 ## Phases and parallel work
 
@@ -120,7 +125,7 @@ Priority: **Must** = core pipeline, rooms, subtitles, transcript, CI, evaluation
 | 3 Text-to-speech | ElevenLabs read-aloud | T-23 can start right after T-02, even during Phase 1; T-24 after T-10; T-25 after T-24 |
 | 4 Evaluation | WER, BLEU, latency, report | T-26, T-27 start as soon as T-05 and T-06 are DONE; T-28 after T-10 and T-26; T-29 last |
 | 5 Demo | Integration test, script, checklist, rehearsal | T-30, then T-31 |
-| 6 Wow | What the 80 people in the room see and use: the audience joins on their phones, giant captions on the projector, live reactions, an AI assistant | T-35 to T-38 run now; T-39, T-40, T-41, T-43 start any time (new files, plug-in notes); T-42 after T-35; T-44 after T-39 and T-40; T-45 any time; T-46 last |
+| 6 Wow | What the 80 people in the room see and use: the audience joins on their phones, giant captions on the projector, live reactions, an AI assistant | T-35 to T-38 run now; T-39, T-40, T-41, T-43 start any time (new files, plug-in notes); T-42 after T-35; T-44 after T-39 and T-40; T-45 any time; T-49 (camera engine) and T-50 (camera UI) in parallel after T-37 and T-42; T-51 (stage video and the real-device camera test) after both; T-46 last |
 
 Interface summary used by many tasks (details in each task):
 
@@ -1389,7 +1394,7 @@ The first plan is done, but the plan was only a draft: the product is judged by 
 - **Look at real products first.** Before building, open the closest real products in a browser (Google Meet, Zoom, Microsoft Teams, Jitsi Meet, Whereby, Wordly, Otter) and note in the PR what you took from them. The bar is "looks like a funded product", not "it works".
 - **Show it.** Every PR has screenshots at 390 px and 1440 px and, for anything that moves, a short GIF or video.
 - **Stay out of the files a running task owns.** T-35, T-36, T-37 and T-38 are rewriting the microphone, the home screen, the room screen and the translation speed right now. Until they are `DONE`, build new features as new components and new files, and leave a one-line note in the PR where they plug into `RoomScreen.tsx`; whoever merges last wires them in.
-- **Keep the stack.** No database, no authentication. WebRTC is still out. Gemini and ElevenLabs keys stay in your own `backend/.env`.
+- **Keep the stack.** No database, no authentication. No WebRTC audio and no media server: camera video between speakers is peer-to-peer (T-49). Gemini and ElevenLabs keys stay in your own `backend/.env`.
 
 ### T-35: Hands-free microphone (tap to listen, auto sentence cut)
 
@@ -1537,6 +1542,782 @@ The first plan is done, but the plan was only a draft: the product is judged by 
 
 **Verify:** the video plays on the demo laptop and the projector; linked from `docs/DEMO.md`.
 
+
+### T-47: Subtitle file download (.srt and .vtt)
+
+**Goal:** the transcript also downloads as a subtitle file, so a Zoom or screen recording of the meeting can carry the translated captions in any video player or editor. One file per language, the same choice as the text transcript.
+
+**Depends on:** T-16, T-19. **Workstream:** C and D.
+
+**Files:**
+- Modify: `backend/app/rooms.py` (`Room.created_at`, set when the room is created), `backend/app/transcript_export.py`, `backend/app/main.py` (`format` query parameter), `frontend/lib/transcriptUrl.ts`, `frontend/components/MeetingEndedPanel.tsx`, `docs/DESIGN.md` section 7.
+- Create: `backend/tests/test_transcript_subtitles.py`.
+
+**Interfaces:**
+- `GET /rooms/{room_id}/transcript?lang=xx&format=txt|srt|vtt` (default `txt`, unchanged). `srt` is served as `application/x-subrip`, `vtt` as `text/vtt`, both UTF-8, file name `transcript-<room>-<lang>.<format>`. Any other format gives 400.
+- `render_transcript_srt(entries, language, start_ts) -> str` and `render_transcript_vtt(entries, language, start_ts) -> str`. Cue start = entry `ts` minus `start_ts` (the room's `created_at`), never below 0. Cue end = start plus a reading time of `len(text) / 15` seconds clamped to 1.5 to 7 s, cut at the next cue's start, and always at least 0.5 s after its own start. Cue text: `Speaker: text` in `language`, source text as fallback (same rule as the text transcript).
+- `buildTranscriptUrl(baseUrl, roomId, language, format = "txt")`: `txt` keeps today's URL.
+
+- [ ] **Step 1:** Write failing tests (see Tests), then implement the two renderers and `created_at`.
+- [ ] **Step 2:** Add the `format` parameter to the endpoint.
+- [ ] **Step 3:** Add ".srt" and ".vtt" download links next to "Download transcript" on the end screen.
+- [ ] **Step 4:** Download one `.srt` after a demo meeting and open it in a video player (VLC or the browser with a `<track>`); note the result in the PR.
+
+**Tests:** `backend/tests/test_transcript_subtitles.py`: SRT numbering and `HH:MM:SS,mmm` times; VTT header and `HH:MM:SS.mmm` times; cue end cut at the next cue; the 1.5 s floor and 7 s cap; translation with source fallback; endpoint content types, file names and 400 on an unknown format. Frontend: `buildTranscriptUrl` with and without `format`.
+
+**Verify:** `cd backend && python -m pytest -q && ruff check . && cd ../frontend && npm run lint && npm test && npm run build`
+
+**Common mistakes:** timestamps relative to the first caption instead of the room start (the captions drift from the recording); a comma in VTT times or a dot in SRT times; forgetting the blank line between cues.
+
+### T-48: Live meeting clock in the room header
+
+**Goal:** the room header shows how long the meeting has been running (`12:34`, `1:02:09` past an hour), the same for everyone in the room, so the host can keep to time.
+
+**Depends on:** T-37. **Workstream:** C and D.
+
+**Files:**
+- Modify: `backend/app/protocol.py` and `backend/app/main.py` (`joined` gets `started_at`, the room's `created_at` from T-47), `frontend/lib/protocol.ts`, `frontend/lib/roomState.ts`, `frontend/components/RoomScreen.tsx` (the top line), `docs/DESIGN.md` section 6.
+- Create: `frontend/lib/meetingClock.ts`, `frontend/lib/meetingClock.test.ts`.
+
+**Interfaces:**
+- `joined` gains `started_at: float` (Unix seconds). Older servers without it: the clock counts from the moment this client joined.
+- `formatElapsed(seconds: number): string`: `m:ss` under an hour, `h:mm:ss` from one hour, negative values (clock skew) shown as `0:00`.
+- The clock ticks once a second, has an accessible label ("Meeting time 12 minutes"), is not announced every second, and stays visible at 390 px.
+
+- [ ] **Step 1:** Write failing tests for `formatElapsed` and for `started_at` in the joined state, then implement.
+- [ ] **Step 2:** Send `started_at` from the backend (test in the join tests).
+- [ ] **Step 3:** Show the clock in the room top line; screenshots at 390 px and 1440 px.
+
+**Verify:** `cd backend && python -m pytest -q && ruff check . && cd ../frontend && npm run lint && npm test && npm run build`
+
+**Common mistakes:** each client counting from its own join (late joiners see a different time); a timer that re-renders the whole room every second (keep the tick inside the clock component); `aria-live` on the ticking text.
+
+
+### T-49: Camera signaling and WebRTC mesh engine
+
+**Goal:** the invisible half of live video. After this task every speaker's browser can open its camera, tell the room, and exchange video with every other speaker (and later the projector) over peer-to-peer WebRTC, through a small relay on the existing room WebSocket, with nothing visible on screen yet. T-50 draws the tiles, T-51 puts the speaker on the projector. The audience of 80 never sees this task directly; they see its result: faces in the room that never freeze, never echo, and never break the translation. Video only, no WebRTC audio (everybody is in the same hall: audio would echo and Whisper would hear every voice twice). Audience phones on `/listen` never send, receive or even load any of it.
+
+**Depends on:** T-37, T-42 (both DONE). **Workstream:** C (backend) and D (frontend library). **Parallel work:** T-49 and T-50 are claimed by different people at the same time. T-50 builds against the interface in "The contract" below with a fake, so neither waits for the other. T-51 starts after both are merged.
+
+**Design decisions (fixed, do not reopen; if you think one is wrong, say so in the PR and still build it as written):**
+- Peer-to-peer mesh, one `RTCPeerConnection` per pair of people, **video only**. The server only relays text messages; it never touches media. At most 4 cameras per room (`MAX_CAMERAS`, default 4); more speakers join without video and still see the tiles of the others. The room has at most 6 speakers (`MAX_PARTICIPANTS`), so a person has at most 5 connections plus one to the stage.
+- **The camera is opened with its own `getUserMedia({ video, audio: false })` call.** The old plan suggested sharing one stream with the microphone. We do not: a missing, blocked or busy camera would then fail the microphone request too, and the microphone is the product. `frontend/lib/useHandsFreeMic.ts` stays untouched in this task (`git diff --stat` must not list it). The two permissions are independent in every browser.
+- **Negotiation is "perfect negotiation"** (the pattern from the WebRTC specification, https://www.w3.org/TR/webrtc/#perfect-negotiation-example): both sides may offer at any time; if two offers collide the **polite** side rolls back and accepts the other's offer, the **impolite** side ignores the colliding offer. Polite = the side with the numerically smaller participant id (`p_2` is polite towards `p_10`; compare the number after `p_`, never the strings, because `"p_10" < "p_9"` as text). The stage is always polite and never sends video.
+- **Who creates a connection:** a speaker with its camera on creates one connection to every other speaker in `participants` and adds its video track (so negotiation starts by itself). A speaker whose camera is off creates nothing; it answers offers that arrive, with a receive-only video line. The stage creates one receive-only connection to every participant id in `cameras` and never adds a track. A connection is kept only while it is useful: my camera is on, or the other person's camera is on (is in `cameras`), or it is the stage's. Otherwise it is closed.
+- **STUN** `stun:stun.l.google.com:19302` by default. **TURN** is optional and comes only from `NEXT_PUBLIC_TURN_URL`, `NEXT_PUBLIC_TURN_USERNAME`, `NEXT_PUBLIC_TURN_CREDENTIAL` (empty by default, never a real secret in git). Without TURN, two devices on different networks behind strict NATs may not connect; same Wi-Fi always does.
+- A camera problem (blocked, missing, busy, limit, connection failed) is a **state**, never an exception shown as a blocking error: the microphone, captions and translation behave exactly as before.
+
+**The contract** (T-50 and T-51 are written against exactly this; the first of T-49 or T-50 to merge adds the file `frontend/lib/rtc/contract.ts` with this text, the other copies it byte for byte and takes `origin/main`'s version if git reports an add/add conflict. Changing it later needs one PR that updates all three task sections):
+
+```ts
+// frontend/lib/rtc/contract.ts
+// The only interface between the camera engine (T-49), the room tiles (T-50) and the stage (T-51).
+// Change it only in one PR that also updates the three task sections in docs/PLAN.md.
+
+/** What the camera button shows. */
+export type CameraStatus =
+  | "off" //          not started, or stopped by the person
+  | "starting" //     getUserMedia is pending (the browser permission prompt may be open)
+  | "on" //           local video is live and announced to the room
+  | "denied" //       permission blocked (NotAllowedError, SecurityError)
+  | "unavailable" //  no camera, no mediaDevices, or an insecure page (NotFoundError, OverconstrainedError, http on a phone)
+  | "busy" //         another app holds the camera (NotReadableError, AbortError)
+  | "limit"; //       the room already has the maximum number of cameras (server error camera_limit)
+
+export type CameraErrorKind = "denied" | "no_camera" | "insecure_context" | "busy" | "limit" | "unknown";
+/** `message` is one English sentence for logs and tests; the UI writes its own wording. */
+export type CameraError = { kind: CameraErrorKind; message: string };
+export type PeerState = "connecting" | "connected" | "reconnecting" | "failed";
+
+/** Messages the camera engine sends to the room socket (wire format, snake_case). */
+export type CameraClientMessage =
+  | { type: "camera"; on: boolean }
+  | { type: "rtc_offer" | "rtc_answer"; to: string; sdp: string }
+  | { type: "rtc_ice"; to: string; candidate: RTCIceCandidateInit };
+
+/** Messages the room socket hands to the camera engine. `camera` state arrives as `CameraChannel.cameras`. */
+export type RtcServerEvent =
+  | { type: "rtc_offer" | "rtc_answer"; from: string; sdp: string }
+  | { type: "rtc_ice"; from: string; candidate: RTCIceCandidateInit }
+  | { type: "rtc_close"; participant_id: string }
+  /** The server refused your camera because the room already has the maximum number on (error camera_limit). */
+  | { type: "camera_limit" };
+
+/** The socket side of the camera: `RoomApi.camera` (speakers) and the stage viewer's `camera`. */
+export type CameraChannel = {
+  /** Participant ids whose camera is on (yourself included), oldest first: the server's view. */
+  cameras: readonly string[];
+  /** False when the socket is not open. Never throws. */
+  send(message: CameraClientMessage): boolean;
+  /** Called for every rtc_* event, in arrival order. Returns the unsubscribe function. */
+  subscribe(listener: (event: RtcServerEvent) => void): () => void;
+};
+
+export type CameraRoomInput = {
+  selfId: string | null;
+  status: "connecting" | "open" | "closed";
+  participants: readonly { participant_id: string; name: string; language: string }[];
+  /** The meeting ended: the engine closes everything. */
+  ended: boolean;
+  camera: CameraChannel;
+};
+
+/** One line per remote person, for `window.__cameraDebug()` and docs/CAMERA-CHECK.md. */
+export type PeerDebug = {
+  peerId: string;
+  state: PeerState;
+  iceConnectionState: string;
+  /** Type of the selected candidate pair: relay means TURN carries the video. */
+  candidateType: "host" | "srflx" | "prflx" | "relay" | null;
+  rttMs: number | null;
+  frameWidth: number | null;
+  frameHeight: number | null;
+  framesPerSecond: number | null;
+  packetsLost: number | null;
+  bitrateKbps: number | null;
+};
+
+export type CameraMesh = {
+  status: CameraStatus;
+  error: CameraError | null;
+  /** Your own camera, video only. Not null exactly when status is "on". Show it mirrored. */
+  localStream: MediaStream | null;
+  /** Remote video by participant id. An entry exists only once a video track has arrived. */
+  remoteStreams: ReadonlyMap<string, MediaStream>;
+  /** One entry per remote person the mesh is connected or connecting to. */
+  peerStates: ReadonlyMap<string, PeerState>;
+  /** Everyone whose camera is on (yourself included), oldest first. Drives placeholder tiles. */
+  camerasOn: readonly string[];
+  /** False on an insecure page or in a browser without getUserMedia. */
+  supported: boolean;
+  /** The room is at its camera limit and yours is off. */
+  roomFull: boolean;
+  start(): Promise<void>;
+  stop(): void;
+  /** start() when off or in an error state, stop() when on, nothing while "starting". */
+  toggle(): Promise<void>;
+  /** Same as start(); named for the "Try again" buttons after denied, busy and unavailable. */
+  retry(): Promise<void>;
+  /** Tear down and rebuild the connection to one remote person (a tile's "Reconnect"). */
+  reconnectPeer(participantId: string): void;
+  /** Connection statistics for every peer (webrtc getStats, summarised). */
+  debug(): Promise<PeerDebug[]>;
+};
+
+export type CameraMeshOptions = {
+  /** false: do nothing at all (no socket subscription, no timers). Default true. */
+  enabled?: boolean;
+};
+
+/** The room's camera hook. T-49 implements it (`useCameraMesh`), T-50 adds a fake (`useFakeCameraMesh`). */
+export type UseCameraMesh = (room: CameraRoomInput, options?: CameraMeshOptions) => CameraMesh;
+
+/** What the projector stage needs: it only receives. */
+export type StageCameraMesh = Pick<CameraMesh, "remoteStreams" | "peerStates" | "camerasOn" | "debug">;
+export type StageCameraInput = Omit<CameraRoomInput, "status"> & {
+  status: "connecting" | "open" | "reconnecting" | "closed";
+};
+export type UseStageCameraMesh = (viewer: StageCameraInput, options?: CameraMeshOptions) => StageCameraMesh;
+```
+
+**Wire protocol** (add every row to `docs/DESIGN.md` section 6 in both tables, with the same wording as here):
+
+| Direction | `type` | Fields | Who may send / receive, and what the server does |
+| --- | --- | --- | --- |
+| client to server | `camera` | `on: bool` (strict boolean: `"true"` and `1` are `bad_message`) | Speakers only. Sets "my camera is on/off". `on: true` when already on, or `on: false` when already off, changes nothing and relays nothing. `on: true` while `MAX_CAMERAS` cameras are already on: the sender gets `error` `camera_limit` and nothing is relayed or stored. Otherwise the change is stored on the participant and relayed as `camera`. |
+| client to server | `rtc_offer`, `rtc_answer` | `to: str` (1 to 40 chars), `sdp: str` (1 to 16384 chars) | Speakers and the stage. Relayed to exactly one participant. |
+| client to server | `rtc_ice` | `to: str` (1 to 40 chars), `candidate: object` (the `RTCIceCandidateInit` the browser produced; its JSON must be at most 4096 bytes) | Speakers and the stage. Relayed to exactly one participant. End-of-candidates is not sent. |
+| server to client | `camera` | `participant_id: str`, `on: bool` | Every speaker except the sender, and the stage. Never an audience phone. A speaker or the stage that joins later gets one `camera` per camera that is already on, oldest first, right after `participants`. |
+| server to client | `rtc_offer`, `rtc_answer` | `from: str` (the sender's participant id), `sdp: str` | Only the participant named in `to`. |
+| server to client | `rtc_ice` | `from: str`, `candidate: object` | Only the participant named in `to`. |
+| server to client | `rtc_close` | `participant_id: str` | Every speaker and the stage still in the room, when a speaker or the stage leaves or disconnects. Tells them to close the connection with that id (the stage is not in `participants`, so this is the only way speakers learn it went away). |
+
+Rules the server enforces (each has a test below):
+- `rtc_*` with `to` unknown, equal to the sender, or an audience phone is **dropped silently** (no error, nothing sent). An `rtc_*` or `camera` from an audience phone is `bad_message`. The stage may send `rtc_*` but a `camera` from the stage is `bad_message`.
+- More than `RTC_PER_SECOND = 60` `rtc_*` messages in one second from one connection: the extra ones are dropped silently (a healthy start of a few connections sends a few dozen, so the limit never touches a normal call; measure it in Step 16 and report the highest burst you saw). `camera` messages are not rate limited: each is a cheap idempotent state change and only real changes are relayed.
+- After `end_meeting` nothing is relayed and no error is sent for `camera` and `rtc_*`.
+- A participant that leaves, whether by `leave`, a closed socket or a failed send, loses its camera slot at once and the room hears `camera` `on: false` (if it was on) and `rtc_close`.
+- `camera_limit` is added to `ErrorCode`, to the error table in DESIGN.md section 6, and to `frontend/lib/errorMessages.ts` ("The room already has 4 cameras on. Ask someone to turn theirs off first.").
+- New backend setting `MAX_CAMERAS` (default `4`, minimum 1) in `backend/app/config.py`, in the `.env.example` at the repository root, and in the DESIGN.md section 10 table.
+
+**Files:**
+- Create (backend): `backend/app/camera.py` (the relay logic, so `main.py` only calls it), `backend/tests/test_camera_protocol.py`, `backend/tests/test_camera_signaling.py`, `backend/tests/test_camera_limiter.py`.
+- Modify (backend): `backend/app/protocol.py` (new models, `ErrorCode.CAMERA_LIMIT`, `to_json` serialises aliases), `backend/app/rooms.py` (`Participant.camera_on`, `Participant.camera_on_at`), `backend/app/main.py` (route the new messages, snapshot after join, `rtc_close` and camera cleanup on leave), `backend/app/config.py` (`max_cameras`), `.env.example`.
+- Create (frontend): `frontend/lib/rtc/contract.ts` (as above), `frontend/lib/rtc/participantOrder.ts`, `frontend/lib/rtc/iceServers.ts`, `frontend/lib/rtc/camera.ts` (open and stop the camera, classify errors), `frontend/lib/rtc/routing.ts` (which server message goes to the reducer and which to the camera engine), `frontend/lib/rtc/peerLink.ts` (one connection, perfect negotiation, ICE queue and restart), `frontend/lib/rtc/mesh.ts` (`createCameraMesh`: all connections of one person, no React), `frontend/lib/rtc/useCameraMesh.ts` and `frontend/lib/rtc/useStageCameraMesh.ts` (thin React hooks), `frontend/lib/rtc/testing/fakeRtc.ts` (a fake `RTCPeerConnection` and fake `MediaStream` for tests only), and the tests `participantOrder.test.ts`, `iceServers.test.ts`, `camera.test.ts`, `routing.test.ts`, `peerLink.test.ts`, `mesh.test.ts`, `noRtcOutsideRooms.test.ts` in the same folder.
+- Modify (frontend): `frontend/lib/protocol.ts` (types, `FIELD_CHECKS`, builders), `frontend/lib/roomState.ts` (`cameras`), `frontend/lib/useRoomSocket.ts` (`RoomApi.camera`), `frontend/lib/viewerState.ts` and `frontend/lib/useViewerSocket.ts` (`selfId`, `cameras`, and for `role: "stage"` only a camera channel), `frontend/lib/useDemoRoom.ts` (inert channel), `frontend/lib/errorMessages.ts`, `frontend/lib/config.ts` (the three TURN variables, read as literal `process.env.NEXT_PUBLIC_...` accesses), `frontend/.env.local.example`, and the tests `protocol.test.ts`, `roomState.test.ts`, `viewerState.test.ts`, `errorMessages.test.ts`.
+- Modify (docs): `docs/DESIGN.md` (section 3 non-goal, section 6 both tables plus error table, section 10 both variable tables, section 13 row), `AGENTS.md` section 6 and `docs/PLAN.md` "Global constraints" and the Phase 6 "Keep the stack" bullet (each says "no WebRTC"; change each to "no WebRTC audio and no media server: camera video between speakers is peer-to-peer (T-49)").
+- Do **not** touch: `frontend/lib/useHandsFreeMic.ts`, `frontend/lib/useRecorder.ts`, anything in `frontend/components/` (that is T-50 and T-51), `frontend/app/*.css`.
+
+**Read these files before writing anything:** `backend/app/main.py` (`websocket_loop`, `_handle_join`, `_leave_room`, `_relay_speaking`, `_SpeakingRelay`: copy their style), `backend/app/protocol.py`, `backend/app/rooms.py` (`Room.broadcast`, `participant_infos`, `add_participant`), `backend/app/audience.py` (how a per-sender rate limit looks), `backend/tests/test_ws_speaking.py` and `backend/tests/test_viewers.py` (how WebSocket tests are written here), `frontend/lib/protocol.ts` (`FIELD_CHECKS`), `frontend/lib/roomState.ts` (`roomReducer`, `keepPresent`), `frontend/lib/useRoomSocket.ts`, `frontend/lib/useViewerSocket.ts`, `frontend/lib/viewerState.ts`, `frontend/lib/useHandsFreeMic.ts` (to understand what must not break), `docs/DESIGN.md` sections 4, 6 and 10.
+
+### Backend steps
+
+- [ ] **Step 1: Branch and baseline.** Claim T-49 (AGENTS.md section 2), branch `task/T-49-camera-engine`. Run `cd backend && python -m pytest -q && ruff check .` and `cd ../frontend && npm run lint && npm test && npm run build` on a clean `main` and keep the pass counts: they are your "before" numbers for the PR.
+- [ ] **Step 2: Update the "no WebRTC" lines** in `AGENTS.md` section 6, `docs/PLAN.md` (Global constraints, Phase 6 "Keep the stack"), `docs/DESIGN.md` section 3 and section 13 (add a row "Camera between people: WebRTC mesh, video only; chosen for the demo, audio stays out"). This task is the project lead's explicit approval of WebRTC video; without these edits the next agent reads the old rule and refuses.
+- [ ] **Step 3: Write the failing protocol tests** (`backend/tests/test_camera_protocol.py`, names in "Required tests"). Run them: they must fail because the models do not exist.
+- [ ] **Step 4: Implement the models** in `protocol.py`: `CameraMessage`, `RtcOfferMessage`, `RtcAnswerMessage`, `RtcIceMessage` (client side, added to the `ClientMessage` union), `CameraStatusMessage`, `RtcOfferRelay`, `RtcAnswerRelay`, `RtcIceRelay`, `RtcCloseMessage` (server side), `ErrorCode.CAMERA_LIMIT = "camera_limit"`, constants `MAX_SDP_CHARS = 16_384`, `MAX_CANDIDATE_BYTES = 4_096`. `from` is a Python keyword: name the field `from_id` with `Field(serialization_alias="from")` and change `to_json` to `message.model_dump(mode="json", by_alias=True)` (no other model has an alias, so nothing else changes). Tests green.
+- [ ] **Step 5: Add `Participant.camera_on: bool = False` and `camera_on_at: float = 0.0`** (monotonic time of the last switch on) in `rooms.py`, and `max_cameras: int = 4` (with `ge=1`) in `config.py`.
+- [ ] **Step 6: Write the failing limiter and signaling tests** (`test_camera_limiter.py`, `test_camera_signaling.py`). They fail first; keep that output.
+- [ ] **Step 7: Implement `backend/app/camera.py`:** `RtcLimiter` (sliding one-second window, injectable clock, `allow() -> bool`), `camera_count(room)`, `handle_camera(room, me, on, max_cameras) -> dict | None` (returns an error dict for `camera_limit`), `relay_rtc(room, me, msg, limiter)`, `send_camera_snapshot(room, newcomer)`, `announce_departure(room, participant)`. Audience phones (`viewer and not stage`) are excluded everywhere with a helper `rtc_capable(p)`. A failed `send` to one recipient must not stop the others (copy `Room.broadcast`).
+- [ ] **Step 8: Wire it into `main.py`:** an `RtcLimiter` per connection next to `speaking` and `asks`; branches for the new messages placed after the existing viewer check and with the viewer rules above; `send_camera_snapshot` right after `_announce_after_join` inside the `try` of `_handle_join` (so the existing "undo the join on failure" path covers it); `announce_departure` inside `_leave_room` before `remove_participant` is finalised (the departing person must not receive its own `rtc_close`). Run the whole backend suite and `ruff check .`.
+- [ ] **Step 9: Backend manual check** (acceptance A-1 to A-4): start the backend and use the two-line Python script in "Acceptance criteria" to open three sockets and watch the messages. Paste the transcript into the PR.
+
+### Frontend steps
+
+- [ ] **Step 10: Write the failing tests for the pure modules first:** `participantOrder.test.ts`, `iceServers.test.ts`, `camera.test.ts`, the `protocol.test.ts` additions, the `roomState.test.ts` and `viewerState.test.ts` additions. Run: red. Then implement `participantOrder.ts`, `iceServers.ts`, `camera.ts`, the protocol types and builders (`buildCameraMessage(on)`, `buildRtcMessage(message)`, guards in `FIELD_CHECKS` for `camera`, `rtc_offer`, `rtc_answer`, `rtc_ice`, `rtc_close`), the reducer changes. Green.
+  - `participantOrder.ts`: `participantNumber(id): number | null` (digits after `p_`), `compareParticipantIds(a, b): number` (numeric, then plain string compare when a number is missing), `isPolite(selfId, remoteId): boolean` (self is smaller).
+  - `iceServers.ts`: `buildIceServers({ turnUrl, turnUsername, turnCredential }): RTCIceServer[]`: always the STUN entry; the TURN entry only when all three values are non-empty after trimming; `turnUrl` may hold several comma-separated urls (`turn:`, `turns:`); never logs or returns the credential anywhere but in that entry.
+  - `camera.ts`: `openCamera(deps?): Promise<{ stream: MediaStream } | { error: CameraError }>`, `stopStream(stream)`, `classifyCameraError(err: unknown, secureContext: boolean): CameraError`, `cameraSupported(): boolean`. Constraints: `{ audio: false, video: { facingMode: "user", width: { ideal: 640 }, height: { ideal: 360 }, frameRate: { ideal: 24, max: 30 } } }`. Insecure page (`!window.isSecureContext` or no `navigator.mediaDevices`): return `insecure_context` without calling the browser. The returned stream must contain no audio track (stop and remove one if a browser sends it anyway).
+  - Reducers: `RoomState.cameras: string[]` and `ViewerState.cameras: string[]` plus `ViewerState.selfId: string | null`. `camera` adds (no duplicate, order kept) or removes; `participants` messages drop ids that are not in the list (for the viewer state: the stage keeps ids it has been told about by `camera`, so prune only when a `participants` list arrives and the id is not in it and is not the stage's own id; speakers' own id counts as present); `joined` resets to `[]` (the snapshot follows); `status` other than `open` and `meeting_ended` clear it; `rtc_*` and `rtc_close` never change state.
+- [ ] **Step 11: Write the failing `peerLink.test.ts` and `mesh.test.ts`** against `testing/fakeRtc.ts` (the fake records every call, lets the test trigger `negotiationneeded`, `icecandidate`, `track`, `iceconnectionstatechange`, `connectionstatechange`, and supports `setLocalDescription()` with no argument, rollback, `restartIce`, `getTransceivers`, `getSenders`, `getStats`). Red first.
+- [ ] **Step 12: Implement `peerLink.ts`** (class `PeerLink`, constructed with `{ selfId, remoteId, polite, iceServers, createPeerConnection, send, onRemoteStream, onState, now, setTimer, clearTimer }`). It owns exactly one `RTCPeerConnection` and implements, in this order of care:
+  1. perfect negotiation: `makingOffer` and `ignoreOffer` flags, `onnegotiationneeded` creates the offer with `setLocalDescription()` (no argument) and sends `rtc_offer`; an incoming offer while `makingOffer` or `signalingState !== "stable"` is a collision: impolite ignores it, polite accepts it (the browser rolls back implicitly); an incoming answer is applied only in `have-local-offer`;
+  2. ICE candidates that arrive before the remote description is set are queued and added in arrival order right after it; candidates that belong to an ignored offer are dropped without an error; an `addIceCandidate` failure is logged once, never thrown;
+  3. `onicecandidate` sends `rtc_ice` with `candidate.toJSON()`; a `null` candidate sends nothing;
+  4. `ontrack`: keeps one `MediaStream` per peer (use `event.streams[0]`, or build one stream and add the track), reports it through `onRemoteStream`, and reports `null` when the video track ends or is removed;
+  5. `setLocalStream(stream | null)`: with a stream, `addTrack` for the video track (once; a second call with the same stream changes nothing) and apply `sender.setParameters` with `maxBitrate` 500000 and `degradationPreference` `"maintain-framerate"` (ignore a browser that refuses); with `null`, `replaceTrack(null)` on the sender and set the transceiver direction to `recvonly` so the line stays negotiable; neither stops the camera tracks (the mesh owns them);
+  6. state mapping to `PeerState`: `connecting` until `connectionState === "connected"`, `connected`, `reconnecting` after `disconnected` (wait 4 s before acting, cancel if it recovers) or while ICE restarts, `failed` when restarts are exhausted;
+  7. recovery: on `failed` (or `disconnected` for 4 s) call `pc.restartIce()`, with waits of 1 s, 2 s, 4 s between attempts; after 3 attempts the state is `failed` and stays so until `retry()`; `retry()` resets the counter and tries again; a successful connection resets the counter;
+  8. `close()`: removes every handler (`pc.ontrack = null` and so on), clears timers, stops nothing it does not own, closes the connection, never throws, and after it nothing is sent and no state is reported.
+- [ ] **Step 13: Implement `mesh.ts`** (`createCameraMesh(options)` returning `{ setLocalStream, setRoster, handleEvent, reconnectPeer, debug, close, getSnapshot, subscribe }`; options include `role: "speaker" | "stage"`, `selfId`, `send`, `iceServers`, factories for the peer connection and timers for tests). Rules:
+  1. **Roster input:** `setRoster({ participantIds, camerasOn })` is called on every change of the participants list or of `cameras`. Speaker role: with a local stream, ensure one `PeerLink` per other id in `participantIds` (never to itself); without a local stream, ensure no link is created by us, but keep links that already exist for ids in `camerasOn`. Stage role: ensure one receive-only `PeerLink` per id in `camerasOn` (excluding itself) that offers a receive-only video line (`addTransceiver("video", { direction: "recvonly" })`), and close links whose id left `camerasOn`.
+  2. **Closing:** close and forget a link when the id is no longer in `participantIds` (speakers) or `camerasOn` (stage), when `rtc_close` names it, or when it is no longer useful (my camera is off and its camera is not in `camerasOn`, and it is not a stage connection). Closing also removes its entry from `remoteStreams` and `peerStates`.
+  3. **Incoming events:** `rtc_offer` from an id with no link: a speaker with its camera on, or a speaker whose roster contains the id, creates the link (polite by `isPolite`) and applies the offer; an offer from an unknown id when this speaker has no camera and the id is not in the roster is ignored; the stage ignores every offer. `rtc_answer` and `rtc_ice` for an unknown id are dropped. An event for a closed link is dropped.
+  4. **The camera:** `setLocalStream(stream)` hands the stream to every link (a link created later gets it at creation); `setLocalStream(null)` removes it from every link and then runs rule 2.
+  5. **Reset:** when `selfId` changes (a reconnect gives a new id) or `close()` is called or `ended` becomes true, every link is closed first. A new mesh is created for the new id by the hook.
+  6. **Snapshots:** `getSnapshot()` returns `{ remoteStreams, peerStates }` where each `Map` keeps the **same object** until an entry is added, removed or replaced (React must not re-render on every stats tick: this is tested). `subscribe(fn)` calls `fn` after each real change.
+  7. **Audio guard:** if a remote or local stream ever contains an audio track the mesh stops that track and does not forward it.
+  8. `debug()` reads `getStats()` per link and summarises it as `PeerDebug[]` (selected candidate pair type from `candidate-pair` with `nominated` and `state === "succeeded"`, `currentRoundTripTime * 1000`, inbound-rtp `frameWidth`, `frameHeight`, `framesPerSecond`, `packetsLost`, and bitrate from `bytesReceived` deltas between two calls, `null` on the first call).
+- [ ] **Step 14: Implement the hooks and the sockets.**
+  - `lib/rtc/routing.ts` (pure, tested in `routing.test.ts`): `routeServerMessage(msg: ServerMessage): { state?: ServerMessage; event?: RtcServerEvent }`. `rtc_offer`, `rtc_answer`, `rtc_ice` and `rtc_close` become an `event` only (never reach a reducer); an `error` with `code: "camera_limit"` becomes the event `{ type: "camera_limit" }` only (no `error` in state, so no red banner: a full room is not a failure of the room); `camera` and everything else become `state` only.
+  - `useRoomSocket.ts`: `RoomApi` gains `camera: CameraChannel`. `cameras` comes from the reducer state, `send` wraps the existing `send(payload)` helper, `subscribe` keeps a `Set` of listeners in a ref; `ws.onmessage` calls `routeServerMessage` and dispatches the `state` part and calls the listeners with the `event` part.
+  - `useCameraMesh.ts` (`UseCameraMesh`): creates the mesh in an effect keyed on `selfId` and `enabled`; pushes the roster on every change of `participants` and `camera.cameras`; subscribes to `camera.subscribe` and removes the subscription in the cleanup; React state comes from `useSyncExternalStore` on `mesh.subscribe`, so a stream change re-renders once. `start()`: `openCamera()`; on success **first** `camera.send({ type: "camera", on: true })`, **then, in the same tick,** `mesh.setLocalStream(stream)` (peers must hear "camera on" before the first offer reaches them; the server keeps the order of one socket); a `camera_limit` event while the status is `on` or `starting` stops the stream, hands `null` to the mesh and sets status `limit` and `roomFull`. `stop()` stops every track, hands `null` to the mesh and sends `camera` `on: false`. When the room socket reconnects (`selfId` changes) and the camera was on, it sends `camera on: true` again right after the new `joined` and re-attaches the same stream to the new mesh. When the socket closes the stream is kept (the person did not turn the camera off) and every peer shows `reconnecting`. When `ended` becomes true it behaves like `stop()` without sending. The unmount cleanup stops the tracks (the camera light must go out).
+  - `useStageCameraMesh.ts` (`UseStageCameraMesh`): the same without a local camera, role `"stage"`.
+  - `useViewerSocket.ts`: add `selfId` to the state, `camera: CameraChannel` to `ViewerApi`, built the same way (through `routeServerMessage`), but `send` returns `false` and `subscribe` is a no-op for `role: "viewer"` (audience phones): the code path does not exist for them. `useDemoRoom.ts` gets an inert `camera` (`cameras: []`, `send` returns `false`).
+  - `window.__cameraDebug`: when the page URL has `?camdebug=1`, the hook sets `window.__cameraDebug = () => mesh.debug()` and removes it on cleanup.
+- [ ] **Step 15: Docs.** Complete `docs/DESIGN.md` section 6 (both tables, the `camera_limit` row, the Viewers paragraph: "viewers never send or receive camera messages; the stage is an exception for rtc only"), section 10 (`MAX_CAMERAS`, the three TURN variables), and `frontend/.env.local.example` with the three TURN variables **empty** and one comment line saying what they are and "never commit real values".
+- [ ] **Step 16: Real two-browser run** (acceptance F-1 to F-9). There is no UI yet, so use a throwaway test page that is **not committed**: a local file `frontend/app/camtest/page.tsx` (add it to your own `.git/info/exclude`) that renders two `<video>` elements from `useCameraMesh` and three buttons. Run two Chrome windows with fake cameras (instruction 6 above), take the screenshots and the short recording, then delete the page. Checks that need the UI belong to T-50.
+- [ ] **Step 17: Regression list, then the PR** (see "Regression checks" and "Required evidence").
+
+**Required tests** (every line is a named test; the names are what the reviewer greps for):
+
+Backend, `test_camera_protocol.py`:
+- `test_camera_message_parses` / `test_camera_on_must_be_a_real_boolean` (`"true"`, `1`, `null` rejected)
+- `test_rtc_offer_and_answer_parse_with_to_and_sdp`
+- `test_rtc_message_needs_to` / `test_rtc_to_longer_than_40_is_rejected`
+- `test_sdp_empty_is_rejected` / `test_sdp_over_16384_is_rejected` / `test_sdp_of_exactly_16384_is_accepted`
+- `test_ice_candidate_must_be_an_object` / `test_ice_candidate_over_4096_bytes_is_rejected`
+- `test_relay_models_serialise_the_from_key` (the JSON has `from`, not `from_id`) and `test_to_json_keeps_other_models_unchanged`
+- `test_camera_limit_is_an_error_code`
+
+Backend, `test_camera_limiter.py`: `test_allows_up_to_the_limit_in_one_second`, `test_refuses_the_next_one`, `test_window_slides_after_a_second` (fake clock), `test_limit_is_per_limiter_not_global`.
+
+Backend, `test_camera_signaling.py` (WebSocket tests in the style of `test_ws_speaking.py`; to prove "nothing was sent", send a harmless sentinel such as `speaking` afterwards and assert the next received message is the sentinel):
+- `test_camera_on_is_relayed_to_speakers_and_the_stage_but_not_to_the_sender_or_a_phone`
+- `test_camera_on_twice_is_relayed_once` / `test_camera_off_when_already_off_is_silent` / `test_camera_off_is_relayed`
+- `test_fifth_camera_gets_camera_limit_and_is_not_relayed` (use `MAX_PARTICIPANTS=6`, five speakers) / `test_camera_slot_is_free_again_after_someone_turns_theirs_off` / `test_max_cameras_setting_is_respected` (setting 2)
+- `test_camera_before_join_is_not_joined_error`
+- `test_offer_is_relayed_only_to_the_target_with_from` / `test_answer_is_relayed_only_to_the_target` / `test_ice_is_relayed_only_to_the_target` / `test_sdp_and_candidate_arrive_unchanged`
+- `test_rtc_to_unknown_id_is_dropped_silently` / `test_rtc_to_self_is_dropped_silently` / `test_rtc_to_an_audience_phone_is_dropped_and_the_phone_gets_nothing`
+- `test_audience_phone_cannot_send_camera_or_rtc` (each of the four types: `bad_message`, nothing relayed)
+- `test_stage_cannot_send_camera` / `test_stage_can_send_offer_to_a_speaker_and_the_speaker_can_answer_it`
+- `test_oversized_sdp_is_bad_message_and_not_relayed`
+- `test_rtc_rate_limit_drops_the_extra_messages` (monkeypatch `RTC_PER_SECOND` to 3, send 5, the target receives exactly 3 and then the sentinel)
+- `test_late_speaker_gets_camera_snapshot_in_turn_on_order_after_participants` / `test_late_stage_gets_the_snapshot` / `test_audience_phone_gets_no_snapshot`
+- `test_leave_clears_the_camera_and_sends_rtc_close` / `test_abrupt_disconnect_clears_the_camera_and_sends_rtc_close` / `test_leaving_frees_the_camera_slot`
+- `test_stage_leaving_sends_rtc_close_to_the_speakers`
+- `test_after_end_meeting_camera_and_rtc_are_not_relayed_and_give_no_error`
+- `test_rejoin_after_a_drop_gets_a_new_id_and_the_old_camera_is_gone`
+- `test_one_broken_recipient_does_not_stop_the_relay_to_others`
+- `test_utterances_still_work_while_cameras_are_on` (a camera-on room still translates: regression)
+
+Frontend (`vitest`, `environment: "node"`, files must match `lib/**/*.test.ts`):
+- `participantOrder.test.ts`: `p_2` is polite towards `p_10`; `p_10` is not polite towards `p_2`; exactly one of two ids is polite; ids without a number fall back to string order; equal ids are not polite.
+- `iceServers.test.ts`: STUN only by default; TURN added when all three set; one or two of three set means no TURN entry; several urls split on commas and trimmed; `turns:` accepted; whitespace-only values count as empty.
+- `camera.test.ts`: `NotAllowedError` and `SecurityError` map to `denied`; `NotFoundError` and `OverconstrainedError` to `no_camera`; `NotReadableError` and `AbortError` to `busy`; anything else to `unknown`; insecure page returns `insecure_context` and never calls `getUserMedia`; the request is `audio: false` with `facingMode: "user"`; a stream with an audio track gets that track stopped and removed; `stopStream` stops every track once.
+- `routing.test.ts`: `rtc_offer`, `rtc_answer`, `rtc_ice`, `rtc_close` produce only an event; `camera` produces only state; an `error` with `camera_limit` produces only the `camera_limit` event and no state; any other `error` still goes to state unchanged; unrelated messages (`translation`, `speaking`, `participants`) are passed to state untouched.
+- `protocol.test.ts`: `parseServerMessage` accepts valid `camera`, `rtc_offer`, `rtc_answer`, `rtc_ice`, `rtc_close` and rejects each when a field is missing or has the wrong type (`on: "true"`, `from: 3`, `candidate: "x"`); the builders produce exactly the wire JSON.
+- `roomState.test.ts` and `viewerState.test.ts`: camera on, duplicate on, off, order stable, `participants` prunes a departed id, `joined` resets, a closed socket clears, `meeting_ended` clears, `rtc_*` leaves the state object identical (`toBe`), the audience-phone state never records cameras it was not sent.
+- `peerLink.test.ts`: adding a track sends one offer; a received offer produces one answer; **glare**: both sides offer at once, the impolite side keeps its offer and ignores the other, the polite side accepts the other offer and ends in `stable` (run it with both roles); an answer in the wrong state is ignored; ICE queued before the remote description is applied in order afterwards; candidates after `close()` are ignored; `rtc_ice` is sent for local candidates and not for `null`; `track` event produces exactly one stream and removal reports `null`; `setLocalStream(null)` leaves the line receivable; bitrate parameters are set and a refusing browser does not throw; `disconnected` waits 4 s and recovers without a restart if the state returns to `connected`; `failed` restarts with 1 s, 2 s, 4 s waits (fake timers) and then reports `failed`; `retry()` starts over; `close()` clears every timer (`vi.getTimerCount()` is 0), removes the handlers and sends nothing afterwards.
+- `mesh.test.ts`: camera on makes one link per other speaker, none to itself and none to ids not in the roster; camera off makes no link and answers an incoming offer with a receive-only line; either side may send the first offer and the glare rule settles a collision; a speaker leaving the roster closes its link and removes its stream; `rtc_close` closes the link; a changed `selfId` closes every link; `ended` closes every link; a link that is no longer useful is closed but one that still receives a camera is kept; the stage creates a receive-only link per id in `camerasOn`, adds no track, ignores every offer, and closes the link when the id leaves `camerasOn`; the `remoteStreams` and `peerStates` maps keep their identity (`toBe`) when nothing was added or removed and change identity when one entry changes; an audio track is dropped; `close()` leaves no timers and no subscriptions; `debug()` returns one entry per peer with the selected candidate type.
+- `noRtcOutsideRooms.test.ts` (reads source files with `node:fs`): `components/ListenScreen.tsx`, `components/Reactions.tsx` and `lib/viewerState.ts` contain no import from `@/lib/rtc` and none of the words `getUserMedia`, `RTCPeerConnection`; `lib/useViewerSocket.ts` builds a camera channel whose `send` returns `false` for the viewer role; `lib/useHandsFreeMic.ts` does not contain the word `video`.
+
+**Acceptance criteria** (each must be observed, not assumed; "How" says how):
+
+Backend (all with `cd backend && uvicorn app.main:app --port 8000`, `MOCK_MODELS=1`):
+- A-1. Three speakers and one stage joined: when speaker 1 sends `{"type":"camera","on":true}`, speaker 2 and the stage receive `{"type":"camera","participant_id":"p_1","on":true}` and speaker 1 receives nothing. How: a short script with the `websockets` package (it is a dependency of uvicorn[standard]; otherwise `starlette.testclient`) that prints every received frame per socket; paste its output.
+- A-2. Speaker 1 sends `rtc_offer` with `to` = speaker 2: only speaker 2 receives it, with `from` = speaker 1; speaker 3 and the stage receive nothing. How: same script.
+- A-3. Four cameras on, the fifth speaker's `camera on` returns `error` with `code: "camera_limit"` and nobody else sees a message; after one camera turns off the fifth succeeds. How: same script.
+- A-4. A speaker who closes the browser tab without clicking anything frees its camera slot within one second and the others receive `rtc_close`. How: kill the socket in the script and print.
+- A-5. `cd backend && python -m pytest -q && ruff check .` is green and the number of passing tests is higher than the "before" number by at least the number of tests listed above.
+
+Frontend library:
+- F-1. `cd frontend && npm run lint && npm test && npm run build` are green; the test count rose by the tests listed above.
+- F-2. With the throwaway page and two Chrome windows (fake cameras), window B shows window A's video within 3 seconds of A turning the camera on, and A shows B's. How: screenshot of both windows; `window.__cameraDebug()` in each console (open the page with `?camdebug=1`) lists one peer with `state: "connected"`, a `candidateType` of `host` or `srflx`, and `frameWidth` greater than 0. Paste the printed array.
+- F-3. A turns the camera off: B's video entry disappears within 1 second, A's camera light (the browser's tab camera indicator) goes out, and `window.__cameraDebug()` in A returns `[]`. How: screenshot of the tab strip without the red/recording dot, and the console output.
+- F-4. A closes the tab: B's `__cameraDebug()` returns `[]` within 2 seconds and Chrome's `chrome://webrtc-internals` shows no leftover connection in B. How: screenshot of webrtc-internals.
+- F-5. Reload A while its camera is on: after the reload and a second click on the page's start button, B shows the new video, and `chrome://webrtc-internals` in B shows exactly one connection to A (the old one is gone). How: screenshot.
+- F-6. Both cameras on at the same moment (click both within 200 ms, ten attempts): all ten attempts end with both videos shown and no stuck "connecting". How: tick ten rows in the PR; a stuck one means the glare rule is wrong.
+- F-7. Denied permission: in a Chrome window started without `--use-fake-ui-for-media-stream` click "Block" on the prompt. Status becomes `denied`, no exception reaches the console as an uncaught error, and a separate window that is in the room still hears the microphone sentence translated (speak a sentence with the mock backend; the caption arrives). How: console screenshot and caption screenshot.
+- F-8. Fifth camera: with `MAX_CAMERAS=2` in `backend/.env` and three windows, the third window's `start()` ends in status `limit` and its camera light goes out again. How: screenshot of the status text on the throwaway page and the tab strip.
+- F-9. The microphone is not affected: with the camera on, the hands-free mic starts, a spoken sentence (or the mock) reaches the other window as a caption, and `git diff --stat origin/main -- frontend/lib/useHandsFreeMic.ts` prints nothing.
+- F-10. No audio crosses the connection: `chrome://webrtc-internals` shows only a video `inbound-rtp` and `outbound-rtp` per connection, no audio one. How: screenshot.
+- F-11. Audience phones: open `/listen/<room>` in a third window; in DevTools, Network, WS, Messages, no `camera` or `rtc_*` frame ever appears, and Sources, Search for `RTCPeerConnection` over the loaded JS finds nothing. How: screenshots.
+- F-12. Ten minutes with three windows and cameras on: no growth of connections in `chrome://webrtc-internals`, and the Chrome task manager (Shift+Esc) shows no window above 600 MB. How: two screenshots, start and end.
+
+**Regression checks** (run them by hand and tick each in the PR; the camera must be on during at least the first three): captions and translation both ways with the mock backend; the hands-free microphone starts, listens, cuts a sentence and sends it; "who is talking" rings still move (T-42); read-aloud toggle still mutes (T-25); the stage page (`/room/<id>/stage`) still shows captions and the audience counter; an audience phone page (`/listen/<id>`) still reads captions and sends a reaction that floats up on the stage; keyboard shortcuts `Z`, `T`, `A`, `O`, `?`, Escape still work; End meeting still shows the recap; the ready screen microphone test still works; `/room/demo?demo=1` still runs without a backend.
+
+**Required evidence in the PR (no evidence means not done).** Paste into the PR description, in this order, under these headings:
+1. **E1 Backend output:** the real output of `cd backend && python -m pytest -q && ruff check .`, plus the "before" pass count from Step 1.
+2. **E2 Frontend output:** the real output of `cd frontend && npm run lint && npm test && npm run build`, plus the "before" counts.
+3. **E3 Wire transcript:** the printed frames of acceptance A-1 to A-4.
+4. **E4 Two-browser proof:** two screenshots (one per window, each showing the other person's video and `__cameraDebug()` output in the console), plus a screen recording or GIF (at most 30 seconds, not committed to git) of two real Chrome windows: camera on in A, video appears in B, camera off, video disappears, reload.
+5. **E5 Checklist:** every acceptance criterion with `observed` or `NOT VERIFIED: reason`, and the regression list ticked.
+6. **E6 Decisions:** anything you did differently from this plan and why.
+7. **E7 Review and watch lines (added later by other people, see below).**
+
+A **reviewer who is not the author** must check out the PR branch, run backend and frontend, and personally reproduce at least acceptance A-3 and F-2 before approving; the reviewer writes `Reproduced: A-3, F-2 on <date>, <browser>` in the PR. The PR is not merged without that line. The **DONE row is pushed only after** the PR is merged **and** the author (the human, not the agent) personally watched two browsers exchange video with this branch and wrote `Watched by <name> on <date> on <browser/OS>` in the PR. No evidence, no DONE.
+
+**Instructions for AI agents working on this task** (read this whole block before you touch any file; the human who handed you this task is not watching you, so these rules are the supervision):
+
+1. **Read first, in this order:** `AGENTS.md` (all of it), this task section (all of it, including Acceptance criteria and Common mistakes), then the real code listed under "Read these files before writing anything" below. Do not write code from memory of how WebRTC or this repo "usually" looks: open the files and use the names that are really there.
+2. **One step at a time, in order.** A checkbox is ticked only after you ran the command or did the action it names and saw the result. Never tick a step you skipped, never batch-tick at the end. Tests first for logic (red, then green); show the failing output once.
+3. **No fakes in production code.** No stubbed functions, hard-coded "connected" states, `TODO` bodies, swallowed errors, `// @ts-ignore`, `any` to silence the type checker, `eslint-disable` or skipped tests. Fakes live only in test files and, for T-50, in the single dev-only fake behind the flag named in that task. If something is hard, implement it fully or say in the PR that you could not.
+4. **Do not weaken the existing tests.** Never delete, skip, loosen or rewrite a test that passed before your change to make it pass. If an old test fails because your change is correct, explain in the PR why and update only the assertion that is now wrong.
+5. **Run the full checks and paste the real output** into the PR (the last lines with the pass counts are enough, but they must be the real ones): `cd backend && python -m pytest -q && ruff check .` and `cd frontend && npm run lint && npm test && npm run build`. A summary like "all tests pass" without the output counts as no evidence.
+6. **Use the app in a real browser for every acceptance check.** Start backend and frontend, open the pages, click through, take the screenshots. No camera hardware or no permission: Chrome has fake devices, so you can still test (macOS: `open -na "Google Chrome" --args --user-data-dir=/tmp/cam-a --use-fake-device-for-media-stream --use-fake-ui-for-media-stream http://localhost:3000`; use a different `--user-data-dir` per window; Git Bash on Windows: `"/c/Program Files/Google/Chrome/Application/chrome.exe" --user-data-dir=C:/tmp/cam-a --use-fake-device-for-media-stream --use-fake-ui-for-media-stream http://localhost:3000`). The fake device draws a moving test pattern; that is accepted for T-49 and T-50 evidence, a real webcam is required in T-51.
+7. **If you are blocked** (no browser you can drive, no second device, a check fails and you cannot fix it), write `NOT VERIFIED: <acceptance number>, because <reason>` in the PR description and tell the human which checks they must still do. Never write "works" for something you did not see work. A PR with an honest `NOT VERIFIED` list is a good PR; a PR that claims success without proof is a failed task.
+8. **If this plan disagrees with the code or with `docs/DESIGN.md`**, stop, decide which is right by reading the code, fix the document in the same PR, and say so in the PR. Do not silently follow either.
+9. **Keep everything that works working.** Run the regression list of this task before you open the PR and paste the result as a checklist.
+10. **Git:** follow `AGENTS.md` exactly (claim, branch `task/T-xx-short-name`, small commits with subject and body in English, merge `origin/main` into the branch, never rebase a pushed branch, never force-push, no `.env` files, no recordings or photos of people in git). Commit subjects start with the task ID.
+11. **You never mark the task DONE.** Only the human pushes the DONE row, and only after the conditions in "Required evidence" are met. Your last message to the human lists: what you did, the PR link, every `NOT VERIFIED` item, and the checks the human must watch themselves.
+
+*Task-specific warnings for agents:* do not add `video` to the microphone hook; do not create `frontend/app/camtest/` in the commit (check `git status` before every commit); do not use `any` for `RTCSessionDescriptionInit`; keep `frontend/lib/rtc/` free of React imports except in the two `use*.ts` files so the logic stays testable in the node test environment.
+
+**Common mistakes** (each one has already ruined a WebRTC demo somewhere; check yourself against every line):
+- **Glare:** both people turn the camera on at once and both send an offer; without the polite/impolite rule the call hangs in `have-local-offer` forever. Never decide "the larger id offers" and stop there: renegotiation (camera off then on) offers from both sides.
+- **Comparing ids as strings:** `"p_10" < "p_9"`. Compare the numbers.
+- **ICE candidates before the remote description:** `addIceCandidate` throws `InvalidStateError`. Queue and flush, and drop candidates that belong to an offer you ignored (they throw too, and that is not an error).
+- **`setLocalDescription` with an old offer:** use the no-argument form so the browser builds the right description for the current state.
+- **Not stopping the camera:** `pc.close()` does not stop `getUserMedia` tracks. Stop every track on camera off, on leave, on unmount and on `ended`, or the camera light stays on and the next `getUserMedia` fails with `NotReadableError`.
+- **Leaking connections:** a connection that is only unreferenced still holds sockets and a thread. Close it, null its handlers, and clear its timers. React StrictMode runs effects twice in development: the mesh must survive create, destroy, create without leaving the first one open (test it).
+- **A `MediaStream` in React state:** putting a new stream object into state on every event re-renders everything and restarts `<video>` playback. Keep the same object, replace map entries only on real change, and read volatile values (stats) outside React.
+- **`getUserMedia` needs a secure origin:** `http://localhost` works, `http://192.168.x.x` does not on phones. Over the T-33 tunnel (https) it works. The error is `NotAllowedError` or a missing `navigator.mediaDevices`; do not report it as "permission denied".
+- **Sending the track before the connection exists** or **adding the same track twice** (`InvalidAccessError`): add once per link, keep the sender.
+- **Different networks without TURN:** STUN is not enough behind symmetric NATs and many mobile networks. Not a bug in your code; that is what the optional TURN variables are for (documented by T-51).
+- **Reading `process.env[name]` with a variable:** Next.js only inlines literal `process.env.NEXT_PUBLIC_X`. The TURN values would be `undefined` in the browser.
+- **Putting the TURN credential in git, in a log line or in an error message.**
+- **Safari:** it needs `playsInline` and `muted` on video elements (T-50) and it may silently pause a second capture started in the same page; test iPhone Safari in T-51, but never assume a Chrome result holds there.
+- **Sending WebRTC audio** (echo in the hall, and Whisper hears each voice twice). `audio: false` everywhere; the audio guard test exists for this.
+- **Trusting the relay:** the server validates sizes, targets and roles; the client still guards every incoming message shape (`FIELD_CHECKS`) because a bad frame must never throw inside `onmessage`.
+- **Unbounded `rtc_ice` flood** from a broken client or a mesh bug: the limiter is the safety net; if your own code trips it in a healthy call, your code sends too much.
+
+**Out of scope:** any UI (tiles, buttons, shortcuts, styling: T-50); the stage page video and the projector layout (T-51); TURN server setup and the multi-device test report (T-51); WebRTC audio; screen sharing; recording; background blur; choosing between several cameras; simulcast or an SFU; reconnecting the room WebSocket automatically (T-20 owns that; this task only reacts to it).
+
+
+### T-50: Meeting room camera UI
+
+**Goal:** the room finally looks like a meeting. When people turn their cameras on, the 80 people watching a shared laptop or a projector clone see a clean grid of video tiles above the live captions: your own tile mirrored, everyone else's with a name and language label, a glow that follows whoever is talking, avatar tiles for people without a camera, a camera button in the control dock with honest states, and a keyboard shortcut. The captions keep their cinema look and are never covered. If the camera fails, is blocked or does not exist, the room works exactly as it does today. The bar is "looks like a funded product" (Google Meet, Zoom, Jitsi), not "it works".
+
+**Depends on:** T-37, T-42 (both DONE). **Workstream:** D. **Parallel work:** T-50 and T-49 are claimed by different people at the same time. T-49 builds the engine behind the interface in "The contract" below; you build the UI against the same interface with a **fake** (canvas-generated video, no network, no backend change), so you never wait for T-49. When T-49 is merged, you switch one import (Step 14) and re-run your checks with real video. T-51 starts after both.
+
+**What you can and cannot touch:** you own `frontend/components/**` for the room, `frontend/app/camera.css`, `frontend/lib/roomShortcuts.ts` and the fake. You do not touch the backend, `frontend/lib/protocol.ts`, `frontend/lib/roomState.ts`, `frontend/lib/useRoomSocket.ts`, `frontend/lib/useHandsFreeMic.ts` or anything T-49 creates under `frontend/lib/rtc/` except `fakeCameraMesh.ts`, `cameraProvider.ts` and (if T-49 is not merged yet) the byte-identical `contract.ts`.
+
+**The contract** (identical in the T-49 section; the first of T-49 or T-50 to merge adds `frontend/lib/rtc/contract.ts` with this text, the other copies it byte for byte and takes `origin/main`'s version if git reports an add/add conflict):
+
+```ts
+// frontend/lib/rtc/contract.ts
+// The only interface between the camera engine (T-49), the room tiles (T-50) and the stage (T-51).
+// Change it only in one PR that also updates the three task sections in docs/PLAN.md.
+
+/** What the camera button shows. */
+export type CameraStatus =
+  | "off" //          not started, or stopped by the person
+  | "starting" //     getUserMedia is pending (the browser permission prompt may be open)
+  | "on" //           local video is live and announced to the room
+  | "denied" //       permission blocked (NotAllowedError, SecurityError)
+  | "unavailable" //  no camera, no mediaDevices, or an insecure page (NotFoundError, OverconstrainedError, http on a phone)
+  | "busy" //         another app holds the camera (NotReadableError, AbortError)
+  | "limit"; //       the room already has the maximum number of cameras (server error camera_limit)
+
+export type CameraErrorKind = "denied" | "no_camera" | "insecure_context" | "busy" | "limit" | "unknown";
+/** `message` is one English sentence for logs and tests; the UI writes its own wording. */
+export type CameraError = { kind: CameraErrorKind; message: string };
+export type PeerState = "connecting" | "connected" | "reconnecting" | "failed";
+
+/** Messages the camera engine sends to the room socket (wire format, snake_case). */
+export type CameraClientMessage =
+  | { type: "camera"; on: boolean }
+  | { type: "rtc_offer" | "rtc_answer"; to: string; sdp: string }
+  | { type: "rtc_ice"; to: string; candidate: RTCIceCandidateInit };
+
+/** Messages the room socket hands to the camera engine. `camera` state arrives as `CameraChannel.cameras`. */
+export type RtcServerEvent =
+  | { type: "rtc_offer" | "rtc_answer"; from: string; sdp: string }
+  | { type: "rtc_ice"; from: string; candidate: RTCIceCandidateInit }
+  | { type: "rtc_close"; participant_id: string }
+  /** The server refused your camera because the room already has the maximum number on (error camera_limit). */
+  | { type: "camera_limit" };
+
+/** The socket side of the camera: `RoomApi.camera` (speakers) and the stage viewer's `camera`. */
+export type CameraChannel = {
+  /** Participant ids whose camera is on (yourself included), oldest first: the server's view. */
+  cameras: readonly string[];
+  /** False when the socket is not open. Never throws. */
+  send(message: CameraClientMessage): boolean;
+  /** Called for every rtc_* event, in arrival order. Returns the unsubscribe function. */
+  subscribe(listener: (event: RtcServerEvent) => void): () => void;
+};
+
+export type CameraRoomInput = {
+  selfId: string | null;
+  status: "connecting" | "open" | "closed";
+  participants: readonly { participant_id: string; name: string; language: string }[];
+  /** The meeting ended: the engine closes everything. */
+  ended: boolean;
+  camera: CameraChannel;
+};
+
+/** One line per remote person, for `window.__cameraDebug()` and docs/CAMERA-CHECK.md. */
+export type PeerDebug = {
+  peerId: string;
+  state: PeerState;
+  iceConnectionState: string;
+  /** Type of the selected candidate pair: relay means TURN carries the video. */
+  candidateType: "host" | "srflx" | "prflx" | "relay" | null;
+  rttMs: number | null;
+  frameWidth: number | null;
+  frameHeight: number | null;
+  framesPerSecond: number | null;
+  packetsLost: number | null;
+  bitrateKbps: number | null;
+};
+
+export type CameraMesh = {
+  status: CameraStatus;
+  error: CameraError | null;
+  /** Your own camera, video only. Not null exactly when status is "on". Show it mirrored. */
+  localStream: MediaStream | null;
+  /** Remote video by participant id. An entry exists only once a video track has arrived. */
+  remoteStreams: ReadonlyMap<string, MediaStream>;
+  /** One entry per remote person the mesh is connected or connecting to. */
+  peerStates: ReadonlyMap<string, PeerState>;
+  /** Everyone whose camera is on (yourself included), oldest first. Drives placeholder tiles. */
+  camerasOn: readonly string[];
+  /** False on an insecure page or in a browser without getUserMedia. */
+  supported: boolean;
+  /** The room is at its camera limit and yours is off. */
+  roomFull: boolean;
+  start(): Promise<void>;
+  stop(): void;
+  /** start() when off or in an error state, stop() when on, nothing while "starting". */
+  toggle(): Promise<void>;
+  /** Same as start(); named for the "Try again" buttons after denied, busy and unavailable. */
+  retry(): Promise<void>;
+  /** Tear down and rebuild the connection to one remote person (a tile's "Reconnect"). */
+  reconnectPeer(participantId: string): void;
+  /** Connection statistics for every peer (webrtc getStats, summarised). */
+  debug(): Promise<PeerDebug[]>;
+};
+
+export type CameraMeshOptions = {
+  /** false: do nothing at all (no socket subscription, no timers). Default true. */
+  enabled?: boolean;
+};
+
+/** The room's camera hook. T-49 implements it (`useCameraMesh`), T-50 adds a fake (`useFakeCameraMesh`). */
+export type UseCameraMesh = (room: CameraRoomInput, options?: CameraMeshOptions) => CameraMesh;
+
+/** What the projector stage needs: it only receives. */
+export type StageCameraMesh = Pick<CameraMesh, "remoteStreams" | "peerStates" | "camerasOn" | "debug">;
+export type StageCameraInput = Omit<CameraRoomInput, "status"> & {
+  status: "connecting" | "open" | "reconnecting" | "closed";
+};
+export type UseStageCameraMesh = (viewer: StageCameraInput, options?: CameraMeshOptions) => StageCameraMesh;
+```
+
+**How the UI gets its data:** `CinemaRoom` in `frontend/components/RoomScreen.tsx` calls `const camera = useRoomCamera(...)` (from `frontend/lib/rtc/cameraProvider.ts`) once and passes `camera` down. Everything that depends on the camera is a pure function of `CameraMesh`, `room.participants`, `selfId` and the speaking set, so it is unit-tested without a browser. The provider is the **only** place that knows whether the real hook or the fake is used.
+
+**Design decisions (fixed, do not reopen):**
+- **Layout rule.** While nobody in the room has a camera on, the screen is exactly what it is today (people row of avatar rings, no tiles, no extra space; compare screenshots before and after). As soon as at least one camera is on (`camerasOn.length > 0`, yours included), the tile grid replaces the avatar row and shows **everyone in the room** (at most 6): people with a live video get a video tile, everyone else an avatar tile. When the last camera goes off, the avatar row comes back.
+- **The captions are never covered.** The grid is part of the normal page flow between the top line and the caption stage, not an overlay. It has a height budget: at most `min(40vh, 22rem)` on screens 640 px and wider, at most `min(30vh, 14rem)` below 640 px. The caption stage takes the rest. The dock stays an overlay at the bottom as today; the caption area keeps the bottom padding it has now.
+- **Tile order is stable.** You first, then everybody else in the order of `room.participants` (the server's join order). The speaker glow never reorders tiles.
+- **Tile counts and grid shape** (`tileLayout(count, compact)` returns `{ columns, rows }` and `lastRowCentered`; `compact` is a width under 640 px):
+
+  | tiles | wide (640 px and up) | compact (phone) |
+  | --- | --- | --- |
+  | 1 | 1 column, tile at most 640 px wide, centred | 1 column, full width |
+  | 2 | 2 columns | 2 columns |
+  | 3 | 3 columns | 2 columns, the third centred below |
+  | 4 | 4 columns | 2 columns, 2 rows |
+  | 5 | 3 columns, the last two centred | 3 columns, the last two centred |
+  | 6 | 3 columns, 2 rows | 3 columns, 2 rows |
+
+  Tiles are 16:9, `object-fit: cover`, 16 px radius on wide screens and 12 px on phones, 1 px hairline border, a dark neutral background (`#14161b` or the nearest design token; no green accent, no white), 8 px gap.
+- **Self view** is mirrored with `transform: scaleX(-1)` on the `<video>` only; remote tiles are never mirrored; the label says "You". The mirror flips the picture, never the label.
+- **Zen (focus) mode hides the tile grid** together with the top line and the people row, so only captions remain. While your own camera is on, the Focus-mode chip at the top right shows a small "Camera on" dot next to its text, so you never forget you are on camera. Leaving Zen brings the grid back without reconnecting anything (the streams live in the hook, not in the grid).
+- **Active speaker:** a tile whose person is in the `useSpeakingIds` set (already computed in `CinemaRoom`) gets `data-speaking="true"`: a 3 px ring in that person's tint (`TINT_VAR[speakerTint(name, self)]`) plus a soft outer glow. No size change, no reorder. With `prefers-reduced-motion: reduce` the ring is static (no pulse, no transition).
+- **No WebRTC audio, so tiles show no microphone icon.** The ring is the only "who is talking" signal on a tile.
+- **Camera errors never block anything.** They appear as a small non-modal note above the dock (`role="status"`, `aria-live="polite"`) with one action; they do not use `ErrorBanner`, they do not disable the microphone, they do not stop captions.
+- **Shortcut `V`** toggles the camera. It follows the rules PR #56 set in `frontend/lib/roomShortcuts.ts`: ignored when a field, button or link has focus, when a dialog is open (`modalOpen`), and with Ctrl, Cmd or Alt held. It is listed in the shortcuts dialog. It does nothing while the camera is `starting`.
+- **Copy** (exact English, short, no jargon):
+  - button labels: off "Turn camera on", starting "Starting camera", on "Turn camera off", denied "Camera blocked", unavailable "No camera", busy "Camera in use", limit "Camera limit reached";
+  - notes: denied "Camera blocked. Allow it in the browser address bar, then try again." (action "Try again"); unavailable with `kind: "insecure_context"` "The camera needs a secure page (https). Open the invite link from the tunnel address." (no action); unavailable otherwise "No camera found on this device." (action "Try again"); busy "Another app is using your camera. Close it, then try again." (action "Try again"); limit "The room already has 4 cameras on. Ask someone to turn theirs off." (action "Try again"). The number comes from one constant `ROOM_CAMERA_LIMIT = 4` in `cameraButton.ts`, mirroring the backend default `MAX_CAMERAS`, and the sentence is built from it.
+  - tile states: remote camera on but no video yet "Connecting"; peer `failed` "Video unavailable" with a "Reconnect" button (calls `reconnectPeer`); peer `reconnecting` "Reconnecting".
+
+**Files:**
+- Create: `frontend/lib/cameraTiles.ts` (pure: `buildTiles`, `tileLayout`), `frontend/lib/cameraTiles.test.ts`, `frontend/lib/cameraButton.ts` (pure: `cameraButtonModel(status, error, supported, roomFull)` returning label, pressed, disabled-look, note text and action), `frontend/lib/cameraButton.test.ts`, `frontend/lib/rtc/fakeCameraMesh.ts` (`useFakeCameraMesh`, implements `UseCameraMesh`), `frontend/lib/rtc/fakeCameraMesh.test.ts` (tests for the pure parts: parsing the query string, state machine), `frontend/lib/rtc/cameraProvider.ts` (`useRoomCamera`), `frontend/lib/useAttachStream.ts` (a hook that sets `video.srcObject`), `frontend/components/cinema/VideoGrid.tsx`, `frontend/components/cinema/VideoTile.tsx`, `frontend/components/cinema/CameraButton.tsx` (button plus its note), `frontend/components/cinema/CameraIcons.tsx` (camera on, camera off, camera blocked; same stroke style as `frontend/components/cinema/icons.tsx`), `frontend/app/camera.css` (scoped under `.cinema`).
+- Modify: `frontend/components/RoomScreen.tsx` (call the provider, render the grid instead of the people row when cameras exist, pass the camera to the dock, Zen chip dot, `V` action, Escape layer), `frontend/components/cinema/ControlDock.tsx` (the camera button, next to the microphone), `frontend/components/cinema/ShortcutsModal.tsx` (one row), `frontend/lib/roomShortcuts.ts` and `frontend/lib/roomShortcuts.test.ts` (`"camera"` action and layer), `frontend/lib/useDemoRoom.ts` is not changed (T-49 adds its inert channel); in demo mode the provider turns the fake on by itself.
+- Do not modify anything else. In particular, no change to `PeopleRow.tsx` (it is reused unchanged when no camera is on) and none to `CaptionStage.tsx`.
+
+**Read these files before writing anything:** `frontend/components/RoomScreen.tsx` (`CinemaRoom`: how `speaking`, `mic`, `zenMode`, the shortcut handler and the dock are wired), `frontend/components/cinema/ControlDock.tsx`, `frontend/components/cinema/PeopleRow.tsx` (avatar, tint and initials helpers: `initials`, `speakerTint` from `frontend/components/SpeakerChip.tsx`, `TINT_VAR` from `frontend/components/cinema/tint.ts`), `frontend/components/cinema/CaptionStage.tsx`, `frontend/components/cinema/ShortcutsModal.tsx`, `frontend/lib/roomShortcuts.ts` and its test, `frontend/lib/useSpeakingIds.ts`, `frontend/app/cinema.css` (`.dock`, `.dock-btn`, `.person`, glass tokens, reduced-motion rules), `frontend/lib/useOrigin.ts` (`usePrefersReducedMotion`), `frontend/components/MicControl.tsx` (so the camera button looks like a sibling), and the merged PR #56 and #57 (dock fits 390 px; shortcuts respect dialogs).
+
+### Steps
+
+- [ ] **Step 1: Study real products and write the layout decision first.** Open Google Meet, Zoom (web client), Microsoft Teams and Jitsi Meet in a browser (join a test meeting alone or use their public demo rooms). For each, take screenshots of: 1, 2, 3 and 4 tiles; the active-speaker highlight; the name label; the camera-off avatar tile; the camera button in each state (on, off, blocked); the "can't access camera" message; a phone-width window (390 px). Attach them to the PR and write a table "what I copied / what I did differently / why" with at least one row per product. Write the layout decision (the table in the design decisions above, confirmed or changed with reasons) in the PR **before** writing component code. Do not copy logos or brand colours.
+- [ ] **Step 2: Branch and baseline.** Claim T-50 (AGENTS.md section 2), branch `task/T-50-camera-ui`. Run the frontend checks on clean `main` and keep the counts. Take "before" screenshots of the room at 390 px and 1440 px with demo mode (`/room/demo?demo=1`): the people row, the dock, the caption stage. These are the pictures your final PR must match when no camera is on.
+- [ ] **Step 3: Contract file.** If `frontend/lib/rtc/contract.ts` is not on `origin/main`, add it with exactly the text above. If it is, do not touch it.
+- [ ] **Step 4: Pure logic, tests first.** Write the failing tests for `tileLayout`, `buildTiles`, `cameraButtonModel`, the `roomShortcuts` additions and the fake's pure parts; see the test list. Then implement `cameraTiles.ts` (`buildTiles({ participants, selfId, camera, speakingIds }): Tile[]` with `Tile = { id, name, language, self, kind: "video" | "avatar", state: "live" | "connecting" | "reconnecting" | "failed" | "off", stream: MediaStream | null, speaking: boolean }`), `cameraButton.ts` and the shortcut. Green.
+- [ ] **Step 5: The fake** (`fakeCameraMesh.ts`), the **only** non-test fake in this task, dev-only:
+  - Enabled only when `DEMO_ENABLED` (from `frontend/lib/config.ts`) is true **and** one of: the URL has `?fakecam=N` (N from 0 to 4, the number of fake remote cameras), or `NEXT_PUBLIC_FAKE_CAMERAS=1`, or the room is the demo room (`/room/demo?demo=1`, then N defaults to 2). In a production build without `NEXT_PUBLIC_ENABLE_DEMO=1` the flag does nothing (check it in Step 15).
+  - Video comes from `canvas.captureStream(15)`: a 640x360 canvas per person drawing a moving gradient in that person's tint, the big initials, the name and a running frame counter, redrawn with `setInterval` (not `requestAnimationFrame`, which stops in background tabs). Remote fake people use the real participants of the room when there are any, otherwise ids `fake_1` to `fake_4` with names Ayşe, Bob, Chen, Dana.
+  - Your own fake camera uses the same canvas stream unless the URL has `?fakecam_local=real`, which calls the real `getUserMedia` (to check the mirror with a real face).
+  - Forced states for screenshots: `?fakecam_state=denied|unavailable|insecure|busy|limit|starting` makes `start()` end in that status (`starting` never resolves). `?fakecam_peer=failed|connecting|reconnecting` forces the state of the first fake remote.
+  - Everything is cleaned up: `stop()` and unmount clear the intervals and stop the canvas tracks; no timer survives (test the pure part; prove the rest with the Chrome task manager).
+  - It implements `UseCameraMesh` exactly (including `debug()` returning plausible fake numbers and `options.enabled`).
+- [ ] **Step 6: The provider.** `cameraProvider.ts` exports `useRoomCamera: UseCameraMesh`. It calls the fake hook with `enabled: fakeActive` and, once T-49 is merged, the real `useCameraMesh` with `enabled: !fakeActive`, and returns the active one (both hooks are always called, in the same order, so the rules of hooks hold; the disabled one does nothing). Until T-49 is on `main`, it returns the fake only and the real import is absent; Step 14 adds it.
+- [ ] **Step 7: Stream attachment.** `useAttachStream(ref, stream)`: in an effect keyed on the stream **object**, set `video.srcObject = stream` only when it differs, call `play()` and ignore a rejected promise, and on cleanup set `srcObject = null`. Never put a `MediaStream` in a `key`, a `data-` attribute or a dependency that changes every render.
+- [ ] **Step 8: `VideoTile`.** One component for all tiles. Video tiles render `<video autoPlay playsInline muted>` (all three attributes: `muted` and `playsInline` are required for Safari autoplay; the stream has no audio anyway) with `aria-hidden="true"` (the label carries the meaning), no controls, `disablePictureInPicture`, `object-fit: cover`. The label bar at the bottom left: name ("You" for self), then the language code in a small chip, on a dark gradient so it stays readable on bright video. Avatar tiles reuse the avatar look of `.person` (initials in a ring in the person's tint) centred on the tile background. A tile in `connecting` shows the avatar plus a small spinner and the text "Connecting"; `reconnecting` dims the video and shows "Reconnecting"; `failed` shows the avatar, "Video unavailable" and a "Reconnect" button (minimum 44x44 px). Each tile has `role="listitem"` and an accessible name such as "Serenay, camera on, speaking". Tile entrance: 180 ms fade and scale from 0.96; none with reduced motion.
+- [ ] **Step 9: `VideoGrid`.** `role="list"` named "Video tiles"; CSS grid from `tileLayout`; height budget as in the design decisions; the container uses `aspect-ratio` on tiles, not fixed pixel heights, so it works from 320 px to 2560 px wide. The grid is rendered by `CinemaRoom` between the top line and `<main>`, only when `camerasOn.length > 0` and not in Zen mode; the `PeopleRow` section is rendered exactly as before in the other case.
+- [ ] **Step 10: `CameraButton` and the dock.** The button sits **next to the microphone** in the centre group of `ControlDock` (so the phone layout of PR #55 and #57 keeps its two clusters). It is a `dock-btn` with the same size rules, `aria-pressed` true when `status === "on"`, `aria-label` and `title` from `cameraButtonModel` ("Turn camera on (V)" in the title), an icon that changes with the state, a small spinner in `starting`, an amber dot when on. For `denied`, `unavailable`, `busy` and `limit` the button is **not disabled**: pressing it opens the note (and `retry()` where the model says so). The note is a small glass panel above the dock (`role="status"`), dismissible with its close button and with Escape (it is the lowest layer in `topmostLayer`; Escape closes the note only when no dialog or panel is open), and it closes by itself when the status becomes `on` or `off`. The dock must not overflow at 390 px (check `document.documentElement.scrollWidth <= 390` and measure the dock's right edge).
+- [ ] **Step 11: Shortcut, dialog and Zen.** Add `"camera"` to `ShortcutAction` and `case "v"` to `resolveShortcut`; add `"cameraNote"` to `Layer` as the last entry of the order in `topmostLayer`; handle both in `CinemaRoom`'s key handler; add `{ key: "V", label: "Turn the camera on or off" }` to `SHORTCUTS` in `ShortcutsModal.tsx`. Zen: hide the grid, add the "Camera on" dot to the Focus chip while `status === "on"`.
+- [ ] **Step 12: CSS** in `frontend/app/camera.css`, imported from `RoomScreen.tsx` next to `cinema.css`, every rule scoped under `.cinema`. Use the existing tokens (`--glass`, `--hair`, `--fg`, `--soft`, `--amber`, `--page`) and the tint variables. Include the `@media (prefers-reduced-motion: reduce)` block (no entrance animation, static ring, no spinner spin: replace the spinner with the static text), and `@media (max-width: 639.98px)` rules for compact tiles (smaller label, 12 px radius).
+- [ ] **Step 13: Wire `CinemaRoom`.** `const camera = useRoomCamera({ selfId: room.selfId, status: room.status, participants: room.participants, ended: room.ended, camera: room.camera })`; `speaking` set stays as is and is passed to `buildTiles`; the `V` shortcut calls `camera.toggle()`; nothing else about the microphone, captions, assistant, transcript or end dialog changes. `git diff` of `RoomScreen.tsx` must read as additions plus the one conditional around the people row.
+- [ ] **Step 14: Switch to the real engine.** If T-49 is already on `main` when you start this step, merge `origin/main`, change `cameraProvider.ts` to also call the real `useCameraMesh` (fake only when its flag is on), and re-run Steps 15 and 16 with real video. If T-49 is not merged yet, finish and open your PR with the fake only (state it in the PR), and then, as soon as T-49 is merged, do this step in a second small PR `T-50: use the real camera engine in the room` that contains only the provider change plus the re-run evidence of Steps 15 and 16. The DONE row for T-50 is pushed only after this step is merged.
+- [ ] **Step 15: Visual and behavioural proof with the fake** (every acceptance criterion marked "fake ok"): run `npm run dev` and open `/room/demo?demo=1&fakecam=1`, `=2`, `=3`, `=4`, plus the forced-state URLs, at 390x844 and 1440x900 (Chrome DevTools device toolbar). Take the screenshots listed in the evidence. Also run a production build (`npm run build && npm start`) and check that `?fakecam=3` does nothing there.
+- [ ] **Step 16: Proof with real video** (needs T-49 on `main`): two Chrome windows with fake devices or, better, one real webcam, against the real backend (instruction 6): the acceptance criteria marked "real" below, plus the GIF.
+- [ ] **Step 17: Regression list, then the PR.**
+
+**Required tests** (named tests; vitest runs only `lib/**/*.test.ts` in a node environment, so every rule that can be a pure function is one):
+- `cameraTiles.test.ts`:
+  - `tileLayout` returns the table above for 1 to 6 tiles in both modes, flags `lastRowCentered` for 3 compact, 5 wide and 5 compact, and clamps 0 and 7 or more (7 becomes 6, the extras are the caller's problem);
+  - `buildTiles` puts yourself first, keeps the server order for the others, and keeps that order when the speaking set changes;
+  - a person in `camerasOn` with a stream is a `video` tile `live`; with no stream yet it is `connecting`; with peer state `failed` it is `failed`; with `reconnecting` it is `reconnecting`; a person not in `camerasOn` is an `avatar` tile `off`;
+  - your own tile is `live` only when `localStream` is not null, `connecting` while `status === "starting"`;
+  - the speaking flag is set exactly for ids in the speaking set;
+  - no tiles for ids that are not in `participants` (a camera message from someone who just left);
+  - more than 6 participants never produce more than 6 tiles and always keep you and the speakers.
+- `cameraButton.test.ts`: label, pressed state, whether the note opens, note text and action for each of the seven statuses, `insecure_context` text versus `no_camera` text, `roomFull` with status `off` shows the limit label, `supported: false` behaves like `unavailable`.
+- `roomShortcuts.test.ts` (additions to the existing file): `v` and `V` give `"camera"`; Ctrl, Cmd and Alt with `v` give `null`; `interactive: true` gives `null`; `modalOpen: true` gives `null`; `topmostLayer` closes `end`, then `shortcuts`, then `assistant`, then `transcript`, then `cameraNote`, one per call; `topmostLayer` with nothing open is `null`.
+- `fakeCameraMesh.test.ts`: the query parser returns the right number and forced state, ignores a number above 4 or below 0, and is inert when `DEMO_ENABLED` is false; the state machine goes `off` to `starting` to `on` to `off`; `toggle()` during `starting` does nothing; forced `denied` ends in `denied` with the matching `error.kind`.
+- A source test `frontend/lib/cameraUiRules.test.ts` (reads files with `node:fs`): `components/cinema/VideoTile.tsx` contains `playsInline` and `muted`; `app/camera.css` contains `prefers-reduced-motion` and no selector outside `.cinema`; `components/RoomScreen.tsx` does not import `@/lib/rtc/fakeCameraMesh` directly (only the provider does); (that `useHandsFreeMic.ts` and `useRoomSocket.ts` are unchanged by this PR is shown by `git diff --stat` in the PR, not by a test).
+
+**Acceptance criteria** (observe each one; "fake ok" means the fake satisfies it, "real" means it needs T-49 merged):
+- U-1 (fake ok). **Nothing changes without cameras.** At `/room/demo?demo=1&fakecam=0`, 390 and 1440 px, the screenshots are visually identical to the "before" ones of Step 2 (people row, dock, captions). How: put before and after side by side in the PR.
+- U-2 (fake ok). **Tile grids.** For 1, 2, 3, 4 cameras (and a 5th and 6th person without camera as avatar tiles) the grid matches the layout table at 390 px and 1440 px: columns, centring of the last row, 16:9 tiles. How: 8 screenshots (4 counts times 2 widths) and the Chrome DevTools "Elements" height of the grid container.
+- U-3 (fake ok). **Captions never covered.** With 4 tiles at 390x844, 390x667 and 1440x900, the live caption block is fully visible: the bottom of the grid is above the top of the caption stage, and the dock does not overlap the last caption line. How: run in the console `const r = s => document.querySelector(s).getBoundingClientRect(); [r('[aria-label="Video tiles"]').bottom, r('main').top]` and paste the numbers (grid bottom must be less than or equal to main top); screenshot with a long caption on screen (demo mode produces captions; wait for one).
+- U-4 (fake ok). **Self view mirrored, others not.** Your tile's computed `transform` is `matrix(-1, 0, 0, 1, 0, 0)` on the `<video>`, the label text reads correctly (not mirrored), and a fake remote tile has no transform. How: console `getComputedStyle(video).transform` for both, plus a real-webcam screenshot with `?fakecam_local=real` holding a sheet of paper with writing: mirrored on your tile only.
+- U-5 (fake ok). **Active speaker glow.** In demo mode captions arrive and "who is talking" moves (T-42): the ring appears on the right tile, moves to the next speaker, tiles do not change order. With `prefers-reduced-motion` on (DevTools, Rendering, Emulate CSS media feature) the ring is static. How: GIF of 10 seconds; one screenshot with reduced motion on.
+- U-6 (fake ok). **Camera-off avatar tiles and tile states.** An avatar tile for each person without camera; the `connecting`, `reconnecting` and `failed` tiles via `?fakecam_peer=`; pressing "Reconnect" on the failed tile calls `reconnectPeer` (console log in the fake). How: three screenshots and the console line.
+- U-7 (fake ok). **Camera button states.** The seven states each look different and read correctly: off, starting (spinner), on (amber dot, pressed), denied, unavailable (no camera), unavailable (insecure), busy, limit, via `?fakecam_state=`; the note texts equal the copy above word for word; "Try again" calls `retry()`. How: screenshot of the dock and note per state at 390 px, plus one at 1440 px.
+- U-8 (fake ok). **Errors never block anything.** In each forced error state the microphone button works (tap it: it goes to listening, or to its own `denied` state for a microphone reason only), captions keep arriving in demo mode, `ErrorBanner` does not appear for a camera reason. How: a screenshot per state with the mic listening and a caption on screen, and the DOM check `document.querySelector('[role="alert"]')` is null.
+- U-9 (fake ok). **Dock fits.** At 390 px and 320 px the dock does not overflow horizontally, every button is at least 44x44 CSS px, the end-meeting button is reachable. How: console `[document.documentElement.scrollWidth, ...[...document.querySelectorAll('[role="toolbar"] button')].map(b => Math.round(b.getBoundingClientRect().width))]`, pasted.
+- U-10 (fake ok). **Shortcut.** `V` toggles the camera when the page body has focus; nothing happens with focus in a text field (the assistant question box), with the shortcuts dialog open, with the end dialog open, or with Ctrl or Cmd held; the shortcuts dialog lists `V`; Escape closes the camera note first only when nothing else is open. How: a short GIF or a written line per case in the PR.
+- U-11 (fake ok). **Zen.** Press `Z` with 3 tiles: grid, top line and people row are gone, captions remain, the Focus chip shows the camera dot when your camera is on, `Z` again restores the grid with the same video (no flicker to black, no new connection: in real mode `__cameraDebug()` is unchanged; open the page with `?camdebug=1`). How: two screenshots.
+- U-12 (fake ok). **Reduced motion and keyboard.** Tab reaches every tile's "Reconnect" button and the camera button in visual order, with a visible focus ring; screen-reader names exist (`aria-label`s as listed). How: screenshot of focus ring; the accessibility tree from DevTools for the grid.
+- U-13 (fake ok). **No leaks.** After 3 minutes in `?fakecam=4` and a toggle of the camera ten times, the Chrome task manager shows the tab under 400 MB and `performance.getEntriesByType('resource')` is not growing; after leaving the room the tab's CPU column in the task manager drops to about 0 percent (no fake drawing loop is still running). How: two screenshots (before and after leaving).
+- U-14 (real). **Two real browsers.** Two Chrome windows (fake devices are fine) in the same room against the real backend and T-49: both tile grids show both videos within 3 seconds, the glow follows a spoken sentence, turning a camera off turns that tile into an avatar tile within 1 second. How: GIF at most 30 seconds, not committed.
+- U-15 (real). **Real denial and no camera.** (a) In a Chrome window started without `--use-fake-ui-for-media-stream`, press Block on the browser's camera prompt: the "Camera blocked" note shows and the microphone still translates a sentence. (b) For "no camera", open the room in Chrome with the fake-device flag removed on a computer without a webcam (or a virtual machine), or set Site settings, Camera, to Block for `localhost` and reload: the note shows and the microphone still works. How: two screenshots, each with a caption visible on screen.
+- U-16 (real). **The limit.** With `MAX_CAMERAS=2` in `backend/.env`, the third person's button ends in the limit state with the note, their camera light goes out, and a freed slot works after someone turns theirs off. How: screenshots.
+- U-17. **Build checks.** `cd frontend && npm run lint && npm test && npm run build` green, test count up by the tests listed above, no new lint warning.
+
+**Regression checks** (tick each in the PR, with the camera off and with it on): hands-free microphone start, listening, a sentence sent; captions and the "show original" toggle; "who is talking" rings in the people row (cameras off) and on tiles (cameras on); transcript drawer `T`; assistant panel `A` and its question field (typing `v` there must not toggle the camera); read-aloud mute; caption size menu; invite copy; end-meeting dialog and the recap screen; reconnect banner after stopping the backend; `/room/demo?demo=1` without a backend; the stage page and `/listen` page open and still work (you did not touch them; open them anyway).
+
+**Required evidence in the PR (no evidence means not done).**
+1. **E1** real output of `cd frontend && npm run lint && npm test && npm run build` (and the "before" counts).
+2. **E2** the product study: screenshots of Meet, Zoom, Teams and Jitsi and the "copied / different / why" table, and the written layout decision.
+3. **E3** screenshots at **390x844 and 1440x900**: before and after with no cameras (U-1); 1, 2, 3, 4 tiles (U-2); the seven button states (U-7); a forced-error state with captions and the microphone listening (U-8); Zen with the camera dot (U-11).
+4. **E4** the console outputs of U-3, U-4 and U-9, pasted as text.
+5. **E5** a screen recording or GIF (at most 30 seconds, attached to the PR or the team drive, not committed) of **two real browsers** in one room showing camera tiles plus captions, the glow moving, and a camera turned off (U-14). If T-49 is not merged yet when you open the PR, say so, attach the fake-based GIF, and attach the real one in the second PR of Step 14.
+6. **E6** acceptance checklist: every U-number marked `observed` or `NOT VERIFIED: reason`, regression list ticked.
+7. **E7** decisions that differ from this plan, with reasons.
+
+A **reviewer who is not the author** checks out the PR branch, runs `npm run dev`, opens `/room/demo?demo=1&fakecam=4` at 390 px and 1440 px and personally reproduces at least U-2, U-3 and U-7 before approving; the reviewer writes `Reproduced: U-2, U-3, U-7 on <date>, <browser>` in the PR. The PR is not merged without that line. The **DONE row is pushed only after** the PR (and the Step 14 PR) is merged **and** the author (the human, not the agent) personally watched the tiles with real video in a real browser and wrote `Watched by <name> on <date> on <browser/OS>` in the PR. No evidence, no DONE.
+
+**Instructions for AI agents working on this task** (read this whole block before you touch any file; the human who handed you this task is not watching you, so these rules are the supervision):
+
+1. **Read first, in this order:** `AGENTS.md` (all of it), this task section (all of it, including Acceptance criteria and Common mistakes), then the real code listed under "Read these files before writing anything" below. Do not write code from memory of how WebRTC or this repo "usually" looks: open the files and use the names that are really there.
+2. **One step at a time, in order.** A checkbox is ticked only after you ran the command or did the action it names and saw the result. Never tick a step you skipped, never batch-tick at the end. Tests first for logic (red, then green); show the failing output once.
+3. **No fakes in production code.** No stubbed functions, hard-coded "connected" states, `TODO` bodies, swallowed errors, `// @ts-ignore`, `any` to silence the type checker, `eslint-disable` or skipped tests. Fakes live only in test files and, for T-50, in the single dev-only fake behind the flag named in that task. If something is hard, implement it fully or say in the PR that you could not.
+4. **Do not weaken the existing tests.** Never delete, skip, loosen or rewrite a test that passed before your change to make it pass. If an old test fails because your change is correct, explain in the PR why and update only the assertion that is now wrong.
+5. **Run the full checks and paste the real output** into the PR (the last lines with the pass counts are enough, but they must be the real ones): `cd backend && python -m pytest -q && ruff check .` and `cd frontend && npm run lint && npm test && npm run build`. A summary like "all tests pass" without the output counts as no evidence.
+6. **Use the app in a real browser for every acceptance check.** Start backend and frontend, open the pages, click through, take the screenshots. No camera hardware or no permission: Chrome has fake devices, so you can still test (macOS: `open -na "Google Chrome" --args --user-data-dir=/tmp/cam-a --use-fake-device-for-media-stream --use-fake-ui-for-media-stream http://localhost:3000`; use a different `--user-data-dir` per window; Git Bash on Windows: `"/c/Program Files/Google/Chrome/Application/chrome.exe" --user-data-dir=C:/tmp/cam-a --use-fake-device-for-media-stream --use-fake-ui-for-media-stream http://localhost:3000`). The fake device draws a moving test pattern; that is accepted for T-49 and T-50 evidence, a real webcam is required in T-51.
+7. **If you are blocked** (no browser you can drive, no second device, a check fails and you cannot fix it), write `NOT VERIFIED: <acceptance number>, because <reason>` in the PR description and tell the human which checks they must still do. Never write "works" for something you did not see work. A PR with an honest `NOT VERIFIED` list is a good PR; a PR that claims success without proof is a failed task.
+8. **If this plan disagrees with the code or with `docs/DESIGN.md`**, stop, decide which is right by reading the code, fix the document in the same PR, and say so in the PR. Do not silently follow either.
+9. **Keep everything that works working.** Run the regression list of this task before you open the PR and paste the result as a checklist.
+10. **Git:** follow `AGENTS.md` exactly (claim, branch `task/T-xx-short-name`, small commits with subject and body in English, merge `origin/main` into the branch, never rebase a pushed branch, never force-push, no `.env` files, no recordings or photos of people in git). Commit subjects start with the task ID.
+11. **You never mark the task DONE.** Only the human pushes the DONE row, and only after the conditions in "Required evidence" are met. Your last message to the human lists: what you did, the PR link, every `NOT VERIFIED` item, and the checks the human must watch themselves.
+
+*Task-specific warnings for agents:* you are not allowed to "finish" this task by testing only the fake: the fake is how you work without T-49, not how you prove the product. Keep `fakeCameraMesh.ts` honest: it must follow the contract's rules (never a `localStream` unless `status` is `on`, `remoteStreams` only for people in `camerasOn`, stable map identities). Do not add a camera to the ready screen, do not change `PeopleRow.tsx`, and do not alter the caption stage's spacing: the captions are the product.
+
+**Common mistakes:**
+- Covering the captions with the grid (positioned absolute, or a height in `vh` that ignores the dock); measure with `getBoundingClientRect`, do not eyeball.
+- Mirroring all tiles, or mirroring the label text, or mirroring the stream sent to others (mirror only the local `<video>` with CSS).
+- A `<video>` without `muted` and `playsInline`: Safari and mobile Chrome refuse autoplay or open it full screen.
+- Setting `srcObject` on every render, which restarts playback and flickers; set it once per stream object.
+- Putting `MediaStream` objects into React state copies, `key`s or effect dependencies that change each render; this makes tiles flash and loops forever.
+- Letting the speaker ring reorder the grid, or resize tiles (layout shift); only an outline and a shadow change.
+- Animations that ignore `prefers-reduced-motion`; a pulsing ring with no static fallback.
+- Treating "denied" as an error banner or disabling the microphone because the camera failed.
+- Showing the button as disabled for `denied` or `unavailable`: a disabled button explains nothing and cannot be focused; keep it enabled and show the note.
+- Shortcut handling that fires while typing in the assistant box, with a dialog open, or with Ctrl+V pressed (that is paste). Reuse `resolveShortcut`, never add a second key listener.
+- Tile text over bright video without a gradient: unreadable labels.
+- Tap targets under 44 px on phones, a dock wider than 390 px (PR #55 and #57 fixed this once already).
+- Forgetting that remote streams arrive late: a person is in `camerasOn` seconds before their video exists; show "Connecting", never a black box.
+- Leaving the fake enabled in production, or importing it from `RoomScreen.tsx`.
+- Designing from imagination: the study of real products is Step 1 and the screenshots are evidence.
+
+**Out of scope:** the engine and any backend change (T-49); the projector page and `/listen` (T-51); a camera preview on the ready screen; choosing between several cameras; background blur or effects; pinning or spotlighting a tile; fullscreen for a single tile; screen sharing; chat; recording; a microphone icon on tiles; resizing or dragging tiles.
+
+
+### T-51: Stage video, end-to-end multi-device test and demo readiness
+
+**Goal:** make it work in the hall, not only on one laptop. The projector page shows the face of whoever is speaking above the giant captions, switching smoothly as the conversation moves; the 80 audience phones are unchanged and never ask for a camera; and the whole thing is proven on **real devices on a real network**: at least two physical devices as speakers plus the stage on a third screen, on the same Wi-Fi and through the T-33 HTTPS tunnel, with the results written down in `docs/CAMERA-CHECK.md`. The demo script, the morning checklist and the "if it fails" table learn about the camera, including what to do when it fails live. Nothing in this task is finished until it has been seen working on physical hardware.
+
+**Depends on:** T-49 (engine, signaling, `useStageCameraMesh`) and T-50 (room tiles), both `DONE`. T-39, T-40 and T-33 are already DONE. **Workstream:** D and All (integration, demo). **Parallel work:** nothing here can start before T-49 and T-50 are merged, because the test is of the joined result. Prepare while you wait: read the sections of T-49 and T-50, write the empty `docs/CAMERA-CHECK.md` table (Step 2), borrow the second and third device, and set up the tunnel of T-33 once so it is not new on the day.
+
+**Design decisions (fixed, do not reopen):**
+- The stage is a **receive-only peer**. It never opens a camera, never sends a track and never asks for permission. T-49 already built its engine (`useStageCameraMesh`, role `"stage"`); you only use it.
+- **Who is featured:** only people whose video has really arrived (an entry in `remoteStreams`) can be featured. Rule, in this order: (1) someone speaking now (phase `speaking` in `room.speakers`, the T-42 signal), the one who started most recently; (2) otherwise the author of the latest caption, for 6 seconds after it arrived; (3) otherwise the person featured now, while their video exists; (4) otherwise the first person in `camerasOn` with a video. Anti-flicker rules: a new person must be speaking for at least 350 ms before they replace the current one; the current one stays at least 1500 ms; if the current video disappears the switch is immediate.
+- **Smooth switching:** two stacked video layers cross-fade in 250 ms (instant with `prefers-reduced-motion`); the incoming layer is shown only after its first frame played (`playing` event), so the stage never shows a black box or a spinner.
+- **No video, no change:** with no camera on in the room the stage page is exactly what it is today: the DOM has no element with class `st-video`, and screenshots match the old ones.
+- **The audience phone pages never request a camera and never load camera code.** This is proven by a source test and by looking at the real page (S-6).
+- **TURN stays optional.** Same Wi-Fi works with STUN only. TURN is documented, tested once with a free account and left empty in git.
+- The camera is a bonus layer for the demo: if it fails live, the presenter turns it off and the translation demo goes on unchanged (Step 12 writes exactly how).
+
+**Files:**
+- Create: `frontend/lib/stageVideo.ts` (pure: `pickFeatured`), `frontend/lib/stageVideo.test.ts`, `frontend/components/StageVideo.tsx`, `docs/CAMERA-CHECK.md`, `backend/tests/test_design_messages.py` (docs drift test).
+- Modify: `frontend/components/StageScreen.tsx` (call `useStageCameraMesh`, render `StageVideo`), `frontend/lib/stage.ts` and `frontend/lib/stage.test.ts` (`StageCaption.speakerId`, set from `translation.speaker_id` in `addCaption`; the participant id is already in the message), `frontend/app/stage.css` (scoped under `.stage`), `docs/DEMO.md`, `docs/MULTI-DEVICE.md` (new section "Camera video across networks (TURN)"), `docs/DESIGN.md` (final sweep, see Step 13), `frontend/lib/rtc/noRtcOutsideRooms.test.ts` (extend with the stage file rules).
+- Do not modify the engine in `frontend/lib/rtc/`, the room UI, or the backend relay. A bug you find there is reported as an issue and fixed in a PR named after the owning task (`T-49: fix ...`, `T-50: fix ...`), not hidden in this one.
+
+**Read these files before writing anything:** `frontend/components/StageScreen.tsx`, `frontend/lib/stage.ts`, `frontend/lib/viewerState.ts` and `frontend/lib/useViewerSocket.ts` (as changed by T-49), `frontend/lib/speaking.ts` (`visibleSpeakers`), `frontend/app/stage.css`, `frontend/lib/rtc/contract.ts` and `useStageCameraMesh.ts`, `docs/MULTI-DEVICE.md` (the T-33 tunnel steps and the one problem found there), `docs/DEMO.md` (all of it), `docs/FINAL-CHECK.md` (how a check report is written here), `docs/DESIGN.md` sections 2, 6 and 12, and the T-49 and T-50 sections of this plan.
+
+### Steps
+
+- [ ] **Step 1: Claim and baseline.** Claim T-51 (AGENTS.md section 2), branch `task/T-51-stage-video-check`. On a clean `main` that contains T-49 and T-50 run all backend and frontend checks and keep the counts. Open the stage page (`/room/<id>/stage`) with no cameras and take screenshots at 1920x1080 and 1280x720: your "before" pictures.
+- [ ] **Step 2: Create `docs/CAMERA-CHECK.md` first**, with its tables and every scenario of the matrix below as a row with result `TODO`. Commit it so the team can see the plan of the test. Structure: `## Devices` (one row per physical device: name, owner, OS and version, browser and version, camera type, network), `## Networks` (Wi-Fi name type, tunnel host, mobile data), `## Scenarios` (the matrix), `## Measurements` (first frame, glass-to-glass latency, `__cameraDebug()` output per run), `## Problems found` (what broke, what was done, link to the issue or PR), `## Verdict` (can the demo use the camera: yes, yes with conditions, no, and why).
+- [ ] **Step 3: Tests first for the pure logic** (`stageVideo.test.ts`, `stage.test.ts` addition; list below). Red.
+- [ ] **Step 4: Implement** `stageVideo.ts`: `pickFeatured(input: { speakers: readonly SpeakerActivity[]; captions: readonly StageCaption[]; camerasOn: readonly string[]; hasStream: (id: string) => boolean; current: string | null; currentSince: number; pending: { id: string; since: number } | null; now: number }): { id: string | null; reason: "speaking" | "last_caption" | "kept" | "first_camera" | "none"; pending: { id: string; since: number } | null }` and constants `FEATURE_MIN_DWELL_MS = 1500`, `FEATURE_SPEAK_DEBOUNCE_MS = 350`, `FEATURE_AFTERGLOW_MS = 6000`. Add `speakerId` to `StageCaption` and `addCaption`. Green.
+- [ ] **Step 5: `StageVideo.tsx` and the wiring.** In `StageScreen`, call `useStageCameraMesh({ selfId: room.selfId, status: room.status, participants: room.participants, ended: room.ended, camera: room.camera })`; compute the featured id with `pickFeatured` on every tick (the screen already has a 1 s `now`; use an extra 250 ms interval **only** while `pending` is not null); render `<section className="st-video" aria-label="Current speaker">` between the header and `<main>`, only when a featured stream exists and its first frame has played. Content: two stacked `<video autoPlay playsInline muted>` layers (cross-fade), the speaker's name and language chip bottom-left on a dark gradient, a ring in the speaker's tint (`TINT_TEXT`/tint from `SpeakerChip`), and a small "live" dot. The video element is `aria-hidden`; the section's label names the person.
+- [ ] **Step 6: Stage CSS** in `stage.css`, every selector under `.stage`: the box is 16:9, `max-height: min(38vh, 34rem)`, centred, 20 px radius, hairline border, soft shadow; `.st-main` keeps at least 40 vh for captions; at heights under 700 px (a small projector at 1280x720) the box shrinks to `min(30vh, 18rem)`; `[data-reduced="true"]` and `prefers-reduced-motion` give instant switches. The giant captions must not change size because of the video: check `captionTier` output is the same with and without video for the same text.
+- [ ] **Step 7: Prove the stage with fake devices first** (cheap, repeatable): backend and frontend running; two Chrome windows as speakers (instruction 6, fake devices) and a third as the stage at `/room/<id>/stage`. Run S-1 to S-5 of the acceptance list. Fix what is yours; file what is not.
+- [ ] **Step 8: Audience unchanged** (S-6 and S-7): the static test, then the real page.
+- [ ] **Step 9: TURN doc.** Add "Camera video across networks (TURN)" to `docs/MULTI-DEVICE.md`: when TURN is needed (different networks, mobile data, strict NATs; how to tell: `__cameraDebug()` shows `candidateType` `relay`, or the tile stays on "Connecting" and the stage never gets video); the three variables; where they go (`frontend/.env.local`, restart `npm run dev`; for `npm run build` they are inlined at build time, so rebuild); a **free option** that you actually used and tested (candidates to verify on their own pages the day you do it, and write down the date and the numbers you read: Metered's Open Relay free TURN, Cloudflare Realtime TURN, or your own `coturn` on a free-tier VM; never paste a credential in the repo, and say that a credential in a `NEXT_PUBLIC_` variable is visible to every visitor, so use a throw-away account and delete it after the demo); how to verify the server before the demo with the WebRTC "Trickle ICE" sample page (`https://webrtc.github.io/samples/src/content/peerconnection/trickle-ice/`: adding the TURN url, username and credential must produce a candidate of type `relay`; check that the page still exists); and what to say if nothing works (same Wi-Fi, or phone hotspot for all devices).
+- [ ] **Step 10: The real-device test** (the heart of the task). Follow the matrix. For every scenario: do the steps, write the result in the table the same day, paste the `__cameraDebug()` output, take a screenshot of each screen. Use `?camdebug=1` on every page. Do not skip a scenario because it is hard: if it cannot be done, write `NOT TESTED: reason` and why it matters.
+- [ ] **Step 11: Soak test** (M-12): 15 minutes, three cameras on, stage open, a sentence spoken every minute; watch CPU, temperature and memory; write the numbers.
+- [ ] **Step 12: Update `docs/DEMO.md`** (see the exact items below) and rehearse the new script twice end to end with a stopwatch; write both timings and the people who ran them in its rehearsal log.
+- [ ] **Step 13: DESIGN.md sweep.** Make `docs/DESIGN.md` match the code: section 6 has every message and field the code sends or accepts (T-49 wrote most; you check, you do not trust), section 12 gains "Room: camera tiles and button" and "Stage: speaker video" with the layout rules of T-50 and this task, section 2 (demo scenario) mentions the camera step. Write `backend/tests/test_design_messages.py`: every `type` literal in `backend/app/protocol.py` appears in a backticked table cell of DESIGN.md section 6, and every `ErrorCode` value appears in the error table; red when you drop one from the document, green now.
+- [ ] **Step 14: Regression list, evidence, PR.**
+
+**Matrix of scenarios** (copy into `docs/CAMERA-CHECK.md`; "Expected" is what must happen, "Measure" what you write down):
+
+| ID | Setup | Do | Expected | Measure |
+| --- | --- | --- | --- | --- |
+| M-1 | Two laptops, same Wi-Fi, stage on a third screen | A and B join, both cameras on | Each laptop shows both tiles in 3 s; the stage shows the first speaker's face after they speak | time to first frame on each side (seconds), `__cameraDebug()` (candidate type should be `host`) |
+| M-2 | M-1 plus a phone (iPhone Safari) joined as speaker through the HTTPS tunnel, phone on the same Wi-Fi | phone turns camera on, then speaks | laptops show the phone tile; the phone shows theirs; the stage features the phone when it speaks; the phone's microphone still produces captions | first frame, candidate type, whether the mic still worked after the camera started (yes/no) |
+| M-3 | Android Chrome phone instead of the iPhone | as M-2 | as M-2 | as M-2 |
+| M-4 | Phone on **mobile data** (Wi-Fi off), laptop on Wi-Fi, tunnel for the pages, **no TURN** | phone and laptop turn cameras on | Record what happens; either video works (then note the candidate type) or it does not (then it is a known limit, not a bug) | works yes/no, candidate type, time |
+| M-5 | Same as M-4 **with TURN configured** | repeat | video works; candidate type `relay` | works yes/no, bitrate and latency through TURN |
+| M-6 | Three speakers, each with a camera, stage on a fourth screen | speakers talk in turn: A, B, C, B, A, two at once | the stage switches without flicker; at the double-talk it keeps one person and does not flap more often than once per 1.5 s | number of switches in 60 s, any black frame (yes/no, from the recording) |
+| M-7 | Four cameras on, a fifth speaker joins and tries | fifth presses the camera button | the fifth sees the limit note, the others are unaffected, the fifth can still speak and read captions | what the fifth saw |
+| M-8 | Audience: at least three phones on `/listen/<room>` while M-6 runs | phones read captions, send a reaction | no camera prompt, no camera icon in the address bar, captions and reactions work, the stage shows the reaction | prompt seen yes/no, DevTools WS frames contain camera or rtc yes/no (use one phone via remote debugging or a laptop window sized like a phone) |
+| M-9 | Permission denied on one device | press Block | that device has no video, the note shows, its microphone translates a sentence, the others see an avatar tile | caption latency for the sentence |
+| M-10 | Camera busy or unplugged mid-call | start the camera in another app on that device, or unplug the USB camera | tile becomes an avatar tile within a few seconds (the track ends), a note or state shows, nothing crashes | what the UI showed |
+| M-11 | Network blip | turn one speaker's Wi-Fi off for 10 s, then on; then restart the backend and press Reconnect | video recovers by itself within 15 s after Wi-Fi returns (ICE restart); after a backend restart and Reconnect the person joins again, turns the camera on again and the others see them (rooms are in memory, so use a new room name; note it) | time to recover |
+| M-12 | Soak: three cameras, stage open, 15 minutes | speak one sentence a minute | no freeze, no growth in `chrome://webrtc-internals` connections, laptops not above 85 percent CPU and not throttling | CPU percent, memory at start and end, any freeze |
+| M-13 | Glass-to-glass latency | film a millisecond clock (an online stopwatch on a phone) with device A's camera; film the screen of device B showing A's tile **next to the same clock** with a third camera or a screen recording at 60 fps; subtract | median of at least 5 samples | milliseconds, same Wi-Fi and via TURN if M-5 ran |
+| M-14 | Translation unaffected | with cameras on in M-6, speak a Turkish sentence and an English one | captions arrive as in the evaluation (about 2 s with real models, instant with mock) | seconds; compare with `docs/FINAL-CHECK.md` |
+| M-15 | Leave and end | one speaker leaves, then End meeting | their tile and the stage video disappear, camera lights go out on every device, the recap shows | camera light off yes/no on each device |
+
+Targets (write the actual numbers even when you miss them): first frame within 3 s on the same Wi-Fi; median glass-to-glass at most 500 ms on the same Wi-Fi; no freeze longer than 2 s in M-12. Missing a target is allowed if it is recorded and the Verdict says what it means for the demo.
+
+**DEMO.md changes (exact):**
+1. A new beat "Camera on" (about 15 seconds) in the script after the ready screen: both speakers press **V** (or the camera button), tiles appear, the narrator says one line about faces and the stage showing the speaker. Re-time every later timestamp so the total stays 3:00 (cut narration, not the translation lines); list the new timestamps.
+2. The roles table: who turns cameras on, who watches the stage.
+3. Setup paragraph: cameras need `https` or `localhost`; phones need the T-33 tunnel; speakers on the same Wi-Fi, TURN only if a speaker joins from mobile data.
+4. Morning checklist, new items: camera permission granted for the demo origin on each laptop (one run the day before); camera lights tested; no other app holds a camera (Zoom, Teams, FaceTime closed); stage page open on the projector with a speaker's video visible during the warm-up; `MAX_CAMERAS` not lowered in `backend/.env`; TURN variables either filled and verified (Trickle ICE page) or deliberately empty; room tiles looked at at the projector resolution.
+5. "If something fails", new rows (symptom, what you see, what to do): camera blocked; no camera found; camera in use; tiles stuck on "Connecting"; video from one person only; stage shows no video; camera limit note; laptop fan loud or translation slower (turn the cameras off: the demo does not need them); **total camera failure live: the presenter presses V or the camera button to turn every camera off, says "the translation does not need cameras" and carries on with the script from the next line**.
+6. Backup recording: the real-run recording now includes the camera beat, plus a second short recording of the stage switching between two speakers.
+
+**Required tests:**
+- `stageVideo.test.ts`: the person speaking now is featured; two speaking: the one who started later; a speaker without a stream is skipped; the latest caption's author is featured for 6 s after it and not after; the current person stays when nobody speaks; first camera with a stream is the fallback; none when no stream exists (`id: null`, reason `none`); a new speaker waits 350 ms (`pending` set, current unchanged), then replaces the current one; a new speaker that stops within 350 ms never replaces the current one; the current person stays at least 1500 ms even when someone else speaks; the current stream vanishing switches immediately and ignores both timers; ids not in `camerasOn` are never featured; the function does not mutate its input.
+- `stage.test.ts` (additions): `addCaption` stores `speakerId`; two translations of one utterance keep one `speakerId`; older callers without the field still pass.
+- `noRtcOutsideRooms.test.ts` (additions): `components/StageScreen.tsx` imports only `useStageCameraMesh` from `@/lib/rtc` and never `getUserMedia`; `components/ListenScreen.tsx`, `components/Reactions.tsx` and `app/listen/**` contain none of `@/lib/rtc`, `getUserMedia`, `RTCPeerConnection`.
+- `backend/tests/test_design_messages.py`: `test_every_message_type_is_documented`, `test_every_error_code_is_documented`, `test_every_setting_in_the_env_example_is_documented` (names in `.env.example` appear in DESIGN.md section 10).
+- All T-49 and T-50 tests stay green (run the whole suites).
+
+**Acceptance criteria** (observe each; "How" says how):
+- S-1. **Stage shows the speaker.** Two speakers with cameras and a stage window: when speaker A speaks, A's face is above the giant captions within 1 s of the "speaking" signal; when B speaks it cross-fades to B. How: a 30 s recording of the stage window; screenshots at 1920x1080 and 1280x720 with a long two-language caption on screen.
+- S-2. **Nothing is covered or clipped.** At 1920x1080 and 1280x720 the video box, the captions, the QR join block and the audience counter do not overlap and nothing overflows (no scrollbar). How: console `[document.documentElement.scrollHeight, innerHeight, ...['.st-video','.st-main','.st-bottom'].map(s => { const r = document.querySelector(s).getBoundingClientRect(); return [Math.round(r.top), Math.round(r.bottom)] })]` pasted, with the video box bottom less than or equal to the main top.
+- S-3. **Smooth and stable.** No black frame while switching, no flapping when two people talk at once. How: M-6 recording played frame by frame around three switches; the switch count of M-6.
+- S-4. **No camera, no change.** With no camera on, the stage DOM has no `.st-video` and the screenshots equal the "before" ones of Step 1. How: console `document.querySelector('.st-video')` is `null`; side by side images.
+- S-5. **Stage never asks for a camera.** No permission prompt, no camera icon in the address bar of the stage window, `navigator.permissions.query({ name: "camera" })` still says `prompt`. How: screenshot and the console line.
+- S-6. **Audience pages unchanged.** On `/listen/<room>` (a phone or a phone-sized window) there is no camera prompt, no camera icon, `navigator.permissions.query({ name: "camera" })` says `prompt`, the WS frames (DevTools, Network, WS) contain no `camera` or `rtc_*`, and a search for `RTCPeerConnection` across the loaded JavaScript (Sources, Search all files) finds nothing. How: screenshots of all four.
+- S-7. **Audience still works with cameras on.** Three phones (or windows) read captions in two languages and send reactions while M-6 runs; the reactions float on the stage next to the video. How: recording.
+- S-8. **Real devices.** `docs/CAMERA-CHECK.md` lists at least two physical devices as speakers and a third screen as stage, at least one phone, with model, OS, browser version and network for each, and every scenario M-1 to M-15 has a result (`PASS`, `FAIL` with a link to the issue, or `NOT TESTED` with a reason). How: the file in the PR; the reviewer reads it.
+- S-9. **Via the tunnel.** M-2 or M-3 was run through the T-33 tunnel over https (the page address in the screenshot starts with `https://` and is not `localhost`). How: a screenshot of the phone with the address visible.
+- S-10. **Measured.** First-frame times, `__cameraDebug()` outputs, the CPU and memory numbers of M-12 and the median of at least five latency samples (M-13) are in the file with their method. How: the Measurements table.
+- S-11. **TURN documented and tested.** The new `docs/MULTI-DEVICE.md` section exists, names the free option used with the date it was checked, and the Trickle ICE page produced a `relay` candidate with it (screenshot, credential hidden). The repository contains no TURN credential (`git grep -n "NEXT_PUBLIC_TURN" ` shows only empty values and documentation). How: screenshot and the grep output.
+- S-12. **DEMO.md.** The camera beat, the checklist items and the failure rows exist; two timed rehearsals are logged, each at most 3:00 plus 10 seconds; the failure drill "camera dies live" was actually performed once and the log says how long it took to carry on. How: the file.
+- S-13. **DESIGN.md matches the code.** `python -m pytest -q backend/tests/test_design_messages.py` is green and fails when a message is removed from the document (try it once and say so). How: both outputs in the PR.
+- S-14. **Checks green.** `cd backend && python -m pytest -q && ruff check .` and `cd frontend && npm run lint && npm test && npm run build` green with higher test counts than before.
+- S-15. **Everything else still works** (regression list below).
+
+**Regression checks** (run on real devices where possible, tick each): captions both ways with real models (`docs/DEMO.md` setup) with cameras on and off; hands-free microphone on laptop and phone; "who is talking" rings and tile glow; read-aloud and dubbing; reactions from phones; audience counter; QR join; T-47 subtitle download; T-48 meeting clock; AI assistant panel; shortcuts including `V`; End meeting, recap, transcript download; the demo script of `docs/DEMO.md` start to finish; `/room/demo?demo=1` without a backend; the stage with no camera at all.
+
+**Required evidence in the PR (no evidence means not done).**
+1. **E1** real output of `cd backend && python -m pytest -q && ruff check .` and `cd frontend && npm run lint && npm test && npm run build` (with the "before" counts of Step 1).
+2. **E2** `docs/CAMERA-CHECK.md` complete (the PR shows it): devices, networks, scenarios M-1 to M-15 with results, measurements, problems found, verdict.
+3. **E3** screenshots: stage at 1920x1080 and 1280x720 with video and long captions; stage before and after with no camera; the room on the phone at 390 px width and on a laptop at 1440 px width during M-2; phone showing the https address; the audience page checks of S-6.
+4. **E4** a recording or GIF (at most 60 seconds, **not committed**: attach it to the PR or put it in the team drive and link it) in which **three real screens are visible**: two physical devices showing camera tiles plus captions, and the stage showing the speaker video; plus the frame-by-frame observation of S-3 in words.
+5. **E5** the pasted console outputs of S-2, S-4, S-5 and S-6, and of `__cameraDebug()` for M-1, M-2 and M-5.
+6. **E6** acceptance checklist (S-1 to S-15, each `observed` or `NOT VERIFIED: reason`) and the regression list ticked.
+7. **E7** the filled-in rehearsal log of `docs/DEMO.md` and the failure drill result.
+8. **E8** decisions that differ from this plan and why.
+
+A **reviewer who is not the author** checks out the PR branch, runs backend and frontend with fake devices (instruction 6) and personally reproduces at least S-1 and S-6 (a stage window with two speaker windows, and a phone-sized `/listen` window) and reads `docs/CAMERA-CHECK.md` for contradictions with the screenshots; the reviewer writes `Reproduced: S-1, S-6 on <date>, <browser>` in the PR. The PR is not merged without that line. The **DONE row is pushed only after** the PR is merged **and** the author (the human, not the agent) personally ran at least M-1 and M-6 on physical hardware with this branch and wrote `Watched by <name> on <date> on <devices>` in the PR. A task whose `docs/CAMERA-CHECK.md` has no physical device in it is not done, whatever else is green.
+
+**Instructions for AI agents working on this task** (read this whole block before you touch any file; the human who handed you this task is not watching you, so these rules are the supervision):
+
+1. **Read first, in this order:** `AGENTS.md` (all of it), this task section (all of it, including Acceptance criteria and Common mistakes), then the real code listed under "Read these files before writing anything" below. Do not write code from memory of how WebRTC or this repo "usually" looks: open the files and use the names that are really there.
+2. **One step at a time, in order.** A checkbox is ticked only after you ran the command or did the action it names and saw the result. Never tick a step you skipped, never batch-tick at the end. Tests first for logic (red, then green); show the failing output once.
+3. **No fakes in production code.** No stubbed functions, hard-coded "connected" states, `TODO` bodies, swallowed errors, `// @ts-ignore`, `any` to silence the type checker, `eslint-disable` or skipped tests. Fakes live only in test files and, for T-50, in the single dev-only fake behind the flag named in that task. If something is hard, implement it fully or say in the PR that you could not.
+4. **Do not weaken the existing tests.** Never delete, skip, loosen or rewrite a test that passed before your change to make it pass. If an old test fails because your change is correct, explain in the PR why and update only the assertion that is now wrong.
+5. **Run the full checks and paste the real output** into the PR (the last lines with the pass counts are enough, but they must be the real ones): `cd backend && python -m pytest -q && ruff check .` and `cd frontend && npm run lint && npm test && npm run build`. A summary like "all tests pass" without the output counts as no evidence.
+6. **Use the app in a real browser for every acceptance check.** Start backend and frontend, open the pages, click through, take the screenshots. No camera hardware or no permission: Chrome has fake devices, so you can still test (macOS: `open -na "Google Chrome" --args --user-data-dir=/tmp/cam-a --use-fake-device-for-media-stream --use-fake-ui-for-media-stream http://localhost:3000`; use a different `--user-data-dir` per window; Git Bash on Windows: `"/c/Program Files/Google/Chrome/Application/chrome.exe" --user-data-dir=C:/tmp/cam-a --use-fake-device-for-media-stream --use-fake-ui-for-media-stream http://localhost:3000`). The fake device draws a moving test pattern; that is accepted for T-49 and T-50 evidence, a real webcam is required in T-51.
+7. **If you are blocked** (no browser you can drive, no second device, a check fails and you cannot fix it), write `NOT VERIFIED: <acceptance number>, because <reason>` in the PR description and tell the human which checks they must still do. Never write "works" for something you did not see work. A PR with an honest `NOT VERIFIED` list is a good PR; a PR that claims success without proof is a failed task.
+8. **If this plan disagrees with the code or with `docs/DESIGN.md`**, stop, decide which is right by reading the code, fix the document in the same PR, and say so in the PR. Do not silently follow either.
+9. **Keep everything that works working.** Run the regression list of this task before you open the PR and paste the result as a checklist.
+10. **Git:** follow `AGENTS.md` exactly (claim, branch `task/T-xx-short-name`, small commits with subject and body in English, merge `origin/main` into the branch, never rebase a pushed branch, never force-push, no `.env` files, no recordings or photos of people in git). Commit subjects start with the task ID.
+11. **You never mark the task DONE.** Only the human pushes the DONE row, and only after the conditions in "Required evidence" are met. Your last message to the human lists: what you did, the PR link, every `NOT VERIFIED` item, and the checks the human must watch themselves.
+
+*Task-specific warnings for agents:* you cannot do M-2 to M-5, M-8 to M-13 alone: they need physical devices, a phone, a second network and a human. Do not fill `docs/CAMERA-CHECK.md` with invented numbers or "expected" results; never write `PASS` for a scenario you did not run. Do everything that does not need hardware (code, tests, docs, fake-device runs, the TURN instructions, the DEMO.md text), prepare the exact checklist for the human, and report every unrun scenario as `NOT TESTED: needs <what>` in the PR so the human knows what to do on the day. Never commit a photo, recording or screenshot with a person's face; screenshots in the PR only, or blurred. Look up current facts about free TURN offers on the provider's own page and write the date; do not rely on memory.
+
+**Common mistakes:**
+- Testing only on one laptop with two tabs: tabs share the camera and the network, so almost every real problem (NAT, Wi-Fi isolation, Safari) is invisible. The scenario table exists for this reason.
+- Public or hotel Wi-Fi with **client isolation**: devices on the same SSID cannot reach each other, so peer video fails while the WebSocket (through the internet) works. If M-1 fails, test on a phone hotspot before blaming the code, and write it down.
+- `http://192.168.x.x` on a phone: no camera there, because the page is not a secure origin. Use the T-33 tunnel (https). Our video elements are `muted` and `playsInline`, which Safari requires before it plays them automatically.
+- Picking the featured speaker from the caption text or from names instead of participant ids, so two people called "Guest" or a renamed person break it.
+- A stage that shows a black rectangle while the first frame loads: show the box only after `playing`.
+- Flapping between two people who talk at once because there is no dwell time.
+- `object-fit: contain` on the stage box (black bars on a projector); use `cover` with a 16:9 box.
+- The stage tab throttled in the background: `setInterval` slows to once a second and `requestAnimationFrame` stops in a hidden tab; keep the stage window visible while testing.
+- Forgetting that `NEXT_PUBLIC_*` values are fixed at build time: after changing the TURN variables rebuild (`npm run build`) or restart `npm run dev`.
+- Leaving the TURN credential in `frontend/.env.local` on a shared machine or in a screenshot.
+- Marking a scenario `PASS` from memory. Each result needs the date, the device and a screenshot or recording.
+- Rehearsing the demo with the camera off because "it works" and then enabling it on the day.
+
+**Out of scope:** changes to the engine, the signaling or the room tiles (open an issue or a fix PR against T-49 or T-50); a media server (SFU), recording video, WebRTC audio, camera on the audience phones, a camera preview on the ready screen, choosing between several cameras; deploying anything to the cloud; paying for a TURN service (free options only; ask the human before any spend).
 
 ---
 

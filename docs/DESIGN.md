@@ -42,7 +42,7 @@ Goals:
 
 Non-goals (each one is a decision, not an omission):
 
-- No WebRTC, no LiveKit, no voice between people. The app is the translation screen next to a real room or a Zoom/Discord call.
+- No WebRTC audio and no media server (no LiveKit), no voice between people: camera video between speakers is peer-to-peer (T-49), video only. The app is the translation screen next to a real room or a Zoom/Discord call; voices reach people through the hall and Whisper through the microphone.
 - No voice cloning. The optional text-to-speech uses one pre-made ElevenLabs voice.
 - No database. Room state lives in memory and disappears when the backend restarts.
 - No accounts, no login, no authentication. A room is joined by knowing its name.
@@ -138,12 +138,15 @@ Language codes are lower-case two-letter codes from `languages.py`: `tr`, `en`, 
 | `react` | `emoji: str` | One of `👏 😂 😮 ❤️ 🔥` (anything else is `bad_message`). Any joined client may send it; the server drops more than 5 per second per sender without an error. Batched to the stage, see `reaction`. |
 | `speaking` | `active: bool` | Your microphone heard speech start (`true`) or stop (`false`). Only changes are relayed; a new `true` within 0.3 s of the last one is dropped (T-42). |
 | `ask` | `question_id: str` (1-64 chars), `question: str` (1-300 chars, not blank) | Ask the meeting (T-41): answered with `answer` from what was said so far. One question at a time and at most 6 a minute per connection; a refused question still gets an `answer` that says to wait. Viewers cannot ask (`bad_message`). |
+| `camera` | `on: bool` (strict boolean: `"true"` and `1` are `bad_message`) | Speakers only. Sets "my camera is on/off". `on: true` when already on, or `on: false` when already off, changes nothing and relays nothing. `on: true` while `MAX_CAMERAS` cameras are already on: the sender gets `error` `camera_limit` and nothing is relayed or stored. Otherwise the change is stored on the participant and relayed as `camera` (T-49). |
+| `rtc_offer`, `rtc_answer` | `to: str` (1 to 40 chars), `sdp: str` (1 to 16384 chars) | Speakers and the stage. Relayed to exactly one participant (T-49). |
+| `rtc_ice` | `to: str` (1 to 40 chars), `candidate: object` (the `RTCIceCandidateInit` the browser produced; its JSON must be at most 4096 bytes) | Speakers and the stage. Relayed to exactly one participant. End-of-candidates is not sent (T-49). |
 
 ### Server to client
 
 | `type` | Fields | Sent to |
 | --- | --- | --- |
-| `joined` | `participant_id: str`, `room_id: str`, `participants: Participant[]`, `assistant: bool` (the live AI assistant runs in this room, T-41; always `false` for viewers) | the joining client |
+| `joined` | `participant_id: str`, `room_id: str`, `participants: Participant[]`, `assistant: bool` (the live AI assistant runs in this room, T-41; always `false` for viewers), `started_at: float` (Unix seconds when the room was created; the meeting clock counts from it, T-48) | the joining client |
 | `participants` | `participants: Participant[]` | everyone in the room, after each join or leave |
 | `transcript` | `utterance_id`, `speaker_id`, `speaker_name`, `language`, `text`, `ts` | the speaker only |
 | `translation` | `utterance_id`, `speaker_id`, `speaker_name`, `source_language`, `target_language`, `source_text`, `text`, `translated: bool`, `ts`, `timings_ms: {stt: int, translate: int, total: int}` | every participant except the speaker |
@@ -156,6 +159,10 @@ Language codes are lower-case two-letter codes from `languages.py`: `tr`, `en`, 
 | `meeting_ended` | none | everyone, right after `end_meeting` is accepted and before `summary` |
 | `audience` | `total: int`, `by_language: {code: int}` | everyone in the room, when viewers join or leave (at most every 500 ms); a new viewer also gets it right after `joined` |
 | `reaction` | `counts: {emoji: int}` | stage viewers only: every reaction received in the last 250 ms, per emoji (one message per room per 250 ms, none when nobody reacted) |
+| `camera` | `participant_id: str`, `on: bool` | Every speaker except the sender, and the stage. Never an audience phone. A speaker or the stage that joins later gets one `camera` per camera that is already on, oldest first, right after `participants` (T-49). |
+| `rtc_offer`, `rtc_answer` | `from: str` (the sender's participant id), `sdp: str` | Only the participant named in `to` (T-49). |
+| `rtc_ice` | `from: str`, `candidate: object` | Only the participant named in `to` (T-49). |
+| `rtc_close` | `participant_id: str` | Every speaker and the stage still in the room, when a speaker or the stage leaves or disconnects. Tells them to close the connection with that id (the stage is not in `participants`, so this is the only way speakers learn it went away) (T-49). |
 | `error` | `code: str`, `message: str`, `utterance_id: str or null` | the client that caused it |
 
 `Participant` = `{participant_id: str, name: str, language: str}`. `ts` is a Unix timestamp in seconds (float).
@@ -165,6 +172,8 @@ Language codes are lower-case two-letter codes from `languages.py`: `tr`, `en`, 
 A **viewer** reads captions and nothing else: `join` with `viewer: true`. It has no microphone (`utterance` and `end_meeting` from a viewer are `bad_message`, and so is `speaking`), is not a speaker, and is not listed in `participants` (so the speakers' screens do not change when 80 phones come and go). It is not limited by `MAX_PARTICIPANTS` but by `MAX_VIEWERS` (the stage is exempt), and viewer names may repeat (`Guest`). It receives a `translation` for every utterance in its own `language`, like a participant; when the speaker uses the same language the message has `translated: false` and the original text. It also gets `summary` in its language after `end_meeting`. Viewers are counted per language in `audience`.
 
 The **stage** (the projector page) is a viewer with `stage: true`. It is not counted in `audience`, and it gets one `translation` per language the people in the room use (speakers and viewers), all with the same `utterance_id`, so it can show two languages side by side and switch the pair. With only one language in the room it gets one `translation` with `translated: false`. Every `translation` carries `source_text`, so the stage always has the original.
+
+Camera video (T-49): viewers never send or receive camera messages; the stage is an exception for rtc only. An audience phone that sends `camera` or any `rtc_*` gets `bad_message`, and nothing camera-related is ever sent to it. The stage receives `camera` and `rtc_close`, may send and receive `rtc_offer`, `rtc_answer` and `rtc_ice`, and gets `bad_message` for `camera`: it only receives video, over one receive-only connection per camera that is on. More than `RTC_PER_SECOND = 60` `rtc_*` messages in one second from one connection are dropped silently, `rtc_*` to an unknown id, to yourself or to an audience phone is dropped silently, and after `end_meeting` nothing camera-related is relayed (and no error is sent).
 
 Translation still runs once per language, however many viewers read it: the pipeline makes one translation per distinct target language and sends the same text to every viewer of that language, concurrently (`backend/app/pipeline.py`). The `audience` message is throttled per room (`backend/app/audience.py`): the first change goes out at once, further changes inside 500 ms collapse into one trailing message that carries the final numbers. `reaction` batches work the same way every 250 ms.
 
@@ -208,16 +217,19 @@ Example `translation` message:
 | `test_busy` | A `test_utterance` arrived while the previous one on this socket was still running |
 | `test_limit` | More than 5 `test_utterance` on one socket; reload the page to test again |
 | `test_after_join` | A `test_utterance` arrived on a socket that already joined a room |
+| `camera_limit` | A `camera` `on: true` arrived while `MAX_CAMERAS` cameras were already on in the room (T-49); the camera button shows it, no error banner |
 
 ## 7. HTTP endpoints
 
 | Method and path | Result |
 | --- | --- |
 | `GET /health` | `{"status": "ok"}` |
-| `GET /rooms/{room_id}/transcript?lang=tr` | `text/plain; charset=utf-8` transcript in that language, header `Content-Disposition: attachment; filename="transcript-<room_id>-<lang>.txt"`. `404` if the room is unknown. |
+| `GET /rooms/{room_id}/transcript?lang=tr&format=txt` | The transcript in that language. `format` is `txt` (default, `text/plain; charset=utf-8`), `srt` (`application/x-subrip; charset=utf-8`) or `vtt` (`text/vtt; charset=utf-8`, T-47); header `Content-Disposition: attachment; filename="transcript-<room_id>-<lang>.<format>"`. `404` if the room is unknown, `400` for a missing or unsupported `lang` or `format`. |
 | `GET /rooms/{room_id}/peek` | `{"room_id", "exists": bool, "ended": bool, "participants": [{"name", "language"}]}`. Who is in the room, for the ready screen; no ids, nothing is created (an unknown room is `exists: false` with no participants, status 200). `400` if the room id fails the pattern of section 6. |
 
 Transcript line format: `[HH:MM:SS] Speaker: text` (time is local time of the backend), one line per utterance, in `lang`; if an utterance has no translation into `lang`, the source text is used.
+
+Subtitle files (T-47): one cue per utterance, text `Speaker: text` on one line (same language rule). Times count from the room's creation, so they line up with a recording started with the meeting: a cue starts when its utterance was stored, lasts its reading time (`len(text) / 15` s, clamped to 1.5 to 7 s), ends no later than the next cue starts, and lasts at least 0.5 s. SRT numbers its cues and writes `HH:MM:SS,mmm`; WebVTT starts with `WEBVTT` and writes `HH:MM:SS.mmm`.
 
 ## 8. Audio format decisions
 
@@ -248,9 +260,10 @@ Backend variables are read in `backend/app/config.py` (`Settings`) from the proc
 | `BACKEND_HOST` | `127.0.0.1` | uvicorn bind address |
 | `BACKEND_PORT` | `8000` | uvicorn port |
 | `ALLOWED_ORIGINS` | `http://localhost:3000` | CORS origins, comma separated |
-| `SUPPORTED_LANGUAGES` | `tr,en` | Enabled language codes; add `de` etc. for the bonus language |
+| `SUPPORTED_LANGUAGES` | `tr,en,de` | Enabled language codes. Must contain every language the join form offers (`frontend/lib/languages.ts`); a test fails when the two drift |
 | `MAX_PARTICIPANTS` | `6` | Per room |
 | `MAX_VIEWERS` | `300` | Audience viewers per room (the stage is not counted); the next phone gets `room_full_viewers` |
+| `MAX_CAMERAS` | `4` | Cameras on at once per room (minimum 1, T-49); the next `camera` `on: true` gets `camera_limit` |
 | `MAX_AUDIO_BYTES` | `2000000` | Largest accepted decoded audio |
 | `MAX_UTTERANCE_SECONDS` | `30` | Longest accepted `duration_ms` |
 | `ROOM_TTL_MINUTES` | `120` | Idle rooms are dropped after this |
@@ -279,7 +292,7 @@ Backend variables are read in `backend/app/config.py` (`Settings`) from the proc
 | `ELEVENLABS_API_KEY` | empty | ElevenLabs key, optional, local `.env` only |
 | `ELEVENLABS_VOICE_ID` | `JBFqnCBsd6RMkjVDRZzb` | The one pre-made voice ("George" in the ElevenLabs quickstart) |
 | `ELEVENLABS_DUB_VOICE_IDS` | George, Sarah, Brian, Charlotte (default voices) | Dubbing (T-45): one voice per speaker in join order, kept for the meeting; empty means everyone gets `ELEVENLABS_VOICE_ID` |
-| `ELEVENLABS_MODEL_ID` | `eleven_flash_v2_5` | Low-latency model that covers Turkish and English |
+| `ELEVENLABS_MODEL_ID` | `eleven_flash_v2_5` | Low-latency model that covers Turkish, English and German |
 | `HF_HOME` | Hugging Face default | Optional: where models are cached |
 
 Frontend variables (in `frontend/.env.local`, names start with `NEXT_PUBLIC_` because the browser reads them):
@@ -288,6 +301,9 @@ Frontend variables (in `frontend/.env.local`, names start with `NEXT_PUBLIC_` be
 | --- | --- | --- |
 | `NEXT_PUBLIC_BACKEND_WS_URL` | `ws://localhost:8000/ws` | WebSocket endpoint |
 | `NEXT_PUBLIC_BACKEND_HTTP_URL` | `http://localhost:8000` | Transcript download base URL |
+| `NEXT_PUBLIC_TURN_URL` | empty | Optional TURN server for camera video across networks (T-49): one url or several separated by commas (`turn:` or `turns:`). Used only when all three TURN variables are set |
+| `NEXT_PUBLIC_TURN_USERNAME` | empty | TURN user name |
+| `NEXT_PUBLIC_TURN_CREDENTIAL` | empty | TURN password. Never commit a real value; it reaches the browser, so use a short-lived or demo-only credential |
 
 ## 11. Errors the user sees
 
@@ -376,6 +392,7 @@ Live highlights (T-34): the room shows "Highlights (auto-detected)" (desktop: in
 | Decision | Chosen | Rejected | Why |
 | --- | --- | --- | --- |
 | Voice between people | None (translation screen only) | WebRTC / LiveKit voice rooms | Doubles the project and none of it is generative AI. The owner asked for a boring architecture. |
+| Camera between people | WebRTC mesh, video only (T-49); chosen for the demo, audio stays out | An SFU or media server (LiveKit, mediasoup), WebRTC audio | A peer-to-peer mesh of at most 4 cameras needs no media server, only a relay on the existing room socket. Audio would echo in the shared hall and Whisper would hear every voice twice. |
 | Recognition style | Hands-free: one tap turns listening on, voice-activity detection cuts one utterance per sentence | Continuous streaming recognition; push-to-talk (hold a button) | Streaming Whisper needs chunk stitching and is hard to debug. Whole sentences translate better. Push-to-talk was built first and dropped: the first press triggers the permission prompt, which steals the release, so short or interrupted holds were discarded without any message. |
 | STT library | faster-whisper (CTranslate2) | openai-whisper on PyTorch | faster-whisper documents up to 4x speed on the same models, lower memory, int8 on CPU, and no system FFmpeg needed (PyAV bundles it). Useful for Windows laptops. openai-whisper stays as a documented alternative since it is the original PyTorch code. Both are MIT licensed. |
 | Translation | NLLB-200 distilled 600M | Whisper's own translate task, Google Translate API | Whisper translation only targets English. NLLB covers TR to EN and EN to TR and any third language with the same code path. License is CC-BY-NC, fine for a course. |

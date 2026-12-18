@@ -1,7 +1,7 @@
 // State of a viewer connection: the stage and the audience phones (T-39, T-40). One reducer for
 // both, so they read the same messages the same way.
 import type { ErrorMessage, ParticipantInfo, ServerMessage, SummaryMessage } from "@/lib/protocol";
-import type { SpeakerActivity } from "@/lib/roomState";
+import { keepPresentCameras, setCamera, type SpeakerActivity } from "@/lib/roomState";
 import { addCaption, type StageCaption } from "@/lib/stage";
 
 export type ViewerStatus = "connecting" | "open" | "reconnecting" | "closed";
@@ -10,6 +10,10 @@ export type ViewerState = {
   status: ViewerStatus;
   /** True once the server accepted the join (`joined` arrived). */
   joined: boolean;
+  /** This connection's participant id once joined (the stage needs it for camera video). */
+  selfId: string | null;
+  /** Speakers whose camera is on, oldest first (T-49). The server sends these to the stage only. */
+  cameras: string[];
   participants: ParticipantInfo[];
   audience: { total: number; byLanguage: Record<string, number> };
   captions: StageCaption[];
@@ -28,6 +32,8 @@ export type ViewerAction =
 export const initialViewerState: ViewerState = {
   status: "connecting",
   joined: false,
+  selfId: null,
+  cameras: [],
   participants: [],
   audience: { total: 0, byLanguage: {} },
   captions: [],
@@ -38,16 +44,28 @@ export const initialViewerState: ViewerState = {
 };
 
 export function viewerReducer(state: ViewerState, action: ViewerAction): ViewerState {
-  if (action.type === "status") return { ...state, status: action.status };
+  if (action.type === "status") {
+    // Cameras are the server's view: a socket that is not open hears none of it any more.
+    const cameras = action.status === "open" ? state.cameras : [];
+    return { ...state, status: action.status, cameras };
+  }
   if (action.type === "reset") return { ...initialViewerState, status: "connecting" };
   const msg = action.msg;
   switch (msg.type) {
     case "joined":
-      return { ...state, joined: true, participants: msg.participants, error: null };
+      return {
+        ...state,
+        joined: true,
+        selfId: msg.participant_id,
+        participants: msg.participants,
+        error: null,
+        cameras: [],
+      };
     case "participants":
       return {
         ...state,
         participants: msg.participants,
+        cameras: keepPresentCameras(state.cameras, msg.participants, state.selfId),
         speakers: state.speakers.filter((s) =>
           msg.participants.some((p) => p.participant_id === s.participantId),
         ),
@@ -76,12 +94,17 @@ export function viewerReducer(state: ViewerState, action: ViewerAction): ViewerS
       return { ...state, audience: { total: msg.total, byLanguage: msg.by_language } };
     case "summary":
       return { ...state, summary: msg };
+    case "camera": {
+      if (state.ended) return state;
+      const cameras = setCamera(state.cameras, msg.participant_id, msg.on);
+      return cameras === state.cameras ? state : { ...state, cameras };
+    }
     case "meeting_ended":
-      return { ...state, ended: true, speakers: [] };
+      return { ...state, ended: true, speakers: [], cameras: [] };
     case "error":
       return { ...state, error: msg };
     default:
-      return state; // transcript, tts_audio, reaction: not for the state (reactions are events)
+      return state; // transcript, tts_audio, reaction, rtc_*: not for the state (they are events)
   }
 }
 

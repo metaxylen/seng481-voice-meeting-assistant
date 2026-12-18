@@ -1,10 +1,18 @@
 "use client";
 
 import { useCallback, useEffect, useReducer, useRef } from "react";
+import type { CameraChannel } from "@/lib/rtc/contract";
 import { DEMO_SCRIPT, DEMO_SELF_ID, DEMO_SUMMARY } from "@/lib/demo";
 import { parseServerMessage, type ServerMessage } from "@/lib/protocol";
 import { initialRoomState, roomReducer } from "@/lib/roomState";
 import type { RoomApi } from "@/lib/useRoomSocket";
+
+// The scripted demo has no backend and no other people: camera video is inert.
+const DEMO_CAMERA: CameraChannel = {
+  cameras: [],
+  send: () => false,
+  subscribe: () => () => {},
+};
 
 /**
  * Same shape as useRoomSocket, but fed by a script instead of a WebSocket.
@@ -71,6 +79,7 @@ export function useDemoRoom(): RoomApi {
     error: state.error,
     ttsQueue: state.ttsQueue,
     speakers: state.speakers,
+    startedAt: state.startedAt,
     setSpeaking: noop,
     // The scripted demo has no backend: `joined` without `assistant` shows the "needs a key" note.
     assistant: state.assistant,
@@ -80,5 +89,6 @@ export function useDemoRoom(): RoomApi {
     leave: noop,
     reconnect: noop,
     clearError: useCallback(() => dispatch({ type: "clearError" }), []),
+    camera: DEMO_CAMERA,
   };
 }

@@ -1,0 +1,370 @@
+/*
+  Camera tiles and the camera button (T-50). Everything is scoped under .cinema.
+  The grid sits in the page flow above the captions with a height budget; its width is capped so
+  rows of 16:9 tiles never grow taller than that budget, from 320 px to 2560 px wide.
+  --wc/--wr/--wsub (wide) and --cc/--cr/--csub (compact) come from tileLayout(); every tile spans
+  two sub-columns so a short last row can start half a tile in (centred).
+*/
+
+.cinema .vgrid-wrap {
+  position: relative;
+  z-index: 10;
+  padding: 0.25rem 0.75rem 0.5rem;
+}
+
+.cinema .vgrid {
+  --gap: 8px;
+  --budget: min(40vh, 22rem);
+  --cols: var(--wc);
+  --rows: var(--wr);
+  display: grid;
+  grid-template-columns: repeat(var(--wsub), minmax(0, 1fr));
+  gap: var(--gap);
+  width: min(
+    100%,
+    calc((var(--budget) - (var(--rows) - 1) * var(--gap)) / var(--rows) * 16 / 9 * var(--cols) + (var(--cols) - 1) * var(--gap))
+  );
+  margin: 0 auto;
+  padding: 0;
+  list-style: none;
+}
+
+.cinema .vgrid[data-count="1"] {
+  max-width: 640px;
+}
+
+.cinema .vtile {
+  --tint: var(--amber);
+  position: relative;
+  grid-column: var(--ws, auto) / span 2;
+  aspect-ratio: 16 / 9;
+  overflow: hidden;
+  border-radius: 16px;
+  border: 1px solid var(--hair);
+  background: #14161b;
+  transition: box-shadow 220ms ease;
+  animation: vtile-in 180ms cubic-bezier(0.2, 0.8, 0.2, 1) both;
+}
+
+.cinema .vtile[data-speaking="true"] {
+  box-shadow:
+    0 0 0 3px var(--tint),
+    0 0 26px color-mix(in srgb, var(--tint) 45%, transparent);
+}
+
+.cinema .vtile[data-speaking="true"]::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--tint) 60%, transparent);
+  animation: vtile-pulse 1.6s ease-in-out infinite;
+  pointer-events: none;
+}
+
+.cinema .vtile-video {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  background: #14161b;
+}
+
+.cinema .vtile-video[data-mirror="true"] {
+  transform: scaleX(-1);
+}
+
+.cinema .vtile[data-state="reconnecting"] .vtile-video {
+  opacity: 0.45;
+  filter: saturate(0.6);
+}
+
+.cinema .vtile-avatar {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.cinema .vtile-initials {
+  display: flex;
+  width: clamp(2.75rem, 28%, 5.5rem);
+  aspect-ratio: 1;
+  align-items: center;
+  justify-content: center;
+  border-radius: 9999px;
+  background: color-mix(in srgb, var(--tint) 16%, #15161a);
+  box-shadow: inset 0 0 0 2px color-mix(in srgb, var(--tint) 55%, transparent);
+  color: var(--tint);
+  font-family: var(--font-display);
+  font-size: clamp(1rem, 2.2vw, 1.75rem);
+  font-weight: 600;
+  letter-spacing: 0.02em;
+}
+
+.cinema .vtile-status {
+  position: absolute;
+  left: 50%;
+  top: 0.5rem;
+  display: flex;
+  translate: -50% 0;
+  align-items: center;
+  gap: 0.4rem;
+  border-radius: 9999px;
+  background: rgb(10 11 13 / 0.72);
+  padding: 0.2rem 0.65rem;
+  font-size: 0.8125rem;
+  font-weight: 600;
+  color: var(--soft);
+  white-space: nowrap;
+}
+
+.cinema .vtile-failed {
+  top: auto;
+  bottom: 50%;
+  translate: -50% 50%;
+  flex-direction: column;
+  gap: 0.35rem;
+  background: rgb(10 11 13 / 0.82);
+  padding: 0.5rem 0.75rem;
+  border-radius: 12px;
+}
+
+.cinema .vtile-retry {
+  min-width: 44px;
+  min-height: 44px;
+  border-radius: 9999px;
+  background: var(--fg);
+  padding: 0 1rem;
+  font-size: 0.875rem;
+  font-weight: 700;
+  color: var(--page);
+}
+
+.cinema .vtile-retry:focus-visible,
+.cinema .cam-note-action:focus-visible,
+.cinema .cam-note-close:focus-visible {
+  outline: 2px solid var(--amber);
+  outline-offset: 2px;
+}
+
+.cinema .vtile-spinner,
+.cinema .cam-spinner {
+  display: inline-block;
+  width: 0.8rem;
+  height: 0.8rem;
+  border-radius: 9999px;
+  border: 2px solid rgb(255 255 255 / 0.25);
+  border-top-color: var(--fg);
+  animation: cam-spin 800ms linear infinite;
+}
+
+.cinema .vtile-label {
+  position: absolute;
+  inset: auto 0 0 0;
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+  padding: 1.5rem 0.6rem 0.45rem;
+  background: linear-gradient(to top, rgb(0 0 0 / 0.72), transparent);
+  font-size: 0.875rem;
+  font-weight: 700;
+  color: var(--fg);
+}
+
+.cinema .vtile-name {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  text-shadow: 0 1px 2px rgb(0 0 0 / 0.6);
+}
+
+.cinema .vtile-lang {
+  flex-shrink: 0;
+  border-radius: 6px;
+  background: rgb(255 255 255 / 0.14);
+  padding: 0 0.35rem;
+  font-family: var(--font-display);
+  font-size: 0.6875rem;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  line-height: 1.5;
+}
+
+/* ---- the camera button and its note ---- */
+.cinema .cam-btn[data-problem="true"] {
+  color: var(--muted);
+}
+
+.cinema .cam-btn .cam-spinner {
+  position: absolute;
+  inset: auto auto 0.35rem 50%;
+  width: 0.6rem;
+  height: 0.6rem;
+  translate: -50% 0;
+  border-width: 1.5px;
+}
+
+.cinema .cam-btn[data-starting="true"] svg {
+  translate: 0 -0.2rem;
+}
+
+.cinema .cam-live {
+  position: absolute;
+  right: 0.3rem;
+  top: 0.3rem;
+  width: 0.6rem;
+  height: 0.6rem;
+  border-radius: 9999px;
+  background: var(--amber);
+  box-shadow: 0 0 0 2px var(--glass);
+}
+
+.cinema .cam-alert {
+  position: absolute;
+  right: 0.1rem;
+  top: 0.1rem;
+  display: flex;
+  width: 1rem;
+  height: 1rem;
+  align-items: center;
+  justify-content: center;
+  border-radius: 9999px;
+  background: var(--amber);
+  color: var(--page);
+  font-size: 0.6875rem;
+  font-weight: 800;
+  line-height: 1;
+}
+
+.cinema .cam-note {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  border-radius: 1rem;
+  border-left: 4px solid var(--amber);
+  padding: 0.5rem 0.5rem 0.5rem 0.85rem;
+}
+
+.cinema .cam-note-text {
+  flex: 1;
+  font-size: 0.9375rem;
+  line-height: 1.35;
+  color: var(--fg);
+}
+
+.cinema .cam-note-action {
+  flex-shrink: 0;
+  min-height: 44px;
+  border-radius: 9999px;
+  background: var(--fg);
+  padding: 0 1rem;
+  font-size: 0.9375rem;
+  font-weight: 700;
+  color: var(--page);
+}
+
+.cinema .cam-note-close {
+  display: flex;
+  width: 44px;
+  height: 44px;
+  flex-shrink: 0;
+  align-items: center;
+  justify-content: center;
+  border-radius: 9999px;
+  color: var(--muted);
+}
+
+.cinema .cam-note-close:hover {
+  color: var(--fg);
+}
+
+/* Zen: the "you are on camera" dot in the Focus-mode chip. */
+.cinema .zen-cam {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  color: var(--fg);
+}
+
+.cinema .zen-cam::before {
+  content: "";
+  width: 0.5rem;
+  height: 0.5rem;
+  border-radius: 9999px;
+  background: var(--danger);
+}
+
+@keyframes vtile-in {
+  from {
+    opacity: 0;
+    transform: scale(0.96);
+  }
+}
+
+@keyframes vtile-pulse {
+  50% {
+    opacity: 0.35;
+  }
+}
+
+@keyframes cam-spin {
+  to {
+    rotate: 360deg;
+  }
+}
+
+@media (max-width: 639.98px) {
+  .cinema .vgrid {
+    --budget: min(30vh, 14rem);
+    --cols: var(--cc);
+    --rows: var(--cr);
+    grid-template-columns: repeat(var(--csub), minmax(0, 1fr));
+  }
+
+  .cinema .vgrid[data-count="1"] {
+    max-width: none;
+  }
+
+  .cinema .vtile {
+    grid-column: var(--cs, auto) / span 2;
+    border-radius: 12px;
+  }
+
+  .cinema .vtile-label {
+    padding: 1rem 0.4rem 0.25rem;
+    font-size: 0.75rem;
+  }
+
+  .cinema .vtile-lang {
+    font-size: 0.625rem;
+  }
+
+  .cinema .vtile-status {
+    font-size: 0.6875rem;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .cinema .vtile {
+    animation: none;
+    transition: none;
+  }
+
+  .cinema .vtile[data-speaking="true"]::after {
+    animation: none;
+  }
+
+  /* No spinning: the words "Connecting" / "Starting camera" carry the state. */
+  .cinema .vtile-spinner,
+  .cinema .cam-spinner {
+    display: none;
+  }
+
+  .cinema .cam-note {
+    animation: none;
+  }
+}

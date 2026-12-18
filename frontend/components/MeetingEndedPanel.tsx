@@ -23,6 +23,8 @@ import { summaryLabel } from "@/lib/summaryLabel";
 type Props = {
   summary: SummaryMessage | null;
   transcriptUrl: string;
+  /** The same transcript as subtitle files for a recording of the meeting (T-47). */
+  subtitleUrls?: { srt: string; vtt: string };
   onLeave: () => void;
   /** The room name shown under the title. */
   roomId?: string;
@@ -228,6 +230,7 @@ function SummaryBody({ summary, selfName }: { summary: SummaryMessage; selfName?
 export function MeetingEndedPanel({
   summary,
   transcriptUrl,
+  subtitleUrls,
   onLeave,
   roomId,
   lines,
@@ -416,6 +419,26 @@ export function MeetingEndedPanel({
               Export Markdown
             </button>
           </div>
+          {subtitleUrls ? (
+            <div className="flex flex-1 gap-3 lg:flex-none">
+              <a
+                href={subtitleUrls.srt}
+                download
+                title="Subtitles for a recording of the meeting (video players and editors)"
+                className="flex min-h-12 flex-1 items-center justify-center rounded-xl border border-line bg-surface/70 px-4 text-sm font-bold text-fg transition-colors hover:border-amber/60 hover:bg-surface"
+              >
+                Subtitles .srt
+              </a>
+              <a
+                href={subtitleUrls.vtt}
+                download
+                title="Subtitles for a recording of the meeting (web players)"
+                className="flex min-h-12 flex-1 items-center justify-center rounded-xl border border-line bg-surface/70 px-4 text-sm font-bold text-fg transition-colors hover:border-amber/60 hover:bg-surface"
+              >
+                Subtitles .vtt
+              </a>
+            </div>
+          ) : null}
           <button
             type="button"
             onClick={onLeave}

@@ -113,3 +113,75 @@ describe("reconnect helpers", () => {
     expect(isFatalJoinError("stt_failed")).toBe(false);
   });
 });
+
+describe("viewerReducer cameras (T-49)", () => {
+  const people = (...ids: string[]) =>
+    ids.map((id) => ({ participant_id: id, name: id, language: "en" }));
+  const open = viewerReducer(initialViewerState, { type: "status", status: "open" });
+  const stage = viewerReducer(open, {
+    type: "server",
+    msg: { type: "joined", participant_id: "p_9", room_id: "r", participants: people("p_1", "p_2") },
+    at: 1,
+  });
+  const cam = (id: string, on: boolean) => ({
+    type: "server" as const,
+    msg: { type: "camera" as const, participant_id: id, on },
+    at: 2,
+  });
+
+  it("stores its own id on joined", () => {
+    expect(stage.selfId).toBe("p_9");
+    expect(stage.cameras).toEqual([]);
+  });
+
+  it("adds on, ignores a duplicate on, removes off, and keeps the order", () => {
+    let s = viewerReducer(stage, cam("p_2", true));
+    s = viewerReducer(s, cam("p_1", true));
+    expect(s.cameras).toEqual(["p_2", "p_1"]);
+    expect(viewerReducer(s, cam("p_1", true))).toBe(s);
+    expect(viewerReducer(s, cam("p_2", false)).cameras).toEqual(["p_1"]);
+  });
+
+  it("prunes an id only when a participants list arrives without it", () => {
+    let s = viewerReducer(stage, cam("p_2", true));
+    s = viewerReducer(s, cam("p_1", true));
+    s = viewerReducer(s, { type: "server", msg: { type: "participants", participants: people("p_1") }, at: 3 });
+    expect(s.cameras).toEqual(["p_1"]);
+  });
+
+  it("resets on joined and clears on reconnecting, closed and meeting_ended", () => {
+    const on = viewerReducer(stage, cam("p_1", true));
+    expect(viewerReducer(on, { type: "status", status: "reconnecting" }).cameras).toEqual([]);
+    expect(viewerReducer(on, { type: "status", status: "closed" }).cameras).toEqual([]);
+    expect(viewerReducer(on, { type: "server", msg: { type: "meeting_ended" }, at: 3 }).cameras).toEqual([]);
+    const again = viewerReducer(on, {
+      type: "server",
+      msg: { type: "joined", participant_id: "p_10", room_id: "r", participants: people("p_1") },
+      at: 4,
+    });
+    expect(again.cameras).toEqual([]);
+    expect(again.selfId).toBe("p_10");
+  });
+
+  it("leaves the state object identical for rtc_* and rtc_close", () => {
+    const s = viewerReducer(stage, cam("p_1", true));
+    const events: ServerMessage[] = [
+      { type: "rtc_offer", from: "p_1", sdp: "v=0" },
+      { type: "rtc_answer", from: "p_1", sdp: "v=0" },
+      { type: "rtc_ice", from: "p_1", candidate: { candidate: "c" } },
+      { type: "rtc_close", participant_id: "p_1" },
+    ];
+    for (const msg of events) expect(viewerReducer(s, { type: "server", msg, at: 5 })).toBe(s);
+  });
+
+  it("an audience phone that is never sent camera messages records none", () => {
+    let phone = viewerReducer(open, {
+      type: "server",
+      msg: { type: "joined", participant_id: "p_20", room_id: "r", participants: people("p_1") },
+      at: 1,
+    });
+    phone = viewerReducer(phone, { type: "server", msg: { type: "participants", participants: people("p_1", "p_2") }, at: 2 });
+    phone = viewerReducer(phone, { type: "server", msg: translation("en", "Hello."), at: 3 });
+    expect(phone.cameras).toEqual([]);
+  });
+});

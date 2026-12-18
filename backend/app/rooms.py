@@ -21,6 +21,10 @@ class Participant:
     viewer: bool = False  # reads captions only (audience phone or the stage)
     stage: bool = False  # the projector page: a viewer that is not counted in the audience
     reaction_times: deque[float] = field(default_factory=deque)  # monotonic, for rate limiting
+    # Camera video (T-49): whether this speaker's camera is on, and since when (monotonic), so a
+    # late joiner hears the cameras oldest first.
+    camera_on: bool = False
+    camera_on_at: float = 0.0
 
 
 @dataclass
@@ -48,6 +52,8 @@ class Room:
     entries: list[TranscriptEntry] = field(default_factory=list)
     ended: bool = False
     last_activity: float = field(default_factory=time.time)
+    # When the room was created: subtitle files (T-47) and the meeting clock (T-48) count from here.
+    created_at: float = field(default_factory=time.time)
     _next_id: int = 1
     # Audience counter throttle and reaction batching state (see app/audience.py).
     audience_last_sent: float = 0.0

@@ -17,27 +17,17 @@
   --glass: rgb(26 27 30 / 0.72);
   --hair: rgb(255 255 255 / 0.09);
   position: relative;
+  isolation: isolate;
   display: flex;
   height: 100dvh;
-  flex-direction: row;
+  flex-direction: column;
   overflow: hidden;
   background: var(--stage);
   transition: --glow 900ms ease;
 }
 
-/* The call column: top line, people, captions, controls. A docked side panel sits beside it on wide screens and pushes it. */
-.cinema-main {
-  position: relative;
-  isolation: isolate;
-  display: flex;
-  min-width: 0;
-  flex: 1;
-  flex-direction: column;
-  overflow: hidden;
-}
-
 /* The stage light: a soft pool in the colour of the last speaker, a vignette, a trace of grain. */
-.cinema-main::before {
+.cinema::before {
   content: "";
   position: absolute;
   inset: 0;
@@ -48,7 +38,7 @@
     radial-gradient(120% 90% at 50% 50%, transparent 55%, rgb(0 0 0 / 0.55));
 }
 
-.cinema-main::after {
+.cinema::after {
   content: "";
   position: absolute;
   inset: 0;
@@ -79,186 +69,145 @@
     inset 0 1px 0 rgb(255 255 255 / 0.06);
 }
 
-/* A control: the round icon on top, its word under it (words hide on phones). */
 .dock-btn {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 0.3125rem;
-  color: var(--soft);
-  transition: color 160ms;
-}
-
-.dock-ic {
-  position: relative;
   display: flex;
   width: 3rem;
   height: 3rem;
   align-items: center;
   justify-content: center;
   border-radius: 9999px;
-  background: rgb(255 255 255 / 0.07);
+  color: var(--soft);
+  background: rgb(255 255 255 / 0.06);
   transition:
     background-color 160ms,
     color 160ms,
     transform 160ms;
 }
 
-.dock-label {
-  font-size: 0.8125rem;
-  font-weight: 700;
-  line-height: 1;
-  letter-spacing: 0.01em;
-  color: var(--muted);
-  transition: color 160ms;
-}
-
-.dock-btn:hover .dock-ic {
-  background: rgb(255 255 255 / 0.14);
+.dock-btn:hover {
+  background: rgb(255 255 255 / 0.13);
   color: var(--fg);
 }
 
-.dock-btn:hover .dock-label {
-  color: var(--soft);
-}
-
-.dock-btn:active .dock-ic {
+.dock-btn:active {
   transform: scale(0.94);
 }
 
-.dock-btn[aria-pressed="true"] .dock-ic,
-.dock-btn[aria-expanded="true"] .dock-ic {
-  background: rgb(255 255 255 / 0.92);
+.dock-btn[aria-pressed="true"],
+.dock-btn[aria-expanded="true"] {
+  background: rgb(255 255 255 / 0.9);
   color: var(--page);
 }
 
-.dock-btn[aria-pressed="true"] .dock-label,
-.dock-btn[aria-expanded="true"] .dock-label {
-  color: var(--fg);
-}
-
-.dock-sep {
-  width: 1px;
-  height: 2.5rem;
-  background: rgb(255 255 255 / 0.12);
-}
-
-/* Leave: its own red pill, set apart from the rest. */
-.leave-btn {
-  display: flex;
-  height: 3rem;
-  align-items: center;
-  justify-content: center;
-  gap: 0.5rem;
-  border-radius: 9999px;
-  background: var(--danger);
-  padding-inline: 1.125rem;
-  font-size: 1rem;
-  font-weight: 700;
-  color: var(--page);
-  transition:
-    transform 160ms,
-    filter 160ms;
-}
-.leave-btn:hover {
-  filter: brightness(1.08);
-}
-.leave-btn:active {
-  transform: scale(0.95);
-}
-.leave-btn:disabled {
-  cursor: not-allowed;
-  opacity: 0.4;
-}
-
-@media (max-width: 640px) {
-  .dock-label,
-  .dock-sep {
+/* Keyboard-only controls (Zen, shortcuts): hidden on phones. A plain class, because the
+   unlayered .dock-btn display rule above would beat Tailwind's max-sm:hidden utility. */
+@media (max-width: 639.98px) {
+  .dock-btn-desktop {
     display: none;
   }
-  .dock-btn {
-    gap: 0;
-  }
-  .leave-btn {
-    width: 2.75rem;
-    padding-inline: 0;
-  }
-  .leave-btn span {
+}
+
+/* The dock on phones: one row of six controls (transcript, mic, camera, AI notes, More, end)
+   that must fit inside the pill at every width from 320 px. Caption size and "Show original
+   words" move into the More menu. Plain classes, for the same reason as above. The sizes here
+   are mirrored in lib/dockFit.ts, which has a test that reads this file. */
+.dock-btn-phone {
+  display: block;
+}
+
+@media (min-width: 640px) {
+  .dock-btn-phone {
     display: none;
   }
 }
 
 @media (max-width: 480px) {
-  .dock-ic {
+  .dock-btn {
     width: 2.75rem;
     height: 2.75rem;
   }
-  .leave-btn {
-    height: 2.75rem;
+}
+
+@media (max-width: 360px) {
+  .dock-btn {
+    width: 2.5rem;
+    height: 2.5rem;
   }
 }
 
-/* ---- people: one tile per person, like a call app's gallery strip ---- */
-.people-strip {
+/* The More menu panel: sits above the dock, never wider than the screen. */
+.dock-more-panel {
+  position: absolute;
+  bottom: calc(100% + 1rem);
+  right: -2.75rem;
   display: flex;
-  align-items: stretch;
+  width: max-content;
+  max-width: calc(100vw - 1.5rem);
+  flex-direction: column;
   gap: 0.5rem;
-  overflow-x: auto;
-  padding: 0.75rem 0.25rem 0.875rem;
-  scrollbar-width: none;
-}
-.people-strip::-webkit-scrollbar {
-  display: none;
-}
-.people-strip > :first-child {
-  margin-left: auto;
-}
-.people-strip > :last-child {
-  margin-right: auto;
+  border-radius: 1.5rem;
+  padding: 0.5rem;
+  box-shadow: 0 18px 50px rgb(0 0 0 / 0.5);
 }
 
+/* ---- people: a row of avatar rings ---- */
 .person {
+  --size: 3.75rem;
   --tint: var(--amber);
-  --lvl: 0;
-  position: relative;
-  flex: none;
-  width: 8.75rem;
-  height: 5.75rem;
-  border-radius: 1rem;
-  background: color-mix(in srgb, var(--tint) 6%, #131416);
-  transition:
-    transform 320ms cubic-bezier(0.2, 0.8, 0.2, 1),
-    background-color 320ms;
+  display: flex;
+  min-width: 0;
+  flex: 0 1 auto;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.5rem;
+  transition: width 420ms cubic-bezier(0.2, 0.8, 0.2, 1);
+  width: 6rem;
 }
 
 .person[data-speaking="true"] {
-  background: color-mix(in srgb, var(--tint) 14%, #131416);
-  transform: translateY(-2px);
+  --size: 6rem;
+  width: 8rem;
+}
+
+@media (max-width: 640px) {
+  .person {
+    --size: 2.75rem;
+    width: 4.25rem;
+    gap: 0.375rem;
+  }
+  .person[data-speaking="true"] {
+    --size: 4rem;
+    width: 5rem;
+  }
 }
 
 .p-ring {
-  position: absolute;
-  inset: 0;
+  position: relative;
+  width: var(--size);
+  height: var(--size);
+  flex: none;
+  transition:
+    width 420ms cubic-bezier(0.2, 0.8, 0.2, 1),
+    height 420ms cubic-bezier(0.2, 0.8, 0.2, 1);
 }
 
 .p-glow {
   position: absolute;
-  inset: -0.625rem;
-  border-radius: 1.5rem;
-  background: radial-gradient(closest-side, color-mix(in srgb, var(--tint) 50%, transparent) 0, transparent 100%);
+  inset: -34%;
+  border-radius: 9999px;
+  background: radial-gradient(circle, color-mix(in srgb, var(--tint) 62%, transparent) 0, transparent 66%);
   opacity: 0;
-  transform: scale(calc(0.92 + var(--lvl, 0) * 0.14));
+  transform: scale(calc(0.8 + var(--lvl, 0) * 0.55));
   transition:
     opacity 320ms ease,
     transform 90ms linear;
-  pointer-events: none;
 }
 
 .person[data-speaking="true"] .p-glow {
   opacity: 1;
 }
 
-/* Other people: no level reaches us, so their tile breathes by itself while they talk. */
+/* Other people: no level reaches us, so their ring breathes by itself while they talk. */
 .person[data-speaking="true"][data-breathe="true"] .p-glow {
   animation: breathe 1.15s ease-in-out infinite;
   animation-delay: var(--d, 0s);
@@ -267,66 +216,56 @@
 @keyframes breathe {
   0%,
   100% {
-    transform: scale(0.94);
+    transform: scale(0.84);
   }
   50% {
-    transform: scale(1.04);
+    transform: scale(1.12);
   }
 }
 
 .p-line {
   position: absolute;
   inset: 0;
-  border-radius: 1rem;
-  box-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.1);
+  border-radius: 9999px;
+  box-shadow: inset 0 0 0 1.5px rgb(255 255 255 / 0.14);
   transition: box-shadow 320ms ease;
 }
 
 .person[data-speaking="true"] .p-line {
-  box-shadow: inset 0 0 0 2px var(--tint);
+  box-shadow:
+    inset 0 0 0 2.5px var(--tint),
+    0 0 28px color-mix(in srgb, var(--tint) 55%, transparent);
 }
 
 .avatar {
   position: absolute;
-  top: 44%;
-  left: 50%;
+  inset: 4px;
   display: flex;
-  width: 2.875rem;
-  height: 2.875rem;
-  transform: translate(-50%, -50%);
   align-items: center;
   justify-content: center;
   border-radius: 9999px;
-  background: color-mix(in srgb, var(--tint) 22%, #17181b);
+  background: color-mix(in srgb, var(--tint) 16%, #15161a);
   color: var(--tint);
   font-family: var(--font-display);
-  font-size: 1.1875rem;
+  font-size: calc(var(--size) * 0.34);
   font-weight: 600;
   letter-spacing: 0.02em;
-  transition: transform 320ms cubic-bezier(0.2, 0.8, 0.2, 1);
+  transition: font-size 420ms cubic-bezier(0.2, 0.8, 0.2, 1);
 }
 
 .person[data-speaking="true"] .avatar {
-  transform: translate(-50%, -50%) scale(1.08);
-  background: color-mix(in srgb, var(--tint) 34%, #17181b);
+  background: color-mix(in srgb, var(--tint) 30%, #15161a);
 }
 
-/* Name tag, bottom left, the way every call app labels a tile. */
 .person-name {
-  position: absolute;
-  left: 0.375rem;
-  bottom: 0.375rem;
-  max-width: calc(100% - 0.75rem);
+  max-width: 100%;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-  border-radius: 0.4375rem;
-  background: rgb(0 0 0 / 0.5);
-  padding: 0.125rem 0.5rem;
-  font-size: 0.8125rem;
+  font-size: 0.9375rem;
   font-weight: 700;
-  line-height: 1.25;
-  color: var(--soft);
+  line-height: 1.1;
+  color: var(--muted);
   transition: color 300ms;
 }
 
@@ -334,109 +273,13 @@
   color: var(--fg);
 }
 
-/* What this person reads, top left. */
 .person-lang {
-  position: absolute;
-  left: 0.5rem;
-  top: 0.4375rem;
   font-family: var(--font-display);
   font-size: 0.8125rem;
   font-weight: 600;
   letter-spacing: 0.08em;
   color: var(--muted);
-}
-
-/* Three bars while someone talks (top right). */
-.p-eq {
-  position: absolute;
-  right: 0.5rem;
-  top: 0.5rem;
-  display: none;
-  height: 0.875rem;
-  align-items: flex-end;
-  gap: 2px;
-}
-.p-eq i {
-  display: block;
-  width: 3px;
-  height: 100%;
-  border-radius: 2px;
-  background: var(--tint);
-  transform-origin: bottom;
-  animation: eq 0.9s ease-in-out infinite;
-}
-.p-eq i:nth-child(2) {
-  animation-delay: -0.3s;
-}
-.p-eq i:nth-child(3) {
-  animation-delay: -0.6s;
-}
-.person[data-speaking="true"] .p-eq {
-  display: flex;
-}
-@keyframes eq {
-  0%,
-  100% {
-    transform: scaleY(0.3);
-  }
-  50% {
-    transform: scaleY(1);
-  }
-}
-
-.people-more {
-  display: flex;
-  flex: none;
-  width: 3.25rem;
-  height: 5.75rem;
-  align-items: center;
-  justify-content: center;
-  border-radius: 1rem;
-  box-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.12);
-  font-family: var(--font-display);
-  font-size: 0.9375rem;
-  font-weight: 600;
-  color: var(--soft);
-}
-
-@media (max-width: 640px) {
-  .people-strip {
-    padding-inline: 0.75rem;
-  }
-  .person {
-    width: 5.5rem;
-    height: 4.75rem;
-    border-radius: 0.875rem;
-  }
-  .p-line {
-    border-radius: 0.875rem;
-  }
-  .avatar {
-    width: 2.375rem;
-    height: 2.375rem;
-    top: 42%;
-    font-size: 1rem;
-  }
-  .person-name {
-    left: 0.25rem;
-    bottom: 0.25rem;
-    max-width: calc(100% - 0.5rem);
-    padding-inline: 0.375rem;
-  }
-  .people-more {
-    height: 4.75rem;
-    width: 2.75rem;
-  }
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .p-eq i {
-    animation: none;
-    transform: scaleY(0.65);
-  }
-  .person[data-speaking="true"] .p-glow {
-    animation: none;
-  }
+  opacity: 0.85;
 }
 
 /* ---- the caption stack ---- */
@@ -487,7 +330,7 @@
 }
 
 .cap[data-age="1"] {
-  --o: 0.62;
+  --o: 0.5;
   --b: 0px;
 }
 .cap[data-age="2"] {
