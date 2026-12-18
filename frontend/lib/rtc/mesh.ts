@@ -102,6 +102,12 @@ export function createCameraMesh(options: CameraMeshCoreOptions): CameraMeshCore
     });
   }
 
+  /** Every sending link gets the bitrate for the new number of links (except `skip`, just made). */
+  function refreshBitrates(skip?: string): void {
+    if (closed || role === "stage" || !local) return;
+    for (const [id, entry] of links) if (id !== skip) void entry.link.refreshBitrate();
+  }
+
   function createLink(id: string, kind: LinkKind): PeerLink {
     // The stage is always polite; a speaker is never polite towards the stage.
     const polite = role === "stage" ? true : kind === "stage" ? false : isPolite(selfId, id);
@@ -133,12 +139,14 @@ export function createCameraMesh(options: CameraMeshCoreOptions): CameraMeshCore
       clearTimer: options.clearTimer,
       now,
       receiveOnly: role === "stage",
+      peerCount: () => links.size,
       createStream: options.createStream,
       log: options.log,
     });
     self = link;
     links.set(id, { link, kind });
     if (local && role === "speaker") void link.setLocalStream(local);
+    refreshBitrates(id);
     return link;
   }
 
@@ -149,6 +157,7 @@ export function createCameraMesh(options: CameraMeshCoreOptions): CameraMeshCore
     lastBytes.delete(id);
     entry.link.close();
     forget(id);
+    refreshBitrates();
   }
 
   /** A fresh RTCPeerConnection to one person (a tile's "Reconnect", or a stalled connection). */

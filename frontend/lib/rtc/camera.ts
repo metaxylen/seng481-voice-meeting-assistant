@@ -1,16 +1,9 @@
 // Open and stop the camera (T-49). Its own getUserMedia call, video only: a blocked or busy
 // camera must never take the microphone down with it.
+import { CAMERA_CONTENT_HINT, CAMERA_VIDEO_CONSTRAINTS, FALLBACK_VIDEO_CONSTRAINTS } from "@/lib/rtc/cameraQuality";
 import type { CameraError, CameraStatus } from "@/lib/rtc/contract";
 
-export const CAMERA_CONSTRAINTS: MediaStreamConstraints = {
-  audio: false,
-  video: {
-    facingMode: "user",
-    width: { ideal: 640 },
-    height: { ideal: 360 },
-    frameRate: { ideal: 24, max: 30 },
-  },
-};
+export const CAMERA_CONSTRAINTS: MediaStreamConstraints = { audio: false, video: CAMERA_VIDEO_CONSTRAINTS };
 
 export type CameraDeps = {
   /** Defaults to `navigator.mediaDevices`. */
@@ -92,7 +85,13 @@ export async function openCamera(
   if (!secure || !devices) return { error: cameraError("insecure_context") };
   let stream: MediaStream;
   try {
-    stream = await devices.getUserMedia(CAMERA_CONSTRAINTS);
+    try {
+      stream = await devices.getUserMedia(CAMERA_CONSTRAINTS);
+    } catch (err) {
+      // A camera that cannot meet the wish list still works with its own mode.
+      if (errorName(err) !== "OverconstrainedError") throw err;
+      stream = await devices.getUserMedia({ audio: false, video: FALLBACK_VIDEO_CONSTRAINTS });
+    }
   } catch (err) {
     return { error: classifyCameraError(err, secure) };
   }
@@ -104,6 +103,13 @@ export async function openCamera(
   if (stream.getVideoTracks().length === 0) {
     stopStream(stream);
     return { error: cameraError("no_camera") };
+  }
+  for (const track of stream.getVideoTracks()) {
+    try {
+      track.contentHint = CAMERA_CONTENT_HINT;
+    } catch {
+      // Not every browser knows contentHint; the video is still fine.
+    }
   }
   return { stream };
 }

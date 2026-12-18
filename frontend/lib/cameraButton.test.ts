@@ -25,6 +25,23 @@ describe("cameraButtonModel", () => {
     expect(model("starting")).toMatchObject({ label: "Starting camera", pressed: false, spinner: true, note: null });
   });
 
+  it("starting has no tooltip, so a stale one cannot outlive it", () => {
+    expect(model("starting").title).toBe("");
+  });
+
+  it("starting to on: the spinner and the starting label are gone, the live dot and its tooltip appear", () => {
+    const before = model("starting");
+    const after = model("on");
+    expect(before).toMatchObject({ spinner: true, live: false, pressed: false });
+    expect(after).toMatchObject({
+      label: "Turn camera off",
+      title: "Turn camera off (V)",
+      spinner: false,
+      live: true,
+      pressed: true,
+    });
+  });
+
   it("on: pressed, live dot", () => {
     expect(model("on")).toMatchObject({ label: "Turn camera off", pressed: true, live: true, icon: "on", note: null });
   });

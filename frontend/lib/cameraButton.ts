@@ -6,7 +6,7 @@ export const ROOM_CAMERA_LIMIT = 4;
 
 export type CameraButtonModel = {
   label: string;
-  /** Tooltip: the label plus the shortcut. */
+  /** Tooltip: the label plus the shortcut ("" while starting, see below). */
   title: string;
   /** aria-pressed: true exactly while the camera is on. */
   pressed: boolean;
@@ -43,7 +43,9 @@ export function cameraButtonModel(
     status === "on" || status === "starting" ? status : !supported ? "unavailable" : roomFull ? "limit" : status;
   switch (effective) {
     case "starting":
-      return { ...base("Starting camera"), spinner: true, problem: false, icon: "off", note: null, action: null };
+      // No tooltip while starting: a browser keeps showing a tooltip's old text while the mouse
+      // rests on the button, and "Starting camera" would stay on screen after the camera is on.
+      return { ...base("Starting camera"), title: "", spinner: true, problem: false, icon: "off", note: null, action: null };
     case "on":
       return { ...base("Turn camera off"), pressed: true, live: true, problem: false, icon: "on", note: null, action: null };
     case "denied":

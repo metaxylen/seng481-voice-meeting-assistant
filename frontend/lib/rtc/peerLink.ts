@@ -2,6 +2,7 @@
 // Perfect negotiation (https://www.w3.org/TR/webrtc/#perfect-negotiation-example): both sides may
 // offer at any time; when two offers collide the polite side gives way and the impolite side
 // ignores the other offer. No React here: the mesh owns the links, the hooks own the mesh.
+import { videoBitrateForPeers } from "@/lib/rtc/cameraQuality";
 import type { CameraClientMessage, PeerState, RtcServerEvent } from "@/lib/rtc/contract";
 
 export const DISCONNECT_GRACE_MS = 4_000;
@@ -19,7 +20,6 @@ export const NEGOTIATION_TIMEOUT_MS = 6_000;
  */
 export const GATHER_TIMEOUT_MS = 2_000;
 export const RESTART_DELAYS_MS = [1_000, 2_000, 4_000] as const;
-export const MAX_VIDEO_BITRATE = 500_000;
 
 export type SignalEvent = Extract<RtcServerEvent, { type: "rtc_offer" | "rtc_answer" | "rtc_ice" }>;
 
@@ -36,6 +36,8 @@ export type PeerLinkOptions = {
   clearTimer: (handle: unknown) => void;
   /** Milliseconds now; for statistics only. Defaults to Date.now. */
   now?: () => number;
+  /** How many connections send this camera now (sets the bitrate). Defaults to 1. */
+  peerCount?: () => number;
   /** The stage's link: offers a receive-only video line and never sends. */
   receiveOnly?: boolean;
   /** Builds a stream when a track event comes without one. Defaults to `new MediaStream()`. */
@@ -287,11 +289,19 @@ export class PeerLink {
     if (this.transceiver && this.transceiver.direction !== "recvonly") this.transceiver.direction = "recvonly";
   }
 
+  /** The room got more or fewer connections: give each one a fitting share of the upload. */
+  refreshBitrate(): Promise<void> {
+    if (this.closed) return Promise.resolve();
+    return this.enqueue(async () => {
+      if (this.sender?.track) await this.limitBitrate(this.sender);
+    });
+  }
+
   private async limitBitrate(sender: RTCRtpSender): Promise<void> {
     try {
       const parameters = sender.getParameters() as SendParameters;
       if (!parameters.encodings || parameters.encodings.length === 0) parameters.encodings = [{}];
-      parameters.encodings[0].maxBitrate = MAX_VIDEO_BITRATE;
+      parameters.encodings[0].maxBitrate = videoBitrateForPeers(this.options.peerCount?.() ?? 1);
       parameters.degradationPreference = "maintain-framerate";
       await sender.setParameters(parameters);
     } catch (err) {
