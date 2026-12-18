@@ -138,6 +138,9 @@ Language codes are lower-case two-letter codes from `languages.py`: `tr`, `en`, 
 | `react` | `emoji: str` | One of `👏 😂 😮 ❤️ 🔥` (anything else is `bad_message`). Any joined client may send it; the server drops more than 5 per second per sender without an error. Batched to the stage, see `reaction`. |
 | `speaking` | `active: bool` | Your microphone heard speech start (`true`) or stop (`false`). Only changes are relayed; a new `true` within 0.3 s of the last one is dropped (T-42). |
 | `ask` | `question_id: str` (1-64 chars), `question: str` (1-300 chars, not blank) | Ask the meeting (T-41): answered with `answer` from what was said so far. One question at a time and at most 6 a minute per connection; a refused question still gets an `answer` that says to wait. Viewers cannot ask (`bad_message`). |
+| `camera` | `on: bool` (strict boolean: `"true"` and `1` are `bad_message`) | Speakers only. Sets "my camera is on/off". `on: true` when already on, or `on: false` when already off, changes nothing and relays nothing. `on: true` while `MAX_CAMERAS` cameras are already on: the sender gets `error` `camera_limit` and nothing is relayed or stored. Otherwise the change is stored on the participant and relayed as `camera` (T-49). |
+| `rtc_offer`, `rtc_answer` | `to: str` (1 to 40 chars), `sdp: str` (1 to 16384 chars) | Speakers and the stage. Relayed to exactly one participant (T-49). |
+| `rtc_ice` | `to: str` (1 to 40 chars), `candidate: object` (the `RTCIceCandidateInit` the browser produced; its JSON must be at most 4096 bytes) | Speakers and the stage. Relayed to exactly one participant. End-of-candidates is not sent (T-49). |
 
 ### Server to client
 
@@ -156,6 +159,10 @@ Language codes are lower-case two-letter codes from `languages.py`: `tr`, `en`, 
 | `meeting_ended` | none | everyone, right after `end_meeting` is accepted and before `summary` |
 | `audience` | `total: int`, `by_language: {code: int}` | everyone in the room, when viewers join or leave (at most every 500 ms); a new viewer also gets it right after `joined` |
 | `reaction` | `counts: {emoji: int}` | stage viewers only: every reaction received in the last 250 ms, per emoji (one message per room per 250 ms, none when nobody reacted) |
+| `camera` | `participant_id: str`, `on: bool` | Every speaker except the sender, and the stage. Never an audience phone. A speaker or the stage that joins later gets one `camera` per camera that is already on, oldest first, right after `participants` (T-49). |
+| `rtc_offer`, `rtc_answer` | `from: str` (the sender's participant id), `sdp: str` | Only the participant named in `to` (T-49). |
+| `rtc_ice` | `from: str`, `candidate: object` | Only the participant named in `to` (T-49). |
+| `rtc_close` | `participant_id: str` | Every speaker and the stage still in the room, when a speaker or the stage leaves or disconnects. Tells them to close the connection with that id (the stage is not in `participants`, so this is the only way speakers learn it went away) (T-49). |
 | `error` | `code: str`, `message: str`, `utterance_id: str or null` | the client that caused it |
 
 `Participant` = `{participant_id: str, name: str, language: str}`. `ts` is a Unix timestamp in seconds (float).
@@ -165,6 +172,8 @@ Language codes are lower-case two-letter codes from `languages.py`: `tr`, `en`, 
 A **viewer** reads captions and nothing else: `join` with `viewer: true`. It has no microphone (`utterance` and `end_meeting` from a viewer are `bad_message`, and so is `speaking`), is not a speaker, and is not listed in `participants` (so the speakers' screens do not change when 80 phones come and go). It is not limited by `MAX_PARTICIPANTS` but by `MAX_VIEWERS` (the stage is exempt), and viewer names may repeat (`Guest`). It receives a `translation` for every utterance in its own `language`, like a participant; when the speaker uses the same language the message has `translated: false` and the original text. It also gets `summary` in its language after `end_meeting`. Viewers are counted per language in `audience`.
 
 The **stage** (the projector page) is a viewer with `stage: true`. It is not counted in `audience`, and it gets one `translation` per language the people in the room use (speakers and viewers), all with the same `utterance_id`, so it can show two languages side by side and switch the pair. With only one language in the room it gets one `translation` with `translated: false`. Every `translation` carries `source_text`, so the stage always has the original.
+
+Camera video (T-49): viewers never send or receive camera messages; the stage is an exception for rtc only. An audience phone that sends `camera` or any `rtc_*` gets `bad_message`, and nothing camera-related is ever sent to it. The stage receives `camera` and `rtc_close`, may send and receive `rtc_offer`, `rtc_answer` and `rtc_ice`, and gets `bad_message` for `camera`: it only receives video, over one receive-only connection per camera that is on. More than `RTC_PER_SECOND = 60` `rtc_*` messages in one second from one connection are dropped silently, `rtc_*` to an unknown id, to yourself or to an audience phone is dropped silently, and after `end_meeting` nothing camera-related is relayed (and no error is sent).
 
 Translation still runs once per language, however many viewers read it: the pipeline makes one translation per distinct target language and sends the same text to every viewer of that language, concurrently (`backend/app/pipeline.py`). The `audience` message is throttled per room (`backend/app/audience.py`): the first change goes out at once, further changes inside 500 ms collapse into one trailing message that carries the final numbers. `reaction` batches work the same way every 250 ms.
 
@@ -208,6 +217,7 @@ Example `translation` message:
 | `test_busy` | A `test_utterance` arrived while the previous one on this socket was still running |
 | `test_limit` | More than 5 `test_utterance` on one socket; reload the page to test again |
 | `test_after_join` | A `test_utterance` arrived on a socket that already joined a room |
+| `camera_limit` | A `camera` `on: true` arrived while `MAX_CAMERAS` cameras were already on in the room (T-49); the camera button shows it, no error banner |
 
 ## 7. HTTP endpoints
 
@@ -253,6 +263,7 @@ Backend variables are read in `backend/app/config.py` (`Settings`) from the proc
 | `SUPPORTED_LANGUAGES` | `tr,en` | Enabled language codes; add `de` etc. for the bonus language |
 | `MAX_PARTICIPANTS` | `6` | Per room |
 | `MAX_VIEWERS` | `300` | Audience viewers per room (the stage is not counted); the next phone gets `room_full_viewers` |
+| `MAX_CAMERAS` | `4` | Cameras on at once per room (minimum 1, T-49); the next `camera` `on: true` gets `camera_limit` |
 | `MAX_AUDIO_BYTES` | `2000000` | Largest accepted decoded audio |
 | `MAX_UTTERANCE_SECONDS` | `30` | Longest accepted `duration_ms` |
 | `ROOM_TTL_MINUTES` | `120` | Idle rooms are dropped after this |
@@ -290,6 +301,9 @@ Frontend variables (in `frontend/.env.local`, names start with `NEXT_PUBLIC_` be
 | --- | --- | --- |
 | `NEXT_PUBLIC_BACKEND_WS_URL` | `ws://localhost:8000/ws` | WebSocket endpoint |
 | `NEXT_PUBLIC_BACKEND_HTTP_URL` | `http://localhost:8000` | Transcript download base URL |
+| `NEXT_PUBLIC_TURN_URL` | empty | Optional TURN server for camera video across networks (T-49): one url or several separated by commas (`turn:` or `turns:`). Used only when all three TURN variables are set |
+| `NEXT_PUBLIC_TURN_USERNAME` | empty | TURN user name |
+| `NEXT_PUBLIC_TURN_CREDENTIAL` | empty | TURN password. Never commit a real value; it reaches the browser, so use a short-lived or demo-only credential |
 
 ## 11. Errors the user sees
 
