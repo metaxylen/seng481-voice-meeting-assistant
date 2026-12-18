@@ -8,6 +8,7 @@ import {
   buildCameraMessage,
   buildEndMeetingMessage,
   buildJoinMessage,
+  buildPartialAudioMessage,
   buildLeaveMessage,
   buildRtcMessage,
   buildSpeakingMessage,
@@ -22,6 +23,7 @@ import {
   initialRoomState,
   roomReducer,
   type SocketStatus,
+  type PartialCaption,
   type SpeakerActivity,
   type SubtitleLine,
 } from "@/lib/roomState";
@@ -29,7 +31,7 @@ import type { CameraChannel, CameraClientMessage, RtcServerEvent } from "@/lib/r
 import { routeServerMessage } from "@/lib/rtc/routing";
 import type { JoinInfo } from "@/lib/session";
 
-export type { SocketStatus, SpeakerActivity, SubtitleLine };
+export type { PartialCaption, SocketStatus, SpeakerActivity, SubtitleLine };
 
 export type RoomApi = {
   status: SocketStatus;
@@ -43,6 +45,8 @@ export type RoomApi = {
   ttsQueue: TtsAudioMessage[];
   /** Other people who are talking right now, or whose caption is on its way (T-42). */
   speakers: SpeakerActivity[];
+  /** What speakers have said so far in sentences still being spoken (live partial captions). */
+  partials: PartialCaption[];
   /** Tell the room that your microphone hears speech (true) or stopped hearing it (false). */
   setSpeaking(active: boolean): void;
   /** The live AI assistant panel (T-41). */
@@ -51,8 +55,18 @@ export type RoomApi = {
   startedAt: number | null;
   /** Ask the meeting; false when the socket is not open. The answer lands in `assistant`. */
   ask(question: string): boolean;
-  /** Returns the utterance id, or null when the socket is not open (a local error is shown). */
-  sendUtterance(audioB64: string, mimeType: string, durationMs: number): string | null;
+  /**
+   * Returns the utterance id, or null when the socket is not open (a local error is shown).
+   * Pass the id the partials of this sentence used, so the final caption replaces them.
+   */
+  sendUtterance(
+    audioB64: string,
+    mimeType: string,
+    durationMs: number,
+    utteranceId?: string,
+  ): string | null;
+  /** Best effort: the audio so far of a sentence in progress; false when the socket is not open. */
+  sendPartial(audioB64: string, mimeType: string, durationMs: number, utteranceId: string): boolean;
   endMeeting(): void;
   leave(): void;
   reconnect(): void;
@@ -133,8 +147,8 @@ export function useRoomSocket(info: JoinInfo | null): RoomApi {
   }, []);
 
   const sendUtterance = useCallback(
-    (audioB64: string, mimeType: string, durationMs: number): string | null => {
-      const id = crypto.randomUUID();
+    (audioB64: string, mimeType: string, durationMs: number, utteranceId?: string): string | null => {
+      const id = utteranceId ?? crypto.randomUUID();
       if (!send(buildUtteranceMessage(id, mimeType, audioB64, durationMs))) {
         dispatch({
           type: "localError",
@@ -147,6 +161,20 @@ export function useRoomSocket(info: JoinInfo | null): RoomApi {
     },
     [send],
   );
+
+  const sendPartial = useCallback(
+    (audioB64: string, mimeType: string, durationMs: number, utteranceId: string): boolean =>
+      send(buildPartialAudioMessage(utteranceId, mimeType, audioB64, durationMs)),
+    [send],
+  );
+
+  // A partial nothing replaced (the speaker went quiet, the final was lost) must not stay forever.
+  const hasPartials = state.partials.length > 0;
+  useEffect(() => {
+    if (!hasPartials) return;
+    const timer = setInterval(() => dispatch({ type: "expirePartials", now: Date.now() }), 1000);
+    return () => clearInterval(timer);
+  }, [hasPartials]);
 
   // Best effort: a lost "speaking" signal only means the indicator is skipped this once.
   const setSpeaking = useCallback(
@@ -222,11 +250,13 @@ export function useRoomSocket(info: JoinInfo | null): RoomApi {
     error: state.error,
     ttsQueue: state.ttsQueue,
     speakers: state.speakers,
+    partials: state.partials,
     startedAt: state.startedAt,
     setSpeaking,
     assistant: state.assistant,
     ask,
     sendUtterance,
+    sendPartial,
     endMeeting,
     leave,
     reconnect,

@@ -68,6 +68,16 @@ class UtteranceMessage(BaseModel):
     duration_ms: int
 
 
+class PartialAudioMessage(BaseModel):
+    """The audio of the utterance recorded so far, for a live partial caption (never stored)."""
+
+    type: Literal["partial_audio"]
+    utterance_id: str = Field(min_length=1, max_length=64)
+    mime_type: str = Field(min_length=1, max_length=100)
+    audio_b64: str
+    duration_ms: int = Field(ge=0)
+
+
 class TestUtteranceMessage(BaseModel):
     """The pre-join check: a sentence run through the real pipeline, answered to the sender only."""
 
@@ -167,6 +177,7 @@ RtcMessage = RtcOfferMessage | RtcAnswerMessage | RtcIceMessage
 ClientMessage = (
     JoinMessage
     | UtteranceMessage
+    | PartialAudioMessage
     | TestUtteranceMessage
     | EndMeetingMessage
     | LeaveMessage
@@ -217,6 +228,17 @@ class TranscriptMessage(BaseModel):
     language: str
     text: str
     ts: float
+
+
+class CaptionPartialMessage(BaseModel):
+    """What a speaker has said so far, in their own language. Replaced by the final caption."""
+
+    type: Literal["caption_partial"] = "caption_partial"
+    participant_id: str
+    name: str
+    language: str
+    utterance_id: str
+    text: str
 
 
 class Timings(BaseModel):
