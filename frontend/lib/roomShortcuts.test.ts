@@ -50,7 +50,7 @@ describe("resolveShortcut", () => {
 });
 
 describe("topmostLayer", () => {
-  const none = { end: false, shortcuts: false, people: false, assistant: false, transcript: false, cameraNote: false };
+  const none = { end: false, shortcuts: false, people: false, chat: false, assistant: false, transcript: false, cameraNote: false };
 
   it("is null when nothing is open", () => {
     expect(topmostLayer(none)).toBeNull();
@@ -64,13 +64,13 @@ describe("topmostLayer", () => {
   });
 
   it("closes the camera note last, one layer per call", () => {
-    const open = { end: true, shortcuts: true, people: true, assistant: true, transcript: true, cameraNote: true };
+    const open = { end: true, shortcuts: true, people: true, chat: true, assistant: true, transcript: true, cameraNote: true };
     const closed: string[] = [];
     for (let layer = topmostLayer(open); layer; layer = topmostLayer(open)) {
       closed.push(layer);
       open[layer] = false;
     }
-    expect(closed).toEqual(["end", "shortcuts", "people", "assistant", "transcript", "cameraNote"]);
+    expect(closed).toEqual(["end", "shortcuts", "people", "chat", "assistant", "transcript", "cameraNote"]);
     expect(topmostLayer({ ...none, cameraNote: true })).toBe("cameraNote");
   });
 });
@@ -92,11 +92,28 @@ describe("people panel shortcut (T-59)", () => {
   });
 
   it("escape_closes_panel_before_other_layers", () => {
-    const none = { end: false, shortcuts: false, people: false, assistant: false, transcript: false, cameraNote: false };
+    const none = { end: false, shortcuts: false, people: false, chat: false, assistant: false, transcript: false, cameraNote: false };
     expect(topmostLayer({ ...none, people: true, assistant: true, transcript: true, cameraNote: true })).toBe("people");
     // Dialogs opened on top of the desktop panel still close first.
     expect(topmostLayer({ ...none, end: true, people: true })).toBe("end");
     expect(topmostLayer({ ...none, shortcuts: true, people: true })).toBe("shortcuts");
+  });
+});
+
+describe("chat panel shortcut (T-60)", () => {
+  const key = (k: string, extra: Partial<Parameters<typeof resolveShortcut>[0]> = {}) =>
+    resolveShortcut({ key: k, interactive: false, modalOpen: false, ...extra });
+
+  it("c_opens_chat", () => {
+    expect(key("c")).toBe("chat");
+    expect(key("C")).toBe("chat");
+  });
+
+  it("c_ignored_in_input_and_modal", () => {
+    expect(key("c", { interactive: true })).toBeNull();
+    expect(key("c", { modalOpen: true })).toBeNull();
+    expect(key("c", { ctrlKey: true })).toBeNull(); // Ctrl+C copies
+    expect(key("c", { metaKey: true })).toBeNull();
   });
 });
 

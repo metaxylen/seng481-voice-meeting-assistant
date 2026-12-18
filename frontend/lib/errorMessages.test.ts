@@ -21,13 +21,14 @@ const PROTOCOL_CODES = [
   "test_limit",
   "test_after_join",
   "camera_limit",
+  "chat_limit",
 ];
 
 const FALLBACK = "Something went wrong.";
 
 describe("friendlyError", () => {
   it("covers every protocol error code", () => {
-    expect(PROTOCOL_CODES).toHaveLength(18);
+    expect(PROTOCOL_CODES).toHaveLength(19);
     for (const code of PROTOCOL_CODES) {
       const text = friendlyError(code);
       expect(text.trim(), code).not.toBe("");

@@ -22,6 +22,7 @@ const MESSAGES: Record<string, string> = {
   test_limit: "That is the most tests this page allows. Reload the page to test again, or join now.",
   test_after_join: "The check only works before you join a room.",
   camera_limit: "The room already has 4 cameras on. Ask someone to turn theirs off first.",
+  chat_limit: "Too many messages. Wait a moment, then send again.",
   // Client-side code from useRoomSocket: the socket was down when the user spoke.
   not_sent: "Not sent: the connection is down. Reconnect and try again.",
 };
