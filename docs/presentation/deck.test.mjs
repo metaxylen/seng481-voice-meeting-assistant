@@ -41,6 +41,8 @@ assert.ok(sections.some(([, t]) => t === 'Live video'));
 assert.ok(sections.some(([, t]) => t === 'AI assistant'), 'the AI assistant has its own slide');
 // no page numbers and no slogan slide
 assert.doesNotMatch(readFileSync(join(dir, 'deck.js'), 'utf8'), /\(current \+ 1\)/, 'the HUD must not show a slide number');
+assert.doesNotMatch(readFileSync(join(dir, 'deck.js'), 'utf8'), /className = 'num'|padStart\(2, '0'\) \+ ' \/ '/, 'slides must not carry a page counter');
+assert.doesNotMatch(readFileSync(join(dir, 'deck.css'), 'utf8'), /^\.num\b/m, 'no page counter style');
 assert.doesNotMatch(html, /One link\. No app/i);
 // every content slide (not cover) has a one-line message
 for (const [, title, body] of sections) {
