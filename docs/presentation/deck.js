@@ -227,7 +227,7 @@
   }
 
   function updateChrome() {
-    hud.textContent = (current + 1) + ' / ' + slides.length + ' · ' + slides[current].getAttribute('data-title');
+    hud.textContent = slides[current].getAttribute('data-title');
     var a = slides[current].querySelector('.notes');
     notesBox.textContent = a ? a.textContent.trim() : '';
   }

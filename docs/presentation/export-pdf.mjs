@@ -1,4 +1,4 @@
-// Writes deck.pdf (13 pages, 1920 x 1080) from the print layout of index.html with headless Chrome.
+// Writes deck.pdf (14 pages, 1920 x 1080) from the print layout of index.html with headless Chrome.
 // Run: node docs/presentation/export-pdf.mjs   (Node 22, Google Chrome installed; CHROME overrides the path)
 import { spawn } from 'node:child_process';
 import { mkdtempSync, writeFileSync, existsSync } from 'node:fs';
