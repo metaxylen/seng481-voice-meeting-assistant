@@ -1,6 +1,7 @@
 """Translated text chat (T-60): validation, rate limit, history, per-reader translation."""
 
 import asyncio
+import time
 
 import pytest
 from fastapi.testclient import TestClient
@@ -148,7 +149,7 @@ def test_rate_limit_is_enforced():
     assert [e["code"] for e in errors] == ["chat_limit"]
     assert len(room.chat) == 3
     # A minute later the limit is free again.
-    assert limiter.allow(10_000.0) is True
+    assert limiter.allow(time.monotonic() + 61) is True
 
 
 def test_history_is_capped():
