@@ -24,7 +24,7 @@ Save as PDF: Chrome, Print, destination "Save as PDF", paper "Custom 1920 x 1080
 | 6 | 502 ms speech to text, 223 ms translation, 740 ms total | `docs/EVALUATION.md`, "Latency after T-32" (median of 20 runs) |
 | 9 | WER 15.6 / 23.3 / 11.4 / 10.5 %, BLEU 46.22 / 32.0 | `backend/eval/results/wer.csv`, `bleu.csv` |
 | 10 | per-clip bars; 2061 to 740 ms; 5008 to 868 ms; 1449 ms p50 | `docs/EVALUATION.md` (T-32 table, results table) |
-| 11 | 368 backend + 412 frontend tests; 4 runs x 15 utterances; 80 phones | re-run 2026-12-18; `docs/FINAL-CHECK.md`; `docs/EVALUATION.md` "Audience load test" |
+| 11 | 473 backend + 547 frontend tests; 4 runs x 15 utterances; 80 phones | re-run 2026-12-20; `docs/FINAL-CHECK.md`; `docs/EVALUATION.md` "Audience load test" |
 | 13 | tasks per person | progress table in `docs/PLAN.md` |
 
 Nothing on a slide is invented. Open caveats are printed on the slides as amber chips and in the speaker notes: WER and latency still come from synthetic clips, the Windows demo laptop was not re-measured, Gemini was never run with a real key (ElevenLabs dubbing was, on 2026-12-18), camera video was only tried with Chrome's fake cameras. The product screenshots (`docs/screenshots`: room, phone room, projector stage, audience phone, recap, analytics, home) were taken on 2026-12-18 from the current main with mock models, scripted participants and fake cameras, so the sentences are scripted.

@@ -196,12 +196,12 @@
   <h2>Tested like a <em>real product.</em></h2>
   <p class="msg">Unit tests, scripted browser runs and an 80-phone load test all pass.</p>
   <div class="proof">
-    <div class="stat" data-step><h3>Tests</h3><div class="v"><span data-count="780">780</span></div><div class="l">368 backend + 412 frontend tests pass; lint clean; CI on every pull request</div></div>
+    <div class="stat" data-step><h3>Tests</h3><div class="v"><span data-count="1020">1020</span></div><div class="l">473 backend + 547 frontend tests pass; lint clean; CI on every pull request</div></div>
     <div class="stat" data-step><h3>Scenario runs</h3><div class="v"><span data-count="0">0</span><small>timeouts</small></div><div class="l">4 runs × 15 utterances in 3 languages through a real browser; 14 of 15 sentences transcribed exactly in every run</div></div>
     <div class="stat" data-step><h3>Audience load</h3><div class="v"><span data-count="80">80</span><small>phones</small></div><div class="l">0 missed or wrong-language captions; every viewer within 5.2 ms of the first (mock models, one laptop)</div></div>
   </div>
-  <div class="foot"><span class="small">Test counts re-run on 2026-12-18 on the main branch. Scenario runs: docs/FINAL-CHECK.md. Load test: docs/EVALUATION.md. Not tested: a real microphone in a real room, many real phones on real networks.</span></div>
-  <aside class="notes">Three proofs. One: 368 backend tests (5 slow real-model tests are skipped by default) and 412 frontend tests, re-run on 2026-12-18 on main (the camera work added many), plus lint and CI that also checks commit messages. Two: docs/FINAL-CHECK.md, four scenario runs, each with 15 utterances (6 Turkish, 6 English, 3 German) through real browsers: no timeouts, no error messages, summary visible on all three screens, transcript downloads in all three languages; Whisper wrote exactly what was said in 14 of 15 sentences each time; the one miss is always "Bütçe". Three: the audience test, 80 viewer WebSockets plus two speakers: nothing missed, doubled or in the wrong language, and every viewer has the caption within 5 ms of the first with mock models (1.5 ms with real models). The limit: all clients ran on the same laptop, so the phones' network time is not in the number. Still untested: a real microphone with the Chrome permission prompt, and real phones in numbers.</aside>
+  <div class="foot"><span class="small">Test counts re-run on 2026-12-20 on this branch. Scenario runs: docs/FINAL-CHECK.md. Load test: docs/EVALUATION.md. Not tested: a real microphone in a real room, many real phones on real networks.</span></div>
+  <aside class="notes">Three proofs. One: 473 backend tests (5 slow real-model tests are skipped by default) and 547 frontend tests, re-run on 2026-12-20 on this branch (the camera work added many), plus lint and CI that also checks commit messages. Two: docs/FINAL-CHECK.md, four scenario runs, each with 15 utterances (6 Turkish, 6 English, 3 German) through real browsers: no timeouts, no error messages, summary visible on all three screens, transcript downloads in all three languages; Whisper wrote exactly what was said in 14 of 15 sentences each time; the one miss is always "Bütçe". Three: the audience test, 80 viewer WebSockets plus two speakers: nothing missed, doubled or in the wrong language, and every viewer has the caption within 5 ms of the first with mock models (1.5 ms with real models). The limit: all clients ran on the same laptop, so the phones' network time is not in the number. Still untested: a real microphone with the Chrome permission prompt, and real phones in numbers.</aside>
 </section>
 
 <!-- 11 · LIMITS -->
@@ -247,7 +247,7 @@
   <div class="eyebrow">Thank you</div>
   <h1>Questions?</h1>
   <p class="lede">Open source, public on GitHub: <b style="color:var(--ink)">metaxylen/seng481-voice-meeting-assistant</b></p>
-  <div class="who"><span class="chip">Whisper small</span><span class="chip">NLLB-200 600M</span><span class="chip">FastAPI</span><span class="chip">Next.js</span><span class="chip">WebRTC</span><span class="chip">368 + 412 tests</span></div>
+  <div class="who"><span class="chip">Whisper small</span><span class="chip">NLLB-200 600M</span><span class="chip">FastAPI</span><span class="chip">Next.js</span><span class="chip">WebRTC</span><span class="chip">473 + 547 tests</span></div>
   <aside class="notes">Stop on this slide and take questions. Likely questions and honest answers: Why not stream? Sentences are cut at pauses; streaming recognition is the next step. How good is Turkish? 15.6% WER with small on synthetic clips, weaker than English, human recordings pending. Does it need internet? Whisper and NLLB run locally; only the optional Gemini summary and ElevenLabs voices call out. Is the transcript saved? It is kept in memory during the meeting and offered as a download at the end; there is no database.</aside>
 </section>
 
