@@ -5,14 +5,6 @@ const UNSAFE_NAME_CHARS = /[\p{Cc}\u2028\u2029\u202A-\u202E\u2066-\u2069]/u;
 
 export type JoinErrors = { roomId?: string; name?: string };
 
-/** The errors without the one for `field`: typing (or the New button) in a field retires its message. */
-export function withoutFieldError(errors: JoinErrors, field: keyof JoinErrors): JoinErrors {
-  if (!(field in errors)) return errors;
-  const rest = { ...errors };
-  delete rest[field];
-  return rest;
-}
-
 /** Returns one message per invalid field; an empty object means valid. */
 export function validateJoinInput(roomId: string, name: string): JoinErrors {
   const errors: JoinErrors = {};

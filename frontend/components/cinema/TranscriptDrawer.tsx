@@ -70,26 +70,19 @@ export function TranscriptDrawer({
   const visible = useMemo(() => filterSubtitleLines(lines, query), [lines, query]);
   const filtering = query.trim().length > 0;
 
-  // The latest onClose, so a room re-render (a new caption) does not re-run the focus effect
-  // below and pull focus out of the search box while someone types.
-  const closeRef = useRef(onClose);
-  useEffect(() => {
-    closeRef.current = onClose;
-  }, [onClose]);
-
   // Focus moves in on open and back to where it was on close; Escape closes.
   useEffect(() => {
     const before = document.activeElement as HTMLElement | null;
     closeButton.current?.focus();
     function onKey(e: KeyboardEvent) {
-      if (e.key === "Escape") closeRef.current();
+      if (e.key === "Escape") onClose();
     }
     window.addEventListener("keydown", onKey);
     return () => {
       window.removeEventListener("keydown", onKey);
       before?.focus?.();
     };
-  }, []);
+  }, [onClose]);
 
   // Follow new lines while the reader is at the bottom and not searching.
   useEffect(() => {
@@ -126,12 +119,12 @@ export function TranscriptDrawer({
     (active ? "bg-fg text-page" : "text-soft hover:text-fg");
 
   return (
-    <div className="fixed inset-0 z-40 flex justify-end lg:static lg:inset-auto lg:z-auto lg:h-full lg:w-[28rem] lg:flex-none xl:w-[30rem]">
-      <div aria-hidden="true" onClick={onClose} className="backdrop-in absolute inset-0 bg-black/55 sm:bg-black/40 lg:hidden" />
+    <div className="fixed inset-0 z-40 flex justify-end">
+      <div aria-hidden="true" onClick={onClose} className="backdrop-in absolute inset-0 bg-black/55 sm:bg-black/40" />
       <aside
         role="dialog"
         aria-label="Transcript"
-        className="panel-right glass relative flex h-full w-full flex-col bg-[#131417]/92 sm:max-w-[26rem] sm:border-y-0 sm:border-r-0 lg:max-w-none max-sm:mt-12 max-sm:h-[calc(100%-3rem)] max-sm:rounded-t-3xl"
+        className="panel-right glass glass-solid relative flex h-full w-full flex-col sm:max-w-[26rem] sm:border-y-0 sm:border-r-0 lg:max-w-[30rem] max-sm:mt-12 max-sm:h-[calc(100%-3rem)] max-sm:rounded-t-3xl"
       >
         <header className="flex items-center gap-3 px-5 pb-3 pt-4">
           <h2 className="text-xl font-bold tracking-tight text-fg">Transcript</h2>

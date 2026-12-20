@@ -162,3 +162,11 @@ export function micFailureMessage(failure: string | null): { title: string; help
       };
   }
 }
+
+/** How many people the backend lets into one room (`max_participants` in backend/app/config.py). */
+export const ROOM_CAPACITY = 6;
+
+/** True when the room has no seat left, from the people the peek endpoint lists. */
+export function roomIsFull(people: readonly { name: string }[]): boolean {
+  return people.length >= ROOM_CAPACITY;
+}

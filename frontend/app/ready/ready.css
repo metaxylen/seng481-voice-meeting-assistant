@@ -11,7 +11,7 @@
   width: 100%;
   max-width: 68rem;
   margin: 0 auto;
-  padding: 0 1.25rem 7.5rem;
+  padding: 0 1.25rem calc(8.5rem + env(safe-area-inset-bottom));
 }
 
 .ready-top {
@@ -81,8 +81,6 @@
   font-weight: 600;
   color: var(--soft);
 }
-
-/* On a phone who and which room come first, then the optional test: the markup is in that order too, so Tab and screen readers follow what the eye sees. */
 
 .ready-who {
   margin-top: 1.125rem;
@@ -195,7 +193,7 @@
   color: var(--page);
   font-size: 1.0625rem;
 }
-.ready-btn-main:hover {
+.ready-btn-main:hover:not(:disabled) {
   background: #f5b752;
 }
 .ready-btn-main:hover svg {
@@ -203,6 +201,12 @@
 }
 .ready-btn-main:active {
   transform: scale(0.98);
+}
+.ready-btn-main:disabled {
+  background: var(--raised);
+  color: var(--muted);
+  cursor: not-allowed;
+  transform: none;
 }
 .ready-btn-main[data-passed="true"] {
   box-shadow: 0 0 0 5px rgb(242 170 60 / 0.16);
@@ -565,16 +569,12 @@
   .ready-main {
     grid-template-columns: minmax(0, 1.5fr) minmax(19rem, 1fr);
     gap: 1.5rem;
-    /* Both cards share one height and the pair sits in the middle of the page, not under the logo. */
-    align-items: stretch;
-    align-content: center;
-    padding-block: 0 4vh;
+    padding-top: clamp(1rem, 5vh, 3.5rem);
+    align-items: start;
   }
   .ready-join {
-    /* Wide screens keep the test on the left: it sits second in the markup. */
-    order: 1;
-    display: flex;
-    flex-direction: column;
+    position: sticky;
+    top: 1.5rem;
     padding: 1.75rem;
   }
   .ready-card {
@@ -585,11 +585,11 @@
     flex-direction: column;
     align-items: stretch;
     gap: 0.5rem;
-    margin-top: auto;
+    margin-top: 1.5rem;
     border: 0;
     background: none;
     backdrop-filter: none;
-    padding: 1.5rem 0 0;
+    padding: 0;
   }
   .ready-btn-main {
     flex: none;

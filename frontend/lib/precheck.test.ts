@@ -114,3 +114,12 @@ describe("helpers", () => {
     expect(micFailureMessage("NotReadableError").title).toBe("The microphone is busy");
   });
 });
+
+describe("roomIsFull", () => {
+  it("is full at the backend limit", async () => {
+    const { roomIsFull, ROOM_CAPACITY } = await import("@/lib/precheck");
+    const people = (n: number) => Array.from({ length: n }, (_, i) => ({ name: `p${i}` }));
+    expect(roomIsFull(people(ROOM_CAPACITY - 1))).toBe(false);
+    expect(roomIsFull(people(ROOM_CAPACITY))).toBe(true);
+  });
+});

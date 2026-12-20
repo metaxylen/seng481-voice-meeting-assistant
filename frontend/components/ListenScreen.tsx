@@ -84,7 +84,7 @@ function Picker({ roomId, onChoose }: { roomId: string; onChoose: (c: Choice) =>
       <section className="ls-pick-body">
         <p className="ls-room-chip">
           <i aria-hidden="true" />
-          Room · {roomId}
+          Live now · {roomId}
         </p>
         <h1 className="ls-title">Read the talk in your language</h1>
         <p className="ls-sub">Pick a language. Captions start right away.</p>
@@ -183,10 +183,13 @@ function LiveListen({
     if (el) stick.current = el.scrollHeight - el.scrollTop - el.clientHeight < 120;
   }
 
-  const fatal = room.status === "closed";
+  // A meeting that ended before this phone joined is refused with `meeting_ended`: that is an
+  // ended meeting, not a broken connection, so it gets no "Try again".
+  const ended = room.ended || room.error?.code === "meeting_ended";
+  const fatal = room.status === "closed" && !ended;
   const online = room.status === "open" && room.joined;
   const caps = room.captions.filter((c) => c.texts[choice.language]);
-  const statusText = room.ended
+  const statusText = ended
     ? "Meeting ended"
     : fatal
       ? "Disconnected"
@@ -201,7 +204,7 @@ function LiveListen({
           <BrandMark className="ls-bar-mark" />
           <div className="ls-bar-text">
             <b>{roomId}</b>
-            <span data-online={online && !room.ended}>
+            <span data-online={online && !ended}>
               <i aria-hidden="true" />
               {statusText}
             </span>
@@ -234,16 +237,19 @@ function LiveListen({
       >
         {caps.length === 0 ? (
           <div className="ls-wait">
-            <span className="st-bars" aria-hidden="true">
-              <i /><i /><i /><i /><i />
-            </span>
+            {ended ? null : (
+              <span className="st-bars" aria-hidden="true">
+                <i /><i /><i /><i /><i />
+              </span>
+            )}
             <p>
-              {fatal
-                ? roomProblem(room.error?.code)
-                : online
-                  ? "Waiting for the first words…"
-                  : "Connecting to the room…"}
+              {ended
+                ? "This meeting has ended."
+                : fatal
+                  ? roomProblem(room.error?.code)
+                  : "Waiting for the first words…"}
             </p>
+            {ended ? <p>Thanks for reading along.</p> : null}
             {fatal ? (
               <button type="button" className="ls-retry" onClick={room.reconnect}>
                 Try again
@@ -257,7 +263,7 @@ function LiveListen({
                 key={c.id}
                 caption={c}
                 language={choice.language}
-                newest={i === caps.length - 1 && !room.ended}
+                newest={i === caps.length - 1 && !ended}
                 showOriginal={showOriginal}
               />
             ))}
@@ -284,9 +290,11 @@ function LiveListen({
         ) : null}
       </div>
 
-      <footer className="ls-dock">
-        <Reactions onReact={room.sendReaction} disabled={!online || room.ended} />
-      </footer>
+      {ended ? null : (
+        <footer className="ls-dock">
+          <Reactions onReact={room.sendReaction} disabled={!online} />
+        </footer>
+      )}
     </main>
   );
 }

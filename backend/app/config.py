@@ -18,9 +18,14 @@ class Settings(BaseSettings):
     backend_host: str = "127.0.0.1"
     backend_port: int = 8000
     allowed_origins: str = "http://localhost:3000"
-    supported_languages: str = "tr,en"
+    supported_languages: str = "tr,en,de,es,fr"
     max_participants: int = 6
     max_viewers: int = 300
+    # Cameras on at once in one room (T-49): a peer-to-peer mesh of 4 fits one laptop's upload.
+    max_cameras: int = Field(default=4, ge=1)
+    # Translated text chat (T-60): messages per minute per connection, and per-room history.
+    chat_per_minute: int = Field(default=20, ge=1)
+    max_chat_history: int = Field(default=200, ge=1)
     max_audio_bytes: int = 2_000_000
     max_utterance_seconds: int = 30
     room_ttl_minutes: int = 120
@@ -30,23 +35,38 @@ class Settings(BaseSettings):
     whisper_model: str = "small"
     whisper_device: str = "cpu"
     whisper_compute_type: str = "float32" if _APPLE_SILICON else "int8"
-    whisper_beam_size: int = 1
+    whisper_beam_size: int = 5  # finals; partial captions use beam 1
     whisper_cpu_threads: int = 0
-    translator_backend: str = "nllb"
+    # "auto": Gemini when GEMINI_API_KEY is set (NLLB is the fallback), else NLLB only.
+    # "gemini": same but never silently NLLB-only; "nllb": NLLB only; "mock": test double.
+    translator_backend: str = "auto"
+    gemini_translate_model: str = "gemini-3.1-flash-lite"
+    gemini_translate_timeout_s: float = Field(default=3.0, gt=0)
+    # After a Gemini failure (timeout, 429, bad reply) use NLLB for this many seconds.
+    gemini_translate_cooldown_s: float = Field(default=15.0, ge=0)
+    # Finals are transcribed by Gemini first (Whisper small is ~50% wrong on Turkish speech);
+    # "auto"/"gemini": Gemini when a key is set, Whisper otherwise or on failure; "whisper": never.
+    stt_backend: str = "auto"
+    gemini_stt_model: str = "gemini-transcribe-1"
+    gemini_stt_timeout_s: float = Field(default=4.0, gt=0)
+    gemini_stt_cooldown_s: float = Field(default=15.0, ge=0)
     nllb_model: str = "facebook/nllb-200-distilled-600M"
     nllb_device: str = "cpu"
     nllb_engine: str = "ctranslate2"
     nllb_ct2_dir: str = "~/.cache/meeting-translate/nllb-200-distilled-600M-ct2-int8"
     nllb_compute_type: str = "int8"
-    nllb_beam_size: int = 2
+    nllb_beam_size: int = 4
     nllb_threads: int = 4
     warm_up_models: bool = True
     summary_backend: str = "auto"
     gemini_api_key: str = ""
-    gemini_model: str = "gemini-4-hydrogen"
+    gemini_model: str = "gemini-3.1-flash-lite"
     # Live assistant panel (T-41): "auto" uses Gemini when a key is set (and models are not
     # mocked), "gemini" forces it, "mock" runs simple local rules (demos, tests), "off" disables.
     assistant_backend: str = "auto"
+    # The saved demo meeting (see app/demo/replay.py): a room that replays a recording.
+    demo_room_enabled: bool = True
+    demo_room_id: str = "canli-demo"
     tts_backend: str = "off"
     elevenlabs_api_key: str = ""
     elevenlabs_voice_id: str = "JBFqnCBsd6RMkjVDRZzb"

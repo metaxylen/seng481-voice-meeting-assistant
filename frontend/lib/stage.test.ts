@@ -77,6 +77,39 @@ describe("addCaption", () => {
   });
 });
 
+describe("addCaption speaker id (T-51)", () => {
+  it("stores the participant id of the speaker", () => {
+    const [c] = addCaption([], msg({ speaker_id: "p_7" }), 1000);
+    expect(c.speakerId).toBe("p_7");
+  });
+
+  it("two translations of one utterance keep one speaker id", () => {
+    let list = addCaption([], msg({ speaker_id: "p_7" }), 1000);
+    list = addCaption(list, msg({ speaker_id: "p_7", target_language: "de", text: "Hallo." }), 1010);
+    expect(list).toHaveLength(1);
+    expect(list[0].speakerId).toBe("p_7");
+  });
+
+  it("a caption built without the field (an older caller) is still a valid caption", () => {
+    const old: StageCaption = {
+      id: "u9",
+      speakerName: "Old",
+      ts: 1,
+      receivedAt: 1,
+      sourceLanguage: "en",
+      texts: { en: "Hi." },
+    };
+    expect(captionColumns(old, ["en"])).toHaveLength(1);
+    expect(old.speakerId).toBeUndefined();
+  });
+
+  it("two people with the same name keep their own ids", () => {
+    let list = addCaption([], msg({ utterance_id: "a", speaker_id: "p_1", speaker_name: "Guest" }), 1);
+    list = addCaption(list, msg({ utterance_id: "b", speaker_id: "p_2", speaker_name: "Guest" }), 2);
+    expect(list.map((c) => c.speakerId)).toEqual(["p_1", "p_2"]);
+  });
+});
+
 describe("languages and pairs", () => {
   it("sorts in display order, unknown codes last", () => {
     expect(sortLanguages(["de", "xx", "tr", "en", "tr"])).toEqual(["tr", "en", "de", "xx"]);

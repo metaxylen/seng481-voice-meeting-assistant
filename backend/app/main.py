@@ -14,12 +14,25 @@ from app.assistant import (
     send_latest_live_summary,
 )
 from app.audience import audience_message, queue_reaction, schedule_audience
+from app.camera import (
+    MicLimiter,
+    RtcLimiter,
+    announce_departure,
+    handle_camera,
+    handle_mic,
+    relay_rtc,
+    send_camera_snapshot,
+    send_mic_snapshot,
+)
+from app.chat import ChatLimiter, handle_chat, start_chat_history
 from app.config import Settings, get_settings
-from app.pipeline import process_utterance
+from app.pipeline import process_partial, process_utterance
 from app.precheck import process_test_utterance
 from app.protocol import (
     _ROOM_ID_RE,
     AskMessage,
+    CameraMessage,
+    ChatMessage,
     EndMeetingMessage,
     ErrorCode,
     ErrorMessage,
@@ -27,13 +40,19 @@ from app.protocol import (
     JoinMessage,
     LeaveMessage,
     MeetingEndedMessage,
+    MicMessage,
+    PartialAudioMessage,
     ParticipantsMessage,
     ProtocolError,
     ReactMessage,
+    RtcAnswerMessage,
+    RtcIceMessage,
+    RtcOfferMessage,
     SpeakingMessage,
     SpeakingStatusMessage,
     SummaryMessage,
     TestUtteranceMessage,
+    TtsPreferenceMessage,
     UtteranceMessage,
     parse_client_message,
     to_json,
@@ -42,7 +61,11 @@ from app.protocol import (
 from app.rooms import Participant, Room, RoomError
 from app.services import Services, build_services
 from app.summary import summarize_meeting
-from app.transcript_export import render_transcript_txt
+from app.transcript_export import (
+    render_transcript_srt,
+    render_transcript_txt,
+    render_transcript_vtt,
+)
 
 MAX_BAD_ATTEMPTS = 5
 # A new "speaking: true" from the same person is relayed at most this often (T-42), so a
@@ -75,6 +98,13 @@ async def send_json(websocket: WebSocket, message: dict) -> None:
 
 
 MAX_TESTS_PER_SOCKET = 5
+
+# Transcript download formats (T-47) and the content type each is served with.
+_TRANSCRIPT_TYPES = {
+    "txt": "text/plain; charset=utf-8",
+    "srt": "application/x-subrip; charset=utf-8",
+    "vtt": "text/vtt; charset=utf-8",
+}
 
 _TEST_REFUSALS = {
     ErrorCode.TEST_AFTER_JOIN: "The pre-join check is only available before joining a room.",
@@ -110,13 +140,14 @@ async def _announce_participants(room: Room) -> None:
 
 async def _end_meeting(room: Room, requester: Participant, services: Services) -> None:
     """Mark the room ended, tell everyone, then send each participant a summary in their language."""
-    if room.ended:
-        return
+    if room.ended or room.room_id == services.settings.demo_room_id:
+        return  # the shared demo room is never ended: one click would lock it for everyone
     room.ended = True
     room.touch()
     await room.broadcast(to_json(MeetingEndedMessage()))
 
     entries = list(room.entries)
+    chat = list(room.chat)  # T-60: the summary also reads the chat
     # The stage shows captions only; it has no summary screen.
     participants = [p for p in room.participants.values() if not p.stage]
     summaries = {}
@@ -124,7 +155,7 @@ async def _end_meeting(room: Room, requester: Participant, services: Services) -
         try:
             # Gemini or the extractive method can be slow: keep them off the event loop.
             summaries[language] = await asyncio.to_thread(
-                summarize_meeting, entries, language, services.settings
+                summarize_meeting, entries, language, services.settings, chat
             )
         except Exception:
             logger.exception("summary failed for language %s", language)
@@ -220,6 +251,12 @@ async def _handle_join(websocket: WebSocket, services: Services, msg: JoinMessag
 
     rooms.cleanup_expired(time.time(), settings.room_ttl_minutes)
     room = rooms.get_or_create(msg.room_id)
+    if room.ended and not room.participants:
+        # Everyone left the ended meeting: the same room name starts a fresh meeting.
+        rooms.delete(msg.room_id)
+        room = rooms.get_or_create(msg.room_id)
+    if services.demo is not None:
+        services.demo.prepare(room)  # the saved demo meeting seats its virtual speakers
     try:
         if room.ended:
             await send_json(
@@ -237,7 +274,7 @@ async def _handle_join(websocket: WebSocket, services: Services, msg: JoinMessag
                 msg.language,
                 msg.tts,
                 send,
-                settings.max_participants,
+                settings.max_participants + (services.demo.seats_taken(room) if services.demo else 0),
                 viewer=msg.viewer,
                 stage=msg.stage,
                 max_viewers=settings.max_viewers,
@@ -261,11 +298,16 @@ async def _handle_join(websocket: WebSocket, services: Services, msg: JoinMessag
                     room_id=room.room_id,
                     participants=room.participant_infos(),
                     assistant=assistant_mode(settings) != "off" and not participant.viewer,
+                    started_at=room.created_at,
                 )
             ),
         )
         await _announce_after_join(room, participant)
+        # Cameras already on (T-49), right after the people list, oldest first.
+        await send_camera_snapshot(room, participant)
+        await send_mic_snapshot(room, participant)
         await send_latest_live_summary(room, participant)
+        start_chat_history(room, participant, services)  # T-60: the chat so far, in their language
     except BaseException:
         room.remove_participant(participant.participant_id)
         rooms.delete_if_empty(room.room_id)
@@ -281,6 +323,10 @@ async def websocket_loop(websocket: WebSocket, services: Services) -> None:
     bad_attempts = 0
     speaking = _SpeakingRelay()
     asks = AskLimiter()
+    rtc = RtcLimiter()
+    voice_rtc = RtcLimiter()
+    mics = MicLimiter()
+    chats = ChatLimiter(services.settings.chat_per_minute)
     tasks: set[asyncio.Task] = set()  # keeps utterance tasks referenced until they finish
     test_task: asyncio.Task | None = None  # the pre-join check in flight on this socket
     tests_started = 0
@@ -350,17 +396,55 @@ async def websocket_loop(websocket: WebSocket, services: Services) -> None:
                 me is not None
                 and me.viewer
                 and isinstance(
-                    msg, UtteranceMessage | EndMeetingMessage | SpeakingMessage | AskMessage
+                    msg,
+                    UtteranceMessage
+                    | PartialAudioMessage
+                    | EndMeetingMessage
+                    | SpeakingMessage
+                    | AskMessage
+                    | ChatMessage
+                    | MicMessage,
                 )
             ):
                 await send_json(
                     websocket,
                     _error(ErrorCode.BAD_MESSAGE, "Viewers cannot speak, ask or end meetings."),
                 )
+            elif (
+                me is not None
+                and me.viewer
+                and (isinstance(msg, CameraMessage) or (not me.stage and _is_rtc(msg)))
+            ):
+                # Audience phones take no part in camera video; the stage only receives it.
+                await send_json(
+                    websocket, _error(ErrorCode.BAD_MESSAGE, "This screen cannot send video.")
+                )
+            elif isinstance(msg, CameraMessage):
+                speaker = room.participants.get(participant_id)
+                if speaker is None:
+                    return
+                if not room.ended:
+                    refusal = await handle_camera(
+                        room, speaker, msg.on, services.settings.max_cameras
+                    )
+                    if refusal is not None:
+                        await send_json(websocket, refusal)
+            elif _is_rtc(msg):
+                sender = room.participants.get(participant_id)
+                if sender is None:
+                    return
+                if not room.ended:
+                    await relay_rtc(room, sender, msg, rtc, voice_rtc)
+            elif isinstance(msg, PartialAudioMessage):
+                speaker = room.participants.get(participant_id)
+                if speaker is None:
+                    return
+                _spawn(tasks, process_partial(room, speaker, msg, services))
             elif isinstance(msg, UtteranceMessage):
                 speaker = room.participants.get(participant_id)
                 if speaker is None:  # removed after a failed send to this socket
                     return
+                speaker.finished_ids.append(msg.utterance_id)  # its partials are stale now
                 # Run in the background so this loop keeps reading frames while models work.
                 _spawn(tasks, _utterance_then_notes(room, speaker, msg, services))
             elif isinstance(msg, AskMessage):
@@ -368,12 +452,27 @@ async def websocket_loop(websocket: WebSocket, services: Services) -> None:
                 if asker is None:
                     return
                 _spawn(tasks, handle_ask(room, asker, msg, services.settings, asks))
+            elif isinstance(msg, ChatMessage):
+                sender = room.participants.get(participant_id)
+                if sender is None:
+                    return
+                _spawn(tasks, handle_chat(room, sender, msg.text, services, chats))
             elif isinstance(msg, SpeakingMessage):
                 speaker = room.participants.get(participant_id)
                 if speaker is None:
                     return
                 if not room.ended and speaking.accept(msg.active, time.monotonic()):
                     await _relay_speaking(room, speaker, msg.active)
+            elif isinstance(msg, TtsPreferenceMessage):
+                # Read-aloud can be switched on or off after joining (the room header button).
+                if me is not None and not me.viewer:
+                    me.tts = msg.on
+            elif isinstance(msg, MicMessage):
+                speaker = room.participants.get(participant_id)
+                if speaker is None:
+                    return
+                if not room.ended:
+                    await handle_mic(room, speaker, msg.on, mics)
             elif isinstance(msg, EndMeetingMessage):
                 speaker = room.participants.get(participant_id)
                 if speaker is None:
@@ -388,6 +487,10 @@ async def websocket_loop(websocket: WebSocket, services: Services) -> None:
             # Shielded: if the server cancels this task on disconnect, the room must still
             # hear that this person left (and a speaking indicator must still clear).
             await asyncio.shield(_leave_room(room, participant_id, me, speaking, services))
+
+
+def _is_rtc(msg: object) -> bool:
+    return isinstance(msg, RtcOfferMessage | RtcAnswerMessage | RtcIceMessage)
 
 
 async def _utterance_then_notes(
@@ -414,6 +517,10 @@ async def _leave_room(
     room.touch()
     if me is not None:
         await _announce_after_leave(room, me)
+        # After the people list (older clients and tests expect that first): free the camera
+        # slot and tell the others to close their video connection (T-49). The departed person
+        # is no longer in the room, so it never receives its own rtc_close.
+        await announce_departure(room, me)
     services.rooms.delete_if_empty(room.room_id)
 
 
@@ -460,17 +567,25 @@ def create_app(settings: Settings | None = None, services: Services | None = Non
         return {"status": "ok"}
 
     @app.get("/rooms/{room_id}/transcript")
-    def transcript(room_id: str, lang: str | None = None) -> Response:
+    def transcript(room_id: str, lang: str | None = None, format: str = "txt") -> Response:
         if lang is None or lang not in settings.supported_language_codes:
             raise HTTPException(status_code=400, detail="lang is missing or not supported")
+        if format not in _TRANSCRIPT_TYPES:
+            raise HTTPException(status_code=400, detail="format must be txt, srt or vtt")
         room = services.rooms.get(room_id)
         if room is None:
             raise HTTPException(status_code=404, detail="room not found")
+        if format == "srt":
+            content = render_transcript_srt(room.entries, lang, room.created_at)
+        elif format == "vtt":
+            content = render_transcript_vtt(room.entries, lang, room.created_at)
+        else:
+            content = render_transcript_txt(room.entries, lang, chat=room.chat)
         # Room ids are validated on join (A-Z a-z 0-9 _ -), so the file name is plain ASCII.
-        filename = f"transcript-{room_id}-{lang}.txt"
+        filename = f"transcript-{room_id}-{lang}.{format}"
         return Response(
-            content=render_transcript_txt(room.entries, lang),
-            media_type="text/plain; charset=utf-8",
+            content=content,
+            media_type=_TRANSCRIPT_TYPES[format],
             headers={"Content-Disposition": f'attachment; filename="{filename}"'},
         )
 

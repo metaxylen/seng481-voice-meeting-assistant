@@ -1,5 +1,6 @@
 // WebSocket message types. Field names are the wire format (snake_case) and
 // match docs/DESIGN.md section 6 exactly. Do not rename them here alone.
+import type { CameraClientMessage } from "@/lib/rtc/contract";
 
 export type ParticipantInfo = {
   participant_id: string;
@@ -14,6 +15,8 @@ export type JoinedMessage = {
   participants: ParticipantInfo[];
   /** The live AI assistant runs in this room (T-41). Missing from older backends. */
   assistant?: boolean;
+  /** Unix seconds when the room was created; the meeting clock counts from it (T-48). */
+  started_at?: number;
 };
 
 export type ParticipantsMessage = {
@@ -29,6 +32,16 @@ export type TranscriptMessage = {
   language: string;
   text: string;
   ts: number;
+};
+
+/** A speaker's words so far, in their own language; the final caption replaces it. */
+export type CaptionPartialMessage = {
+  type: "caption_partial";
+  participant_id: string;
+  name: string;
+  language: string;
+  utterance_id: string;
+  text: string;
 };
 
 export type Timings = { stt: number; translate: number; total: number };
@@ -120,6 +133,47 @@ export type ReactionMessage = {
   counts: Record<string, number>;
 };
 
+/** Someone's camera went on or off (T-49). Never about yourself; never sent to audience phones. */
+export type CameraMessage = {
+  type: "camera";
+  participant_id: string;
+  on: boolean;
+};
+
+/** Someone's microphone went on or off. Never about yourself; never sent to audience phones. */
+export type MicStatusMessage = {
+  type: "mic";
+  participant_id: string;
+  on: boolean;
+};
+
+/**
+ * One chat message for you (T-60): `text` is in your language (`target_language`); `original` is
+ * what the sender typed. `translated: false` means `text` is the original (same language, or the
+ * translation failed).
+ */
+export type ChatServerMessage = {
+  type: "chat";
+  id: string;
+  participant_id: string;
+  name: string;
+  source_language: string;
+  original: string;
+  text: string;
+  target_language: string;
+  translated: boolean;
+  ts: number;
+};
+
+/** WebRTC signaling relayed from one participant (`from`) to you only (T-49). */
+/** `channel: "voice"` marks the live-voice connection between speakers; missing means camera video. */
+export type RtcOfferMessage = { type: "rtc_offer"; from: string; sdp: string; channel?: "voice" };
+export type RtcAnswerMessage = { type: "rtc_answer"; from: string; sdp: string; channel?: "voice" };
+export type RtcIceMessage = { type: "rtc_ice"; from: string; candidate: RTCIceCandidateInit; channel?: "voice" };
+
+/** A speaker or the stage left: close the video connection with this id (T-49). */
+export type RtcCloseMessage = { type: "rtc_close"; participant_id: string };
+
 export type ErrorMessage = {
   type: "error";
   code: string;
@@ -132,6 +186,7 @@ export type ServerMessage =
   | ParticipantsMessage
   | TranscriptMessage
   | TranslationMessage
+  | CaptionPartialMessage
   | TestResultMessage
   | TtsAudioMessage
   | SummaryMessage
@@ -141,6 +196,13 @@ export type ServerMessage =
   | MeetingEndedMessage
   | AudienceMessage
   | ReactionMessage
+  | CameraMessage
+  | MicStatusMessage
+  | ChatServerMessage
+  | RtcOfferMessage
+  | RtcAnswerMessage
+  | RtcIceMessage
+  | RtcCloseMessage
   | ErrorMessage;
 
 type Rec = Record<string, unknown>;
@@ -150,6 +212,7 @@ const isBool = (v: unknown) => typeof v === "boolean";
 const isArr = (v: unknown) => Array.isArray(v);
 const isObj = (v: unknown) => typeof v === "object" && v !== null;
 const isStrOrNull = (v: unknown) => v === null || isStr(v);
+const isPlainObj = (v: unknown) => isObj(v) && !isArr(v);
 const isCountMap = (v: unknown) =>
   isObj(v) && !isArr(v) && Object.values(v as Rec).every((n) => isNum(n) && Number.isFinite(n));
 const isStrArray = (v: unknown) => isArr(v) && (v as unknown[]).every(isStr);
@@ -184,6 +247,13 @@ const FIELD_CHECKS: Record<string, Record<string, (v: unknown) => boolean>> = {
     translated: isBool,
     ts: isNum,
   },
+  caption_partial: {
+    participant_id: isStr,
+    name: isStr,
+    language: isStr,
+    utterance_id: isStr,
+    text: isStr,
+  },
   test_result: {
     utterance_id: isStr,
     language: isStr,
@@ -199,6 +269,23 @@ const FIELD_CHECKS: Record<string, Record<string, (v: unknown) => boolean>> = {
   meeting_ended: {},
   audience: { total: isNum, by_language: isCountMap },
   reaction: { counts: isCountMap },
+  camera: { participant_id: isStr, on: isBool },
+  mic: { participant_id: isStr, on: isBool },
+  chat: {
+    id: isStr,
+    participant_id: isStr,
+    name: isStr,
+    source_language: isStr,
+    original: isStr,
+    text: isStr,
+    target_language: isStr,
+    translated: isBool,
+    ts: isNum,
+  },
+  rtc_offer: { from: isStr, sdp: isStr },
+  rtc_answer: { from: isStr, sdp: isStr },
+  rtc_ice: { from: isStr, candidate: isPlainObj },
+  rtc_close: { participant_id: isStr },
   error: { code: isStr, message: isStr, utterance_id: isStrOrNull },
 };
 
@@ -261,6 +348,22 @@ export function buildUtteranceMessage(
   });
 }
 
+/** The audio recorded so far of a sentence still being spoken (live partial caption). */
+export function buildPartialAudioMessage(
+  utteranceId: string,
+  mimeType: string,
+  audioB64: string,
+  durationMs: number,
+): string {
+  return JSON.stringify({
+    type: "partial_audio",
+    utterance_id: utteranceId,
+    mime_type: mimeType,
+    audio_b64: audioB64,
+    duration_ms: durationMs,
+  });
+}
+
 /** The ready screen's test sentence: same audio fields as an utterance, plus what to translate into. */
 export function buildTestUtteranceMessage(
   utteranceId: string,
@@ -291,6 +394,35 @@ export function buildSpeakingMessage(active: boolean): string {
 
 export function buildAskMessage(questionId: string, question: string): string {
   return JSON.stringify({ type: "ask", question_id: questionId, question });
+}
+
+/** Tell the room my camera is on or off (T-49). */
+export function buildCameraMessage(on: boolean): string {
+  return JSON.stringify({ type: "camera", on });
+}
+
+/** A chat message in my own language (T-60); the server translates it for everyone else. */
+export function buildChatMessage(text: string): string {
+  return JSON.stringify({ type: "chat", text: text.trim() });
+}
+
+/** Tell the room my microphone is on (hands-free listening) or off. */
+export function buildMicMessage(on: boolean): string {
+  return JSON.stringify({ type: "mic", on });
+}
+
+/** Switch my read-aloud (dubbed voice) on or off without rejoining. */
+export function buildTtsMessage(on: boolean): string {
+  return JSON.stringify({ type: "tts", on });
+}
+
+/** One signaling message for one participant (T-49), exactly in the wire format. */
+export function buildRtcMessage(message: Exclude<CameraClientMessage, { type: "camera" }>): string {
+  const channel = message.channel === "voice" ? { channel: "voice" } : {};
+  if (message.type === "rtc_ice") {
+    return JSON.stringify({ type: "rtc_ice", to: message.to, candidate: message.candidate, ...channel });
+  }
+  return JSON.stringify({ type: message.type, to: message.to, sdp: message.sdp, ...channel });
 }
 
 export function buildLeaveMessage(): string {

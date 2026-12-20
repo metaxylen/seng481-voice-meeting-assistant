@@ -9,13 +9,10 @@
 
 .stage {
   --px: calc(min(100vw, 177.78vh) / 1920);
-  /* Type scales with the screen on both layouts (never reset below 760 px) and has a floor, so
-     the size does not jump where the layout stacks and labels stay readable on a phone. */
-  --fpx: calc(min(100vw, 177.78vh) / 1920);
   position: relative;
   display: grid;
-  grid-template-columns: minmax(0, 1fr);
-  grid-template-rows: auto minmax(0, 1fr) auto;
+  /* header, speaker video (a zero-height row until a video plays), captions, footer */
+  grid-template-rows: auto auto minmax(0, 1fr) auto;
   height: 100dvh;
   overflow: hidden;
   padding: calc(40 * var(--px)) calc(72 * var(--px)) calc(44 * var(--px));
@@ -25,6 +22,10 @@
     var(--page);
   color: var(--fg);
 }
+.stage > .st-top { grid-row: 1; }
+.stage > .st-video { grid-row: 2; }
+.stage > .st-main { grid-row: 3; }
+.stage > .st-bottom { grid-row: 4; }
 .st-glow {
   position: absolute;
   inset: 0;
@@ -39,39 +40,30 @@
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: calc(18 * var(--px));
 }
-/* A room code can be 40 characters: the name gives way (ellipsis), the mark and the Live pill stay whole. */
 .st-brand {
   display: flex;
-  min-width: 0;
   align-items: center;
   gap: calc(18 * var(--px));
 }
 .st-mark {
-  flex: none;
   width: calc(44 * var(--px));
   height: calc(44 * var(--px));
 }
 .st-room {
-  font-size: max(calc(28 * var(--fpx)), 14px);
+  font-size: calc(28 * var(--px));
   font-weight: 600;
   letter-spacing: -0.01em;
   color: var(--soft);
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
 }
 .st-live {
-  flex: none;
   display: inline-flex;
   align-items: center;
   gap: calc(10 * var(--px));
   padding: calc(8 * var(--px)) calc(18 * var(--px));
   border: 1px solid var(--line);
   border-radius: 999px;
-  font-size: max(calc(20 * var(--fpx)), 14px);
+  font-size: calc(20 * var(--px));
   font-weight: 600;
   letter-spacing: 0.08em;
   text-transform: uppercase;
@@ -100,7 +92,7 @@
   border-radius: 999px;
   background: rgb(30 31 33 / 0.7);
   color: var(--soft);
-  font-size: max(calc(24 * var(--fpx)), 14px);
+  font-size: calc(24 * var(--px));
   font-weight: 700;
   letter-spacing: 0.06em;
   cursor: pointer;
@@ -143,21 +135,21 @@
   animation: st-in 560ms cubic-bezier(0.2, 0.7, 0.2, 1) both;
 }
 .st-item[data-role="hist"][data-age="1"] {
-  opacity: 0.72;
+  opacity: 0.55;
 }
 .st-item[data-role="hist"][data-age="2"] {
-  opacity: 0.5;
+  opacity: 0.26;
 }
 .st-speaker {
   display: flex;
   align-items: center;
   gap: calc(16 * var(--px));
   margin-bottom: calc(18 * var(--px));
-  font-size: max(calc(34 * var(--fpx)), 15px);
+  font-size: calc(34 * var(--px));
   font-weight: 650;
 }
 .st-item[data-role="hist"] .st-speaker {
-  font-size: max(calc(24 * var(--fpx)), 14px);
+  font-size: calc(24 * var(--px));
   margin-bottom: calc(8 * var(--px));
 }
 .st-dot {
@@ -167,7 +159,7 @@
   background: currentColor;
 }
 .st-now {
-  font-size: max(calc(20 * var(--fpx)), 14px);
+  font-size: calc(20 * var(--px));
   font-weight: 600;
   letter-spacing: 0.1em;
   text-transform: uppercase;
@@ -199,14 +191,14 @@
   gap: calc(14 * var(--px));
   margin-bottom: calc(14 * var(--px));
   font-family: inherit;
-  font-size: max(calc(22 * var(--fpx)), 14px);
+  font-size: calc(22 * var(--px));
   font-weight: 700;
   letter-spacing: 0.12em;
   text-transform: uppercase;
   color: var(--muted);
 }
 .st-lang span {
-  font-size: max(calc(18 * var(--fpx)), 14px);
+  font-size: calc(18 * var(--px));
   font-weight: 500;
   letter-spacing: 0.06em;
   text-transform: none;
@@ -223,7 +215,7 @@
   display: none;
 }
 .st-text {
-  font-size: max(calc(68 * var(--fpx)), 30px);
+  font-size: calc(68 * var(--px));
   font-weight: 600;
   line-height: 1.12;
   letter-spacing: -0.022em;
@@ -233,13 +225,45 @@
   transition: font-size 600ms cubic-bezier(0.2, 0.7, 0.2, 1);
 }
 .st-item[data-tier="2"] .st-text {
-  font-size: max(calc(60 * var(--fpx)), 26px);
+  font-size: calc(60 * var(--px));
 }
 .st-item[data-tier="3"] .st-text {
-  font-size: max(calc(56 * var(--fpx)), 25px);
+  font-size: calc(56 * var(--px));
+}
+/* Fit (T-51): the stage shrinks a live caption that would not fit, by --st-fit. */
+.st-item[data-role="live"] .st-text {
+  font-size: calc(68 * var(--px) * var(--st-fit, 1));
+  transition: none; /* the fit measures the new size at once */
+}
+.st-item[data-role="live"][data-tier="2"] .st-text {
+  font-size: calc(60 * var(--px) * var(--st-fit, 1));
+}
+.st-item[data-role="live"][data-tier="3"] .st-text {
+  font-size: calc(56 * var(--px) * var(--st-fit, 1));
+}
+/* History lines give way before the live caption does. */
+.st-item[data-role="hist"] {
+  flex-shrink: 1;
+  min-height: 0;
+  overflow: hidden;
+}
+.st-item[data-role="live"] {
+  flex-shrink: 0;
+}
+.st-pair-off {
+  margin-left: calc(2 * var(--px));
+  padding-left: calc(14 * var(--px));
+  border-left: 1px solid var(--line);
+  color: var(--muted);
+  font-weight: 600;
+}
+.st-pair-off ~ .st-pair-off {
+  margin-left: 0;
+  border-left: 0;
+  padding-left: 0;
 }
 .st-item[data-role="hist"] .st-text {
-  font-size: max(calc(32 * var(--fpx)), 14px);
+  font-size: calc(32 * var(--px));
   font-weight: 500;
   line-height: 1.25;
   letter-spacing: -0.01em;
@@ -253,15 +277,15 @@
   display: flex;
   align-items: center;
   gap: calc(16 * var(--px));
-  margin-top: calc(26 * var(--px));
-  font-size: max(calc(22 * var(--fpx)), 14px);
+  margin-top: calc(16 * var(--px));
+  font-size: calc(22 * var(--px));
   font-weight: 600;
   letter-spacing: 0.12em;
   text-transform: uppercase;
   color: var(--muted);
 }
 .st-talking {
-  font-size: max(calc(30 * var(--fpx)), 14px);
+  font-size: calc(30 * var(--px));
   letter-spacing: 0;
   text-transform: none;
   color: var(--text, #fff);
@@ -301,13 +325,13 @@
   width: calc(9 * var(--px));
 }
 .st-empty-title {
-  font-size: max(calc(84 * var(--fpx)), 37px);
+  font-size: calc(84 * var(--px));
   font-weight: 650;
   letter-spacing: -0.03em;
   line-height: 1.05;
 }
 .st-empty-sub {
-  font-size: max(calc(36 * var(--fpx)), 16px);
+  font-size: calc(36 * var(--px));
   color: var(--muted);
 }
 
@@ -317,9 +341,8 @@
   z-index: 2;
   display: grid;
   grid-template-columns: auto minmax(0, 1fr);
-  align-items: center;
+  align-items: end;
   gap: calc(56 * var(--px));
-  margin-top: calc(36 * var(--px)); /* air between the newest caption and the QR card */
 }
 .st-join {
   display: flex;
@@ -340,20 +363,20 @@
   align-self: center;
 }
 .st-join-copy b {
-  font-size: max(calc(32 * var(--fpx)), 14px);
+  font-size: calc(32 * var(--px));
   font-weight: 650;
   letter-spacing: -0.015em;
   line-height: 1.12;
 }
 .st-join-copy span {
-  font-size: max(calc(22 * var(--fpx)), 14px);
+  font-size: calc(22 * var(--px));
   color: var(--muted);
   line-height: 1.3;
 }
 .st-join-url {
   margin-top: calc(10 * var(--px));
   font-family: inherit;
-  font-size: max(calc(23 * var(--fpx)), 14px);
+  font-size: calc(23 * var(--px));
   font-weight: 650;
   line-height: 1.25;
   color: var(--amber);
@@ -363,13 +386,14 @@
   display: flex;
   flex-direction: column;
   gap: calc(10 * var(--px));
+  padding-bottom: calc(14 * var(--px));
 }
 .st-count {
   display: flex;
   flex-wrap: wrap;
   align-items: baseline;
   gap: calc(6 * var(--px)) calc(22 * var(--px));
-  font-size: max(calc(34 * var(--fpx)), 15px);
+  font-size: calc(34 * var(--px));
   font-weight: 500;
   color: var(--soft);
 }
@@ -382,7 +406,7 @@
 .st-num {
   display: inline-block;
   min-width: 1.1ch;
-  font-size: max(calc(64 * var(--fpx)), 28px);
+  font-size: calc(64 * var(--px));
   font-weight: 700;
   letter-spacing: -0.03em;
   color: var(--fg);
@@ -394,11 +418,11 @@
   margin-left: calc(10 * var(--px));
 }
 .st-count-empty {
-  font-size: max(calc(28 * var(--fpx)), 14px);
+  font-size: calc(28 * var(--px));
   color: var(--muted);
 }
 .st-total {
-  font-size: max(calc(22 * var(--fpx)), 14px);
+  font-size: calc(22 * var(--px));
   color: var(--muted);
   letter-spacing: 0.02em;
 }
@@ -429,66 +453,10 @@
   border-radius: calc(16 * var(--px));
 }
 .stage .join-qr-url {
-  font-size: max(calc(19 * var(--fpx)), 12px);
+  font-size: calc(19 * var(--px));
   font-weight: 600;
   color: var(--soft);
   letter-spacing: 0.01em;
-}
-
-/* The QR tile scales with the stage, like every other size here, but never below 200 px: on a
-   1366x768 laptop or a 150%-scaled Windows screen the scaled size is ~140-150 px, too small for a
-   phone to scan from across a room. */
-.stage .join-qr {
-  width: max(calc(210 * var(--px)), 200px) !important;
-}
-.stage .join-qr-tile {
-  width: 100%;
-  height: auto;
-}
-
-/* Nothing said yet: the invitation sits in the middle of the screen, not on the floor. */
-.st-main:has(.st-empty) {
-  justify-content: center;
-}
-.st-main:has(.st-empty) .st-empty {
-  padding-bottom: 0;
-}
-
-/* Phones and narrow windows: the stage is meant for a projector, but it must still be readable
-   (and not a speck) when someone opens it on a small screen. Scale from a 840 px design width,
-   stack the two language columns and put the QR card above the audience counter. */
-@media (max-width: 760px) {
-  .stage {
-    --px: calc(100vw / 840);
-    padding: calc(28 * var(--px)) calc(32 * var(--px)) calc(32 * var(--px));
-    overflow-y: auto;
-    height: auto;
-    min-height: 100dvh;
-  }
-  .st-main {
-    padding-right: 0;
-    min-height: 40dvh;
-  }
-  .st-cols {
-    grid-template-columns: minmax(0, 1fr);
-    gap: calc(28 * var(--px));
-  }
-  .st-col + .st-col::before {
-    display: none;
-  }
-  .st-bottom {
-    grid-template-columns: minmax(0, 1fr);
-    gap: calc(28 * var(--px));
-  }
-  .stage .join-qr {
-    width: calc(190 * var(--px)) !important;
-  }
-  .st-join-copy {
-    max-width: none;
-  }
-  .st-count-part {
-    white-space: normal;
-  }
 }
 
 /* ---- reactions ---- */
@@ -557,23 +525,6 @@
   color: var(--fg);
 }
 
-/* Phones: see the note on the reaction layer. Placed after the base rules so it wins. */
-@media (max-width: 760px) {
-  /* Captions use the whole width here, so there is no free lane: the reactions float behind
-     the text (captions sit above them, dimmed emoji stay visible between the lines) and the
-     layer is wide enough that no emoji is cut off at its edge. */
-  .st-react-layer {
-    z-index: 0;
-    right: 0;
-    width: 62%;
-    opacity: 0.4;
-  }
-  .st-react-counters {
-    right: calc(32 * var(--px));
-    bottom: calc(32 * var(--px));
-  }
-}
-
 @keyframes st-in {
   from { opacity: 0; transform: translateY(calc(44 * var(--px))); }
 }
@@ -602,6 +553,216 @@
   100% { transform: translateY(calc(-60 * var(--px))) scale(0.96); opacity: 0; }
 }
 
+/* ---- speaker video above the captions (T-51) ----
+   A 16:9 box in its own grid row between the header and the captions. The row has no height
+   until a video has played, so a room without cameras looks exactly as before. The box is
+   centred in the free middle of the header band (the room name sits left, the language switch
+   right), so it costs only a little height and the giant captions keep the rest of the
+   screen at the same size as without video. */
+.stage {
+  --st-fade: 250ms;
+  --st-head: calc(48 * var(--px)); /* the header band the box rises into */
+  --st-vh: min(calc(296 * var(--px)), 31vh);
+}
+/* The QR tile scales with the screen like everything else (200 px at 1080p), so a 720p
+   projector keeps the same proportions and the captions keep their room. */
+.stage .st-join .join-qr {
+  width: calc(200 * var(--px)) !important;
+}
+.stage .st-join .join-qr-tile {
+  width: calc(200 * var(--px));
+  height: calc(200 * var(--px));
+}
+.stage:has(.st-video[data-shown="true"]) .st-main {
+  mask-image: linear-gradient(to bottom, transparent 0, #000 calc(40 * var(--px)));
+}
+.stage:has(.st-video[data-shown="true"]) .st-room {
+  max-width: calc(420 * var(--px));
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.stage .st-video {
+  position: relative;
+  justify-self: center;
+  z-index: 1;
+  height: var(--st-vh);
+  aspect-ratio: 16 / 9;
+  margin: calc(-1 * var(--st-head)) 0 calc(26 * var(--px));
+  border-radius: calc(22 * var(--px));
+  border: 1px solid var(--line);
+  background: #101113;
+  overflow: hidden;
+  isolation: isolate;
+  box-shadow:
+    0 calc(36 * var(--px)) calc(80 * var(--px)) calc(-34 * var(--px)) rgb(0 0 0 / 0.85),
+    0 0 0 1px rgb(255 255 255 / 0.03);
+  animation: st-vbox-in 360ms cubic-bezier(0.2, 0.7, 0.2, 1) both;
+}
+/* Loading out of sight: the first frame must play before the box takes any room. */
+.stage .st-video[data-shown="false"] {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 2px;
+  height: 2px;
+  margin: 0;
+  opacity: 0;
+  border: 0;
+  box-shadow: none;
+  pointer-events: none;
+  animation: none;
+}
+.stage .st-vlayer {
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  transition: opacity var(--st-fade) ease;
+}
+.stage .st-vlayer[data-role="front"] {
+  z-index: 2;
+  opacity: 1;
+}
+.stage .st-vlayer[data-role="leaving"] {
+  z-index: 1;
+  opacity: 1;
+}
+.stage .st-vlayer[data-role="leaving"][data-out="true"] {
+  z-index: 2;
+  opacity: 0;
+}
+.stage .st-vlayer[data-role="loading"] {
+  z-index: 3;
+}
+.stage .st-vvideo {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover; /* a 16:9 box filled edge to edge: no black bars on a projector */
+  background: #101113;
+}
+.stage .st-vshade {
+  position: absolute;
+  inset: 0;
+  background:
+    linear-gradient(to top, rgb(8 9 10 / 0.78) 0, rgb(8 9 10 / 0.35) 24%, transparent 46%),
+    radial-gradient(120% 100% at 50% 40%, transparent 62%, rgb(0 0 0 / 0.28));
+  pointer-events: none;
+}
+/* The ring in the speaker's tint, the same colour as their name in the captions. */
+.stage .st-vlayer::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  box-shadow:
+    inset 0 0 0 calc(4 * var(--px)) var(--tint, var(--amber)),
+    inset 0 0 calc(34 * var(--px)) color-mix(in srgb, var(--tint, var(--amber)) 30%, transparent);
+  pointer-events: none;
+}
+.stage .st-vlabel {
+  position: absolute;
+  left: calc(26 * var(--px));
+  bottom: calc(20 * var(--px));
+  right: calc(26 * var(--px));
+  display: flex;
+  align-items: center;
+  gap: calc(14 * var(--px));
+  min-width: 0;
+  color: var(--fg);
+}
+.stage .st-vname {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: calc(32 * var(--px));
+  font-weight: 650;
+  letter-spacing: -0.01em;
+  text-shadow: 0 1px calc(6 * var(--px)) rgb(0 0 0 / 0.7);
+}
+.stage .st-vlang {
+  flex-shrink: 0;
+  padding: calc(2 * var(--px)) calc(10 * var(--px));
+  border-radius: calc(8 * var(--px));
+  background: rgb(255 255 255 / 0.16);
+  font-size: calc(19 * var(--px));
+  font-weight: 700;
+  letter-spacing: 0.06em;
+}
+.stage .st-vlang:empty {
+  display: none;
+}
+.stage .st-vlive {
+  flex-shrink: 0;
+  width: calc(14 * var(--px));
+  height: calc(14 * var(--px));
+  border-radius: 999px;
+  background: var(--amber);
+  box-shadow: 0 0 calc(12 * var(--px)) rgb(242 170 60 / 0.8);
+  animation: st-blink 1.8s ease-in-out infinite;
+}
+@keyframes st-vbox-in {
+  from { opacity: 0; transform: translateY(calc(-10 * var(--px))) scale(0.97); }
+}
+/* A small projector (1280x720 and below): a smaller box, the captions keep their room. */
+@media (max-height: 699px) {
+  .stage {
+    --st-vh: min(30vh, 18rem);
+  }
+}
+
+/* ---- a phone or a narrow window (T-51) ----
+   The projector design is scaled by --px = width / 1920, which is far too small below 700 px.
+   Here the page scales from 760 px, the two languages stack, and the QR card (useless on the
+   device that shows it) gives way to the audience counter. */
+@media (max-width: 700px) {
+  .stage {
+    --px: calc(100vw / 760);
+    --st-vh: calc(220 * var(--px));
+    padding: calc(28 * var(--px)) calc(34 * var(--px)) calc(30 * var(--px));
+  }
+  .stage .st-main {
+    padding-right: 0;
+  }
+  .stage .st-cols {
+    grid-template-columns: minmax(0, 1fr);
+    gap: calc(22 * var(--px));
+  }
+  .stage .st-col + .st-col::before {
+    display: none;
+  }
+  .stage .st-join {
+    display: none;
+  }
+  .stage .st-bottom {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .stage .st-audience {
+    padding-bottom: 0;
+  }
+  .stage .st-count {
+    font-size: calc(30 * var(--px));
+  }
+  .stage .st-num {
+    font-size: calc(48 * var(--px));
+  }
+  .stage .st-video {
+    width: 100%;
+    height: auto;
+    aspect-ratio: 16 / 9;
+    --st-head: calc(0 * var(--px));
+    margin: calc(14 * var(--px)) 0;
+  }
+  .stage .st-room {
+    max-width: 40vw;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+}
+
 /* Reduced motion: lines appear in place, nothing slides, floats or pulses. */
 @media (prefers-reduced-motion: reduce) {
   .st-item,
@@ -614,9 +775,24 @@
   .st-text {
     transition: none;
   }
+  .stage .st-video,
+  .stage .st-vlive {
+    animation: none;
+  }
+  .stage .st-vlayer {
+    transition: none;
+  }
   .st-bars i {
     transform: scaleY(0.6);
   }
+}
+/* The same, when the page itself asks for it (data-reduced comes from the media query too). */
+.stage[data-reduced="true"] .st-vlayer {
+  transition: none;
+}
+.stage[data-reduced="true"] .st-video,
+.stage[data-reduced="true"] .st-vlive {
+  animation: none;
 }
 
 /* =====================================================================
@@ -1023,30 +1199,6 @@
   font-size: 2rem;
   line-height: 1;
   animation: ls-pop 900ms ease-out both;
-}
-
-/* Wide screens (a laptop or tablet opening the audience link): keep the reading column narrow
-   and centred instead of pinning captions to the left edge and spreading the emoji across 1400 px. */
-@media (min-width: 720px) {
-  .ls-bar {
-    padding-inline: max(18px, calc(50vw - 24rem));
-  }
-  .ls-scroll {
-    padding-inline: max(18px, calc(50vw - 24rem));
-  }
-  .ls-dock {
-    padding-inline: max(12px, calc(50vw - 24rem));
-  }
-  .ls-reactions {
-    max-width: 30rem;
-    margin-inline: auto;
-  }
-  .ls-cap-text {
-    font-size: 1.5rem;
-  }
-  .ls-cap[data-newest="true"] .ls-cap-text {
-    font-size: 2.25rem;
-  }
 }
 
 @keyframes ls-in {

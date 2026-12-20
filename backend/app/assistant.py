@@ -90,7 +90,7 @@ def _read_lines(entries: list[TranscriptEntry], language: str) -> list[str]:
 
 def _call_gemini(prompt: str, settings: Settings) -> str:
     """The only function that touches the network (shared with the end-of-meeting summary)."""
-    return summary._call_gemini(prompt, settings)
+    return summary._call_gemini(prompt, settings, summary.ANSWER_DEADLINE_S)
 
 
 def build_live_prompt(entries: list[TranscriptEntry], languages: list[str]) -> str:

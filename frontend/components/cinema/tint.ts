@@ -6,4 +6,6 @@ export const TINT_VAR: Record<SpeakerTint, string> = {
   sky: "var(--sky)",
   rose: "var(--rose)",
   sand: "var(--sand)",
+  mint: "var(--mint)",
+  lilac: "var(--lilac)",
 };

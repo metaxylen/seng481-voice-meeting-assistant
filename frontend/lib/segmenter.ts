@@ -6,6 +6,8 @@
  * Numbers (see docs/DESIGN.md section 8 for why):
  * - the first 300 ms measure the room noise; speech must rise above 2.5x that noise
  * - a segment ends after 800 ms below the threshold
+ *   (500 ms cut 24 of 24 test sentences at a natural mid-sentence pause; 800 ms cuts 14 of 24;
+ *   Whisper and Gemini are both much worse on half sentences)
  * - spoken audio shorter than 400 ms is dropped (a cough, a click)
  * - one segment never runs longer than 28 s, so with pre-roll it stays under the 30 s server limit
  */

@@ -6,7 +6,7 @@ from app.pipeline import process_utterance
 from app.protocol import UtteranceMessage
 from app.rooms import Room, RoomManager
 from app.services import Services
-from app.stt import MockTranscriber
+from app.stt import MockTranscriber, TranscriptResult
 from app.translate import MockTranslator
 
 
@@ -194,3 +194,27 @@ def test_timings_present():
     timings = other_msgs[0]["timings_ms"]
     assert set(timings) == {"stt", "translate", "total"}
     assert all(isinstance(timings[k], int) for k in timings)
+
+
+class FinalAwareTranscriber:
+    """Partials call `transcribe`; the final utterance must call `transcribe_final`."""
+
+    def __init__(self):
+        self.calls: list[str] = []
+
+    def transcribe(self, audio, mime_type, language):
+        self.calls.append("partial")
+        return TranscriptResult("partial text", language, 1.0)
+
+    def transcribe_final(self, audio, mime_type, language):
+        self.calls.append("final")
+        return TranscriptResult("final text", language, 1.0)
+
+
+def test_final_utterance_uses_transcribe_final():
+    room = Room("demo")
+    speaker, speaker_msgs = add(room, "Ayse", "tr")
+    stt = FinalAwareTranscriber()
+    run(room, speaker, make_msg(), make_services(transcriber=stt))
+    assert stt.calls == ["final"]
+    assert speaker_msgs[0]["text"] == "final text"

@@ -1,4 +1,4 @@
-﻿import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "vitest";
 import { buildInviteUrl, buildListenUrl, buildStageUrl, displayUrl, parseInviteRoom } from "./invite";
 
 describe("invite helpers", () => {

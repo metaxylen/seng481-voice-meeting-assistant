@@ -1,8 +1,9 @@
 "use client";
 
-import { useMemo, type CSSProperties, type ReactNode } from "react";
+import { createContext, useContext, useMemo, type CSSProperties, type ReactNode } from "react";
 import "@/app/analytics.css";
-import { SpeakerChip, speakerTint, TINT_TEXT, type SpeakerTint } from "@/components/SpeakerChip";
+import { assignTints, SpeakerChip, speakerTint, TINT_TEXT, type SpeakerTint } from "@/components/SpeakerChip";
+import { TINT_VAR } from "@/components/cinema/tint";
 import {
   clockParts,
   computeAnalytics,
@@ -17,14 +18,13 @@ import {
 import { languageLabel } from "@/lib/languages";
 import type { SubtitleLine } from "@/lib/roomState";
 
-const TINT_VAR: Record<SpeakerTint, string> = {
-  amber: "var(--amber)",
-  sky: "var(--sky)",
-  rose: "var(--rose)",
-  sand: "var(--sand)",
-};
+/** Each speaker's colour, different for everyone: shared by the donut, legend, names and pace strips. */
+const TintsContext = createContext<Map<string, SpeakerTint>>(new Map());
 
-const colourOf = (sp: { name: string; own: boolean }) => TINT_VAR[speakerTint(sp.name, sp.own)];
+function useTint() {
+  const tints = useContext(TintsContext);
+  return (sp: { name: string; own: boolean }): SpeakerTint => tints.get(sp.name) ?? speakerTint(sp.name, sp.own);
+}
 const langColour = (index: number) => `var(--an-lang-${Math.min(index, 3)})`;
 
 /** The first step number of the analytics: the recap's own sequence ends at 9. */
@@ -89,10 +89,10 @@ function Card({
 }
 
 function Who({ sp }: { sp: Pick<SpeakerTalk, "name" | "own"> }) {
-  const tint = speakerTint(sp.name, sp.own);
+  const tint = useTint()(sp);
   return (
     <span className="flex min-w-0 items-center gap-2.5">
-      <SpeakerChip name={sp.name} own={sp.own} size="sm" />
+      <SpeakerChip name={sp.name} own={sp.own} size="sm" tint={tint} />
       <span className={`truncate font-bold ${TINT_TEXT[tint]}`}>
         {sp.name}
         {sp.own ? " (you)" : ""}
@@ -107,6 +107,7 @@ const R = 80;
 const C = 2 * Math.PI * R;
 
 function Donut({ speakers, total, i }: { speakers: SpeakerTalk[]; total: number; i: number }) {
+  const tintOf = useTint();
   const gap = speakers.length > 1 ? 3 : 0;
   // Where each segment begins along the ring: the lengths of those before it.
   const starts = speakers.map((_, j) => speakers.slice(0, j).reduce((sum, s) => sum + s.share * C, 0));
@@ -126,7 +127,7 @@ function Donut({ speakers, total, i }: { speakers: SpeakerTalk[]; total: number;
               cy="100"
               r={R}
               fill="none"
-              stroke={colourOf(sp)}
+              stroke={TINT_VAR[tintOf(sp)]}
               strokeWidth="24"
               strokeDasharray={`${visible} ${C - visible}`}
               strokeDashoffset={offset}
@@ -146,6 +147,7 @@ function Donut({ speakers, total, i }: { speakers: SpeakerTalk[]; total: number;
 }
 
 function TalkTime({ a, i }: { a: Analytics; i: number }) {
+  const tintOf = useTint();
   const pct = percentages(a.speakers.map((s) => s.share));
   return (
     <Card i={i} label="Talk time" aside="estimated from words" className="sm:col-span-2 lg:col-span-5">
@@ -156,7 +158,7 @@ function TalkTime({ a, i }: { a: Analytics; i: number }) {
             <span
               aria-hidden="true"
               className="size-3 shrink-0 rounded-[3px]"
-              style={{ background: colourOf(sp) }}
+              style={{ background: TINT_VAR[tintOf(sp)] }}
             />
             <Who sp={sp} />
             <span className="ml-auto flex shrink-0 items-baseline gap-3 tabular-nums">
@@ -178,6 +180,7 @@ const PLOT_COLS = "grid grid-cols-[4.5rem_minmax(0,1fr)] gap-x-3 sm:grid-cols-[6
 const PLOT_ROWS = "grid-rows-[minmax(11rem,1fr)_auto_auto]";
 
 function Pace({ a, i }: { a: Analytics; i: number }) {
+  const tintOf = useTint();
   const { pace, durationSec } = a;
   const shape = useMemo(() => paceShape(pace, durationSec), [pace, durationSec]);
   const short = durationSec < 30;
@@ -243,7 +246,7 @@ function Pace({ a, i }: { a: Analytics; i: number }) {
           <div className="col-span-2 mt-7 flex flex-col gap-2" aria-hidden="true">
             {a.speakers.map((sp, j) => (
               <div key={sp.name} className={`${PLOT_COLS} items-center`}>
-                <span className={`truncate text-right text-xs font-bold ${TINT_TEXT[speakerTint(sp.name, sp.own)]}`}>
+                <span className={`truncate text-right text-xs font-bold ${TINT_TEXT[tintOf(sp)]}`}>
                   {sp.name}
                 </span>
                 <span className="an-reveal relative block h-3.5 rounded-full bg-raised" style={vars({ "--i": i + j * 0.2 })}>
@@ -257,7 +260,7 @@ function Pace({ a, i }: { a: Analytics; i: number }) {
                         style={{
                           left: `${Math.min(left, 99)}%`,
                           width: `${Math.max(width, 0.8)}%`,
-                          background: colourOf(sp),
+                          background: TINT_VAR[tintOf(sp)],
                         }}
                       />
                     );
@@ -408,9 +411,11 @@ function Latency({ a, i }: { a: Analytics; i: number }) {
 
 export function MeetingAnalytics({ lines, className = "" }: { lines: SubtitleLine[]; className?: string }) {
   const a = useMemo(() => computeAnalytics(lines), [lines]);
+  const tints = useMemo(() => assignTints(a?.speakers ?? []), [a]);
   if (!a) return null;
   const i = FIRST_STEP;
   return (
+    <TintsContext.Provider value={tints}>
     <section aria-labelledby="analytics-title" className={`an flex flex-col gap-6 ${className}`}>
       <div className="flex flex-wrap items-baseline justify-between gap-x-6 gap-y-1 border-b border-line pb-3">
         <h2 id="analytics-title" className="font-display text-sm font-semibold uppercase tracking-[0.16em] text-muted">
@@ -427,5 +432,6 @@ export function MeetingAnalytics({ lines, className = "" }: { lines: SubtitleLin
         <Latency a={a} i={i + 6} />
       </div>
     </section>
+    </TintsContext.Provider>
   );
 }

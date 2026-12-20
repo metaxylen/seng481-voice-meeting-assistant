@@ -22,7 +22,19 @@ const TICK_MS = 50;
  */
 const ROTATE_MS = 500;
 
-type Take = { recorder: MediaRecorder; chunks: Blob[]; startedAt: number; dropped: boolean };
+type Take = {
+  recorder: MediaRecorder;
+  chunks: Blob[];
+  startedAt: number;
+  dropped: boolean;
+  /** Set when a partial is wanted: the next `dataavailable` is the audio so far. */
+  wantPartial?: boolean;
+};
+
+/** A partial is sent about this often while a sentence is spoken (live partial captions). */
+export const PARTIAL_EVERY_MS = 1000;
+/** No partials past this: the server drops longer audio, and a long clip costs too much CPU. */
+export const PARTIAL_UNTIL_MS = 14_000;
 
 const noopSubscribe = () => () => {};
 const audioContextClass = (): typeof AudioContext | undefined =>
@@ -53,17 +65,33 @@ export type HandsFreeMic = {
    * zero until `resume()` runs from a user gesture.
    */
   suspended: boolean;
+  /** The open microphone stream while listening (live voice sends its track), else null. */
+  stream: MediaStream | null;
   resume(): void;
   toggle(): void;
   /** Calls `fn` with the current level (0 to 1) every tick; returns the unsubscribe function. */
   subscribeLevel(fn: (level: number) => void): () => void;
 };
 
+/** Speech-friendly capture: no echo of the other people's voices coming from the speakers. */
+export function micConstraints(deviceId?: string): MediaTrackConstraints {
+  return {
+    ...(deviceId ? { deviceId: { exact: deviceId } } : {}),
+    echoCancellation: true,
+    noiseSuppression: true,
+    autoGainControl: true,
+  };
+}
+
 export function useHandsFreeMic(
   onSegment: (audio: RecordedAudio) => Promise<void> | void,
   disabled: boolean,
   /** `deviceId`: a specific microphone (the ready screen's picker); default: the system one. */
-  options: { deviceId?: string } = {},
+  options: {
+    deviceId?: string;
+    /** Audio so far of the sentence being spoken, about once a second (live partial captions). */
+    onPartial?: (audio: RecordedAudio) => Promise<void> | void;
+  } = {},
 ): HandsFreeMic {
   const analysable = useSyncExternalStore(noopSubscribe, canAnalyse, () => true);
   const [phase, setPhase] = useState<MicPhase>("off");
@@ -71,6 +99,7 @@ export function useHandsFreeMic(
   const [pending, setPending] = useState(0);
   const [failure, setFailure] = useState<string | null>(null);
   const [suspended, setSuspended] = useState(false);
+  const [micStream, setMicStream] = useState<MediaStream | null>(null);
   const ctxRef = useRef<AudioContext | null>(null);
   const deviceIdRef = useRef(options.deviceId);
   useEffect(() => {
@@ -78,8 +107,10 @@ export function useHandsFreeMic(
   });
 
   const onSegmentRef = useRef(onSegment);
+  const onPartialRef = useRef(options.onPartial);
   useEffect(() => {
     onSegmentRef.current = onSegment;
+    onPartialRef.current = options.onPartial;
   });
   const listenersRef = useRef(new Set<(level: number) => void>());
   const stopRef = useRef<(() => void) | null>(null);
@@ -114,9 +145,7 @@ export function useHandsFreeMic(
     let stream: MediaStream;
     try {
       const deviceId = deviceIdRef.current;
-      stream = await navigator.mediaDevices.getUserMedia({
-        audio: deviceId ? { deviceId: { exact: deviceId } } : true,
-      });
+      stream = await navigator.mediaDevices.getUserMedia({ audio: micConstraints(deviceId) });
     } catch (err) {
       startingRef.current = false;
       setFailure(err instanceof DOMException ? err.name : "NotAllowedError");
@@ -145,6 +174,8 @@ export function useHandsFreeMic(
     let takes: Take[] = []; // idle: the newest two; speaking: the one being kept
     let rotatedAt = 0;
     let segmentTake: Take | null = null;
+    let utteranceId = ""; // shared by the partials and the final of one sentence
+    let lastPartialAt = 0;
 
     const spawn = (): Take | null => {
       try {
@@ -152,6 +183,18 @@ export function useHandsFreeMic(
         const take: Take = { recorder, chunks: [], startedAt: Date.now(), dropped: false };
         recorder.ondataavailable = (e) => {
           if (e.data.size > 0) take.chunks.push(e.data);
+          if (take.wantPartial) {
+            // `requestData()` cuts a chunk without stopping: the chunks so far are the audio so far
+            take.wantPartial = false;
+            if (take.dropped || take.chunks.length === 0 || segmentTake !== take) return;
+            const type = recorder.mimeType || mimeType;
+            void onPartialRef.current?.({
+              blob: new Blob(take.chunks, { type }),
+              mimeType: type,
+              durationMs: Date.now() - take.startedAt,
+              utteranceId,
+            });
+          }
         };
         recorder.start(); // no timeslice: one complete blob per segment
         return take;
@@ -164,11 +207,12 @@ export function useHandsFreeMic(
       if (take.recorder.state !== "inactive") take.recorder.stop();
     };
     const finishTake = (take: Take) => {
+      const id = utteranceId;
       const durationMs = Date.now() - take.startedAt;
       const send = () => {
         if (take.dropped || take.chunks.length === 0) return;
         const type = take.recorder.mimeType || mimeType;
-        deliver({ blob: new Blob(take.chunks, { type }), mimeType: type, durationMs });
+        deliver({ blob: new Blob(take.chunks, { type }), mimeType: type, durationMs, utteranceId: id });
       };
       if (take.recorder.state === "inactive") send();
       else {
@@ -194,6 +238,8 @@ export function useHandsFreeMic(
       if (event?.type === "start") {
         // keep the oldest recorder (the longest pre-roll), drop the rest
         segmentTake = takes[0] ?? null;
+        utteranceId = crypto.randomUUID();
+        lastPartialAt = now;
         takes.slice(1).forEach(drop);
         takes = [];
         setSpeaking(true);
@@ -206,7 +252,20 @@ export function useHandsFreeMic(
           else drop(take);
         }
         restartRotation();
-      } else if (segmenter.state() !== "speaking" && now - rotatedAt >= ROTATE_MS) {
+      } else if (segmenter.state() === "speaking") {
+        const take = segmentTake;
+        if (
+          take &&
+          onPartialRef.current &&
+          take.recorder.state === "recording" &&
+          now - lastPartialAt >= PARTIAL_EVERY_MS &&
+          Date.now() - take.startedAt < PARTIAL_UNTIL_MS
+        ) {
+          lastPartialAt = now;
+          take.wantPartial = true;
+          take.recorder.requestData();
+        }
+      } else if (now - rotatedAt >= ROTATE_MS) {
         const t = spawn();
         if (t) takes.push(t);
         while (takes.length > 2) drop(takes.shift()!);
@@ -215,8 +274,10 @@ export function useHandsFreeMic(
     };
     const timer = setInterval(tick, TICK_MS);
 
+    setMicStream(stream);
     setPhase("listening");
     stopRef.current = () => {
+      setMicStream(null);
       clearInterval(timer);
       const event = segmenter.flush(performance.now());
       if (segmentTake) {
@@ -295,6 +356,7 @@ export function useHandsFreeMic(
     manual: !analysable,
     failure,
     suspended,
+    stream: analysable ? micStream : null,
     resume,
     toggle,
     subscribeLevel,

@@ -16,7 +16,7 @@
   muted text    --muted      #a6a29a    7.1:1 (5.7:1 on --raised), names, times, hints
   accent        --amber      #f2aa3c    9.1:1; text on an amber fill uses --page (9.1:1)
   danger        --danger     #f2796c    6.6:1, errors and ending the meeting
-  speaker tints --sky #88c4e6, --rose #efa3b7, --sand #d6c18e (all above 9:1): initials only
+  speaker tints --sky #88c4e6, --rose #efa3b7, --sand #d6c18e, --mint #8fd6a8, --lilac #b9a8f0 (all above 9:1): initials only
 
   Type: --font-display (Barlow Semi Condensed, the narrow face of signs and caption bars) for
         headings and the room name; --font-sans (Atkinson Hyperlegible, drawn for low vision)
@@ -35,6 +35,8 @@
   --sky: #88c4e6;
   --rose: #efa3b7;
   --sand: #d6c18e;
+  --mint: #8fd6a8;
+  --lilac: #b9a8f0;
   color-scheme: dark;
 }
 
@@ -51,6 +53,8 @@
   --color-sky: var(--sky);
   --color-rose: var(--rose);
   --color-sand: var(--sand);
+  --color-mint: var(--mint);
+  --color-lilac: var(--lilac);
   --font-sans: var(--font-atkinson), ui-sans-serif, system-ui, sans-serif;
   --font-display: var(--font-barlow), "Arial Narrow", ui-sans-serif, system-ui, sans-serif;
 }
@@ -421,53 +425,4 @@ article[tabindex="-1"]:focus-visible {
 /* The recap title takes focus when the meeting ends; it is not a control, so no ring. */
 h1[tabindex="-1"]:focus-visible {
   outline: none;
-}
-
-/* Full-page loading state (PageLoading): centred, calm, same amber bars as the stage. */
-.page-loading {
-  display: flex;
-  flex: 1;
-  min-height: 100dvh;
-  align-items: center;
-  justify-content: center;
-  padding: 1.5rem;
-  background: radial-gradient(40% 30% at 50% 45%, rgb(242 170 60 / 0.08), transparent 70%);
-}
-.page-loading-card {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 1.1rem;
-}
-.page-loading-bars {
-  display: flex;
-  align-items: center;
-  gap: 5px;
-  height: 28px;
-}
-.page-loading-bars i {
-  display: block;
-  width: 5px;
-  height: 100%;
-  border-radius: 3px;
-  background: var(--amber);
-  animation: page-loading-bar 1.15s ease-in-out infinite;
-}
-.page-loading-bars i:nth-child(2) { animation-delay: -0.9s; }
-.page-loading-bars i:nth-child(3) { animation-delay: -0.6s; }
-.page-loading-bars i:nth-child(4) { animation-delay: -0.3s; }
-.page-loading-bars i:nth-child(5) { animation-delay: -0.75s; }
-.page-loading-text {
-  color: var(--muted);
-  font-size: 1rem;
-}
-@keyframes page-loading-bar {
-  0%, 100% { transform: scaleY(0.25); }
-  50% { transform: scaleY(1); }
-}
-@media (prefers-reduced-motion: reduce) {
-  .page-loading-bars i {
-    animation: none;
-    transform: scaleY(0.6);
-  }
 }

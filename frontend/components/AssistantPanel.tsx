@@ -5,12 +5,17 @@ import { KindIcon } from "@/components/Highlights";
 import { AssistantIcon, CloseIcon, SendIcon } from "@/components/cinema/icons";
 import {
   assistantNotice,
+  CARD_ROOM_QUERY,
+  cardMaxHeight,
   cleanQuestion,
   MAX_QUESTION_CHARS,
   ownerLabel,
   presetQuestions,
+  questionStatus,
+  stillThinking,
+  TIMEOUT_NOTICE,
+  trackAsked,
   updatedAgo,
-  waitingForAnswer,
   type AssistantState,
 } from "@/lib/assistant";
 
@@ -22,9 +27,15 @@ import {
     up", "What are the action items?", "Was my name mentioned?") and keep earlier answers in the
     panel; "Ask the meeting" below works the same way.
   The notes arrive in the reader's own language, at most every 30 s (the backend's rate limit).
+  From 1024 px wide the same content is a card that stays in the bottom-right corner (mode "card"),
+  collapsible to a pill; below that it is the drawer. The component stays mounted in every mode so
+  the "asked at" bookkeeping for the 15 s answer timeout survives opening and closing.
 */
 
 const UPDATE_TICK_MS = 10_000;
+const THINKING_TICK_MS = 1_000;
+
+export type AssistantMode = "drawer" | "card" | "pill" | "hidden";
 
 const sectionTitle = "font-display text-xs font-semibold uppercase tracking-[0.16em] text-muted";
 
@@ -33,9 +44,10 @@ export function AssistantPanel({
   selfName,
   canAsk,
   onAsk,
-  draft,
-  onDraft,
   onClose,
+  mode,
+  fresh = false,
+  onExpand,
 }: {
   assistant: AssistantState;
   selfName?: string;
@@ -43,18 +55,27 @@ export function AssistantPanel({
   canAsk: boolean;
   /** Sends the question; false when it could not be sent. */
   onAsk: (question: string) => boolean;
-  /** The unsent question, kept by the room so closing the panel does not lose it. */
-  draft: string;
-  onDraft: (text: string) => void;
+  /** Closes the drawer, or collapses the card to its pill. */
   onClose: () => void;
+  mode: AssistantMode;
+  /** New notes arrived while the card is a pill. */
+  fresh?: boolean;
+  /** The pill was pressed. */
+  onExpand?: () => void;
 }) {
-  const setDraft = onDraft;
+  const drawer = mode === "drawer";
+  const [draft, setDraft] = useState("");
   const [now, setNow] = useState(() => Date.now());
   const closeButton = useRef<HTMLButtonElement>(null);
+  const card = useRef<HTMLElement>(null);
   const thread = useRef<HTMLDivElement>(null);
   const notes = assistant.notes;
   const notice = assistantNotice(assistant);
-  const waiting = waitingForAnswer(assistant);
+  const [seen, setSeen] = useState<Record<string, number>>({});
+  // Adjusted during render (not in an effect): remembers when each question was first shown.
+  const nextSeen = trackAsked(seen, assistant.questions, now);
+  if (nextSeen !== seen) setSeen(nextSeen);
+  const waiting = stillThinking(assistant.questions, seen, now);
   const off = assistant.available === false;
 
   // The latest onClose, so a room re-render (a new caption) does not re-run the focus effect
@@ -66,6 +87,7 @@ export function AssistantPanel({
 
   // Focus moves in on open and back on close; Escape closes (like the transcript drawer).
   useEffect(() => {
+    if (!drawer) return;
     const before = document.activeElement as HTMLElement | null;
     closeButton.current?.focus();
     function onKey(e: KeyboardEvent) {
@@ -76,17 +98,72 @@ export function AssistantPanel({
       window.removeEventListener("keydown", onKey);
       before?.focus?.();
     };
-  }, []);
+  }, [drawer]);
+
+  // Beside the captions and dock (>= 1280 px) the card keeps its top below the camera tiles and avatars
+  // that share its columns; its notes area scrolls instead.
+  const floating = mode === "card";
+  useEffect(() => {
+    const el = card.current;
+    const room = el?.closest(".cinema");
+    if (!floating || !el || !room) return;
+    let frame: ReturnType<typeof setTimeout> | undefined;
+    const sizes = new ResizeObserver(() => schedule());
+    function fit() {
+      frame = undefined;
+      if (!el || !room) return;
+      if (!window.matchMedia(CARD_ROOM_QUERY).matches) {
+        el.style.maxHeight = "";
+        return;
+      }
+      const box = el.getBoundingClientRect();
+      const obstacles = [...room.querySelectorAll(".vgrid-wrap, .vtile, section[aria-label='People'] > *")];
+      obstacles.forEach((n) => sizes.observe(n)); // re-fit when a tile's size settles (observing twice is a no-op)
+      const bottoms = obstacles
+        .filter((n) => !n.classList.contains("vgrid-wrap"))
+        .map((n) => n.getBoundingClientRect())
+        .filter((r) => r.width > 0 && r.left < box.right && r.right > box.left)
+        .map((r) => r.bottom);
+      const max = cardMaxHeight(window.innerHeight, bottoms);
+      const next = max === null ? "" : `${max}px`;
+      if (next === el.style.maxHeight) return;
+      el.style.maxHeight = next;
+      // Tiles keep resizing for a moment after a resize: look once more until the height holds.
+      setTimeout(schedule, 250);
+    }
+    function schedule() {
+      frame ??= setTimeout(fit, 30);
+    }
+    schedule();
+    window.addEventListener("resize", schedule);
+    sizes.observe(room);
+    const watcher = new MutationObserver(schedule);
+    watcher.observe(room, { childList: true, subtree: true, attributes: true, attributeFilter: ["data-hero", "data-count"] });
+    return () => {
+      window.removeEventListener("resize", schedule);
+      watcher.disconnect();
+      sizes.disconnect();
+      clearTimeout(frame);
+    };
+  }, [floating]);
 
   // "updated 40 s ago" stays true while the panel is open.
+  // While a question is on its way the clock ticks every second so the 15 s timeout shows on time.
+  const pending = assistant.questions.some((q) => q.answer === null);
   useEffect(() => {
-    const id = setInterval(() => setNow(Date.now()), UPDATE_TICK_MS);
+    if (mode === "hidden") return;
+    const id = setInterval(() => setNow(Date.now()), pending ? THINKING_TICK_MS : UPDATE_TICK_MS);
     return () => clearInterval(id);
-  }, []);
+  }, [pending, mode]);
 
   // A new question or answer scrolls into view.
   const answered = assistant.questions.filter((q) => q.answer !== null).length;
+  // Not on first show: the card opens at the top, where the live notes are.
+  const lastCount = useRef(assistant.questions.length + answered);
   useEffect(() => {
+    const count = assistant.questions.length + answered;
+    if (count === lastCount.current) return;
+    lastCount.current = count;
     const el = thread.current;
     if (el) el.scrollTop = el.scrollHeight;
   }, [assistant.questions.length, answered]);
@@ -104,15 +181,27 @@ export function AssistantPanel({
 
   const tooLong = draft.length > MAX_QUESTION_CHARS;
 
-  return (
-    <div className="fixed inset-0 z-40 flex justify-end lg:static lg:inset-auto lg:z-auto lg:h-full lg:w-[28rem] lg:flex-none xl:w-[30rem]">
-      <div aria-hidden="true" onClick={onClose} className="backdrop-in absolute inset-0 bg-black/55 sm:bg-black/40 lg:hidden" />
-      <aside
-        role="dialog"
-        aria-label="AI assistant"
-        className="panel-right glass relative flex h-full w-full flex-col bg-[#131417]/92 sm:max-w-[26rem] sm:border-y-0 sm:border-r-0 lg:max-w-none max-sm:mt-12 max-sm:h-[calc(100%-3rem)] max-sm:rounded-t-3xl"
+  if (mode === "hidden") return null;
+
+  if (mode === "pill") {
+    return (
+      <button
+        type="button"
+        onClick={onExpand}
+        aria-label={fresh ? "Show AI notes (new notes)" : "Show AI notes"}
+        title="AI notes (A)"
+        className="assistant-pill glass dock fixed bottom-6 right-4 z-20 flex min-h-11 items-center gap-2 rounded-full px-4 text-base font-bold text-soft transition-colors hover:bg-white/12 hover:text-fg"
       >
-        <header className="flex items-center gap-3 px-5 pb-3 pt-4">
+        <AssistantIcon className="size-5 text-amber" />
+        AI notes
+        {fresh ? <span aria-hidden="true" className="live-dot size-2.5 rounded-full bg-amber" /> : null}
+      </button>
+    );
+  }
+
+  const panel = (
+    <>
+        <header className={"flex items-center gap-3 pb-3 " + (drawer ? "px-5 pt-4" : "px-4 pt-3.5")}>
           <span className="flex size-9 items-center justify-center rounded-full bg-amber/12 text-amber">
             <AssistantIcon className="size-5" />
           </span>
@@ -126,41 +215,42 @@ export function AssistantPanel({
             ref={closeButton}
             type="button"
             onClick={onClose}
-            aria-label="Close AI assistant"
+            aria-label={drawer ? "Close AI assistant" : "Minimise AI notes"}
+            title={drawer ? undefined : "Minimise (A)"}
             className="ml-auto flex size-11 items-center justify-center rounded-full text-soft transition-colors hover:bg-white/10 hover:text-fg"
           >
-            <CloseIcon />
+            {drawer ? (
+              <CloseIcon />
+            ) : (
+              <svg aria-hidden="true" viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="size-5">
+                <path d="m5 7.5 5 5 5-5" />
+              </svg>
+            )}
           </button>
         </header>
 
         <div
           ref={thread}
-          className="stage-scroll flex min-h-0 flex-1 flex-col gap-6 overflow-y-auto overscroll-contain px-5 pb-4"
+          className={
+            "stage-scroll flex min-h-0 flex-1 flex-col gap-6 overflow-y-auto overscroll-contain pb-4 " +
+            (drawer ? "px-5" : "px-4")
+          }
         >
           {notice ? (
-            <div
+            <p
               role="status"
               className={
-                "flex flex-col items-center gap-3 rounded-2xl px-6 py-8 text-center " +
-                (off ? "my-auto" : "border border-white/10 bg-white/[0.03]")
+                "rounded-xl border border-dashed px-4 py-4 text-base leading-relaxed " +
+                (off ? "border-white/20 text-soft" : "border-white/15 text-muted")
               }
             >
-              <span
-                aria-hidden="true"
-                className={
-                  "flex size-12 items-center justify-center rounded-full " +
-                  (off ? "bg-white/8 text-muted" : "bg-amber/12 text-amber")
-                }
-              >
-                {off ? <AssistantIcon className="size-6" /> : <span className="live-dot size-3 rounded-full bg-amber" />}
-              </span>
-              <p className={"text-lg font-bold leading-snug " + (off ? "text-fg" : "text-soft")}>{notice}</p>
+              {notice}
               {off ? (
-                <p className="max-w-xs text-base leading-snug text-muted">
+                <span className="mt-1 block text-sm text-muted">
                   Captions, translation and the end-of-meeting summary still work.
-                </p>
+                </span>
               ) : null}
-            </div>
+            </p>
           ) : null}
 
           {notes ? (
@@ -248,15 +338,21 @@ export function AssistantPanel({
               </h3>
               {assistant.questions.length > 0 ? (
                 <ul role="log" aria-label="Questions and answers" className="flex flex-col gap-3">
-                  {assistant.questions.map((q) => (
+                  {assistant.questions.map((q) => {
+                    const status = questionStatus(q, seen, now);
+                    return (
                     <li key={q.id} className="flex flex-col gap-1.5">
                       <p className="self-end rounded-2xl rounded-br-md bg-white/10 px-3.5 py-2 text-base text-fg [overflow-wrap:anywhere]">
                         {q.question}
                       </p>
-                      {q.answer === null ? (
+                      {status === "thinking" ? (
                         <p className="flex items-center gap-2 text-base text-muted">
                           <span aria-hidden="true" className="live-dot size-2 rounded-full bg-amber" />
                           Thinking…
+                        </p>
+                      ) : status === "timeout" ? (
+                        <p role="status" className="rounded-2xl rounded-bl-md border border-dashed border-white/20 px-3.5 py-2 text-base text-soft">
+                          {TIMEOUT_NOTICE}
                         </p>
                       ) : (
                         <p className="hl-in rounded-2xl rounded-bl-md border border-line bg-page/70 px-3.5 py-2 text-base leading-snug text-fg [overflow-wrap:anywhere]">
@@ -264,7 +360,8 @@ export function AssistantPanel({
                         </p>
                       )}
                     </li>
-                  ))}
+                    );
+                  })}
                 </ul>
               ) : (
                 <div className="flex flex-wrap gap-2">
@@ -274,7 +371,11 @@ export function AssistantPanel({
                       type="button"
                       disabled={!canAsk || waiting}
                       onClick={() => ask(preset)}
-                      className="min-h-11 rounded-full border border-white/15 px-4 text-base font-bold text-soft transition-colors hover:border-white/35 hover:text-fg disabled:opacity-40"
+                      className={
+                        "rounded-full border border-white/15 font-bold " +
+                        (drawer ? "min-h-11 px-4 text-base" : "min-h-9 px-3 text-sm") +
+                        " text-soft transition-colors hover:border-white/35 hover:text-fg disabled:opacity-40"
+                      }
                     >
                       {preset}
                     </button>
@@ -288,7 +389,10 @@ export function AssistantPanel({
         {!off ? (
           <form
             onSubmit={onSubmit}
-            className="flex flex-col gap-1 border-t border-white/10 px-4 pb-[max(1rem,env(safe-area-inset-bottom))] pt-3"
+            className={
+              "flex flex-col gap-1 border-t border-white/10 px-4 pt-3 " +
+              (drawer ? "pb-[max(1rem,env(safe-area-inset-bottom))]" : "pb-3")
+            }
           >
             <label className="flex min-h-12 items-center gap-2 rounded-full bg-white/6 pl-4 pr-1.5 focus-within:ring-2 focus-within:ring-amber">
               <span className="sr-only">Ask the meeting</span>
@@ -310,7 +414,7 @@ export function AssistantPanel({
                 <SendIcon />
               </button>
             </label>
-            <p className="px-4 text-sm text-muted" aria-live="polite">
+            <p className={"px-4 text-sm text-muted" + (drawer || tooLong || waiting ? "" : " sr-only")} aria-live="polite">
               {tooLong
                 ? `Keep it under ${MAX_QUESTION_CHARS} characters.`
                 : waiting
@@ -319,6 +423,30 @@ export function AssistantPanel({
             </p>
           </form>
         ) : null}
+    </>
+  );
+
+  if (!drawer) {
+    return (
+      <aside
+        ref={card}
+        aria-label="AI assistant"
+        className="assistant-card glass dock fixed bottom-6 right-4 z-20 flex flex-col overflow-hidden rounded-3xl bg-[#131417]/88"
+      >
+        {panel}
+      </aside>
+    );
+  }
+
+  return (
+    <div className="fixed inset-0 z-40 flex justify-end">
+      <div aria-hidden="true" onClick={onClose} className="backdrop-in absolute inset-0 bg-black/55 sm:bg-black/40" />
+      <aside
+        role="dialog"
+        aria-label="AI assistant"
+        className="panel-right glass relative flex h-full w-full flex-col bg-[#131417]/92 sm:max-w-[26rem] sm:border-y-0 sm:border-r-0 lg:max-w-[30rem] max-sm:mt-12 max-sm:h-[calc(100%-3rem)] max-sm:rounded-t-3xl"
+      >
+        {panel}
       </aside>
     </div>
   );

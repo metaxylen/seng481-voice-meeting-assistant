@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, type CSSProperties } from "react";
 import { initials, speakerTint } from "@/components/SpeakerChip";
+import { MicBadge, micBadgeState } from "@/components/cinema/MicBadge";
 import { TINT_VAR } from "@/components/cinema/tint";
 import { languageLabel } from "@/lib/languages";
 import { pickVisiblePeople } from "@/lib/people";
@@ -20,34 +21,21 @@ export function PeopleRow({
   selfId,
   speakingIds,
   subscribeLevel,
+  mics = {},
 }: {
   participants: ParticipantInfo[];
   selfId?: string | null;
   speakingIds: ReadonlySet<string>;
   subscribeLevel?: (fn: (level: number) => void) => () => void;
+  /** Mic state by participant id; a missing id is unknown (no badge). */
+  mics?: Readonly<Record<string, boolean>>;
 }) {
   const { shown, hidden } = pickVisiblePeople(participants, speakingIds, selfId, MAX_SHOWN);
   const talking = participants.filter((p) => speakingIds.has(p.participant_id));
-  const strip = useRef<HTMLUListElement>(null);
-  const talkingKey = talking.map((p) => p.participant_id).join(",");
-
-  // The strip scrolls sideways when the room has more people than fit; bring a talking card
-  // into view so the speaker highlight is never off screen.
-  useEffect(() => {
-    const list = strip.current;
-    const card = list?.querySelector<HTMLElement>('[data-speaking="true"]');
-    if (!list || !card) return;
-    const left = card.offsetLeft - list.offsetLeft;
-    const right = left + card.offsetWidth;
-    const pad = 16;
-    if (left - pad < list.scrollLeft) list.scrollTo({ left: left - pad, behavior: "smooth" });
-    else if (right + pad > list.scrollLeft + list.clientWidth)
-      list.scrollTo({ left: right + pad - list.clientWidth, behavior: "smooth" });
-  }, [talkingKey]);
 
   return (
     <div>
-      <ul ref={strip} aria-label="People in the room" className="people-strip">
+      <ul aria-label="People in the room" className="flex items-start justify-center gap-0.5 sm:gap-2">
         {shown.map((p, i) => (
           <Person
             key={p.participant_id}
@@ -55,11 +43,12 @@ export function PeopleRow({
             index={i}
             self={p.participant_id === selfId}
             speaking={speakingIds.has(p.participant_id)}
+            mic={mics[p.participant_id] ?? null}
             subscribeLevel={p.participant_id === selfId ? subscribeLevel : undefined}
           />
         ))}
         {hidden > 0 ? (
-          <li className="people-more">
+          <li className="flex h-11 w-11 items-center justify-center self-start rounded-full border border-white/15 font-display text-sm font-semibold text-soft sm:h-[3.75rem] sm:w-[3.75rem]">
             +{hidden}
             <span className="sr-only"> more people</span>
           </li>
@@ -77,16 +66,19 @@ function Person({
   index,
   self,
   speaking,
+  mic,
   subscribeLevel,
 }: {
   person: ParticipantInfo;
   index: number;
   self: boolean;
   speaking: boolean;
+  mic: boolean | null;
   subscribeLevel?: (fn: (level: number) => void) => () => void;
 }) {
   const glow = useRef<HTMLSpanElement>(null);
   const tint = speakerTint(person.name, self);
+  const micState = micBadgeState(mic, speaking);
 
   // Your own ring: the level goes straight to the style, no render per tick.
   useEffect(() => {
@@ -110,11 +102,11 @@ function Person({
         <span ref={glow} className="p-glow" />
         <span className="p-line" />
         <span className="avatar">{initials(person.name) || "?"}</span>
-        <span className="p-eq" aria-hidden="true">
-          <i />
-          <i />
-          <i />
-        </span>
+        {micState ? (
+          <span className="p-mic">
+            <MicBadge state={micState} compact />
+          </span>
+        ) : null}
       </span>
       <span className="person-name">
         {self ? "You" : person.name}

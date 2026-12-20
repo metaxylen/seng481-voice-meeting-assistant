@@ -1,0 +1,234 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Voice Translation Meeting Assistant — SENG 481, Team 25</title>
+<link rel="stylesheet" href="deck.css">
+</head>
+<body>
+<canvas id="bg" aria-hidden="true"></canvas>
+<div id="hint">← → or Space · N notes · F full screen</div>
+<div id="hud"></div>
+<div id="viewport">
+<div id="stage">
+<div id="rig">
+
+<!-- 1 · COVER -->
+<section class="slide cover" data-title="Cover">
+  <div class="eyebrow">SENG 481 · Team 25 · Topic P01</div>
+  <h1>Everyone speaks<br><em>their own language.</em><br>Everyone reads theirs.</h1>
+  <div class="who">
+    <span class="chip">Semiha Çıtırkı</span><span class="chip">Serenay Kumandaveren</span><span class="chip">Zerda Güngör</span>
+    <span class="chip">Alparslan Kılınç</span><span class="chip">Doruk Bayram Kılıç</span><span class="chip">Yiğit Burak Çetin</span>
+  </div>
+  <div class="course">Voice Translation Meeting Assistant · Introduction to Generative AI</div>
+  <aside class="notes">Open with the promise, not the title. Say it in one breath: "Everyone in a meeting speaks their own language and reads the subtitles in theirs." Then name the topic: SENG 481, team 25, topic P01, a voice translation assistant that is a meeting assistant. Do not read the six names; the team slide at the end covers them. Next: one concrete example of the problem.</aside>
+</section>
+
+<!-- 2 · PROBLEM -->
+<section class="slide" data-title="Problem">
+  <div class="eyebrow">The problem</div>
+  <h2>A meeting with <em>no shared</em> language.</h2>
+  <div class="bubbles">
+    <div class="bubble" data-step><div class="who"><span class="chip lang">TR</span><span class="small">Serenay speaks</span></div><p>Gelecek hafta müşteriyle görüşmemiz var.</p></div>
+    <div class="arrow" data-step>→</div>
+    <div class="bubble b-en" data-step><div class="who"><span class="chip lang">EN</span><span class="small">Doruk reads</span></div><p>We have a meeting with a client next week.</p></div>
+  </div>
+  <p class="lede" data-step>The usual answers are one forced common language, or an interpreter for every call. We wanted the translation to sit next to the conversation, live.</p>
+  <div class="foot"><span class="small">The Turkish sentence and its English subtitle are a real clip of our evaluation set, as our app translated it.</span></div>
+  <aside class="notes">Problem: people in the same room, or on a Zoom or Discord call, who do not share a language (DESIGN.md section 2). Walk the example left to right: Serenay says a Turkish sentence, Doruk reads it in English. This exact pair comes from the evaluation clips (clip tr0), so it is real output, not a mock-up. Point out that the app does not carry voice between people; it is the translation screen next to the call. Click once per element: bubble, arrow, bubble, then the last sentence.</aside>
+</section>
+
+<!-- 3 · WHAT WE BUILT -->
+<section class="slide" data-title="What we built">
+  <div class="eyebrow">What we built</div>
+  <h2>A meeting room with <em>live subtitles.</em></h2>
+  <div class="shotwrap">
+    <div class="shot room"><img src="../screenshots/room-desktop.png" alt="The meeting room: camera tiles on top, the newest translated caption large underneath with the speaker, the language direction and a decision tag"></div>
+    <ul class="points">
+      <li data-step><b>One tap</b> opens the microphone; each sentence goes out at the pause.</li>
+      <li data-step><b>Own language</b> for everyone: Turkish, English, German, with an optional dubbed voice per speaker.</li>
+      <li data-step><b>Highlights</b> mark decisions, actions and questions live.</li>
+      <li data-step><b>At the end:</b> summary, action items, transcript, talk-time analytics.</li>
+    </ul>
+  </div>
+  <div class="foot"><span class="small">The current app: six scripted test participants, the green tiles are Chrome's fake test cameras, mock models so the wording is scripted.</span></div>
+  <aside class="notes">This is the room screen. Below the tiles, the captions: the newest line is large, with the speaker's name and the language direction (TR to EN); under it the original text in the speaker's language. Above the caption, the people in the room with a ring around whoever is speaking; the highlights are picked out by simple word rules: decisions, actions, questions. The four points: hands-free microphone (one tap, no holding), three languages (Turkish and English required, German as the bonus), live highlights, and the end-of-meeting recap with analytics. Dubbing is optional: each speaker gets a different ElevenLabs voice for the listeners who ticked "Read translations aloud". The screenshot was retaken on 2026-12-18 from the current main: three browser windows with fake cameras (the green test pattern) plus three scripted speakers, mock models, so the sentences are scripted. The tag above the caption (Decision) is the live highlight. The next slide covers the camera tiles.</aside>
+</section>
+
+
+<!-- 4 · LIVE VIDEO -->
+<section class="slide" data-title="Live video">
+  <div class="eyebrow">New · live video</div>
+  <h2>Faces next to <em>the subtitles.</em></h2>
+  <div class="videorow">
+    <div class="mesh" data-step>
+      <svg viewBox="0 0 760 520" role="img" aria-label="Four browsers connected to each other directly: every camera goes to every other browser">
+        <defs><linearGradient id="lg" gradientUnits="userSpaceOnUse" x1="0" y1="0" x2="760" y2="0"><stop offset="0" stop-color="#f2a93b"/><stop offset="1" stop-color="#7cc4f0"/></linearGradient></defs>
+        <g stroke="url(#lg)" stroke-width="4" stroke-linecap="round" opacity="1">
+          <line x1="190" y1="120" x2="570" y2="120"/><line x1="190" y1="400" x2="570" y2="400"/>
+          <line x1="190" y1="120" x2="190" y2="400"/><line x1="570" y1="120" x2="570" y2="400"/>
+          <line x1="190" y1="120" x2="570" y2="400"/><line x1="570" y1="120" x2="190" y2="400"/>
+        </g>
+        <g font-family="ui-sans-serif, Helvetica, Arial, sans-serif" text-anchor="middle">
+          <g transform="translate(60,50)"><rect width="260" height="140" rx="22" fill="#16181b" stroke="#f2a93b" stroke-width="2"/><circle cx="130" cy="58" r="26" fill="#f2a93b"/><text x="130" y="67" font-size="24" font-weight="800" fill="#1a1205">DO</text><text x="130" y="112" font-size="26" font-weight="700" fill="#f3efe6">Doruk · EN</text></g>
+          <g transform="translate(440,50)"><rect width="260" height="140" rx="22" fill="#16181b" stroke="#f2a93b" stroke-width="2"/><circle cx="130" cy="58" r="26" fill="#f2a93b"/><text x="130" y="67" font-size="24" font-weight="800" fill="#1a1205">EL</text><text x="130" y="112" font-size="26" font-weight="700" fill="#f3efe6">Elif · TR</text></g>
+          <g transform="translate(60,330)"><rect width="260" height="140" rx="22" fill="#16181b" stroke="#7cc4f0" stroke-width="2"/><circle cx="130" cy="58" r="26" fill="#7cc4f0"/><text x="130" y="67" font-size="24" font-weight="800" fill="#0b1b26">JO</text><text x="130" y="112" font-size="26" font-weight="700" fill="#f3efe6">Jonas · DE</text></g>
+          <g transform="translate(440,330)"><rect width="260" height="140" rx="22" fill="#16181b" stroke="#7cc4f0" stroke-width="2"/><circle cx="130" cy="58" r="26" fill="#7cc4f0"/><text x="130" y="67" font-size="24" font-weight="800" fill="#0b1b26">MI</text><text x="130" y="112" font-size="26" font-weight="700" fill="#f3efe6">Mina · TR</text></g>
+          <rect x="250" y="236" width="260" height="48" rx="24" fill="#0d0e10" stroke="#2a2d31"/><text x="380" y="268" font-size="22" fill="#a7a39a">peer to peer · WebRTC</text>
+        </g>
+      </svg>
+    </div>
+    <div class="shot phone" data-step><img src="../screenshots/room-phone.png" alt="The room on a phone: four camera tiles above the translated caption"></div>
+    <ul class="points">
+      <li data-step><b>Peer to peer:</b> video goes straight between the browsers; our server only introduces them.</li>
+      <li data-step><b>Up to 4 cameras</b> per room, captured at 720p.</li>
+      <li data-step><b>A ring</b> marks who is speaking; the stage shows the speaker.</li>
+      <li data-step><b>One tap</b> on the camera button; subtitles keep running underneath.</li>
+    </ul>
+  </div>
+  <div class="foot"><span class="chip warn">Caveat: tested with fake cameras in Chrome windows, not yet on real networks</span><span class="small">Phone screenshot: the same room on a 390 px wide screen.</span></div>
+  <aside class="notes">Video was added in the last days (T-49 signalling and the WebRTC engine, T-50 the camera UI, T-51 stage video). Say the idea first: the subtitles already work, so people also see each other, like a normal call. Technically: every browser opens a direct WebRTC connection to every other browser (the diagram: four people, six links). The backend only passes the handshake messages, no video ever goes through it, so there is no media server to run. At most 4 cameras per room, captured at 720p; the ring around a tile follows who is speaking, and the stage screen shows the speaker. Be honest about the test: we tested with Chrome's fake cameras (the green test pattern in the screenshot) in several windows on one laptop and with the unit tests; we have not tried it across real networks, and the optional TURN relay for strict networks is not set up. The phone screenshot is the same room at 390 px. Presenter: see the placeholder at the top of this slide's notes.</aside>
+</section>
+
+<!-- 5 · HOW ONE SENTENCE TRAVELS -->
+<section class="slide" data-title="One sentence">
+  <div class="eyebrow">Under the hood</div>
+  <h2>How one sentence <em>travels.</em></h2>
+  <div class="pipe">
+    <div class="node" data-step><div class="orb">◉</div><h3>Speak</h3><p>The browser cuts speech at each pause</p></div>
+    <div class="node" data-step><div class="orb">⇄</div><h3>WebSocket</h3><p>One per person, no database</p></div>
+    <div class="node" data-step><div class="orb">Aa</div><h3>Whisper</h3><p>Speech to text</p><div class="ms">502 ms</div></div>
+    <div class="node" data-step><div class="orb">文</div><h3>NLLB-200</h3><p>Translate once per language</p><div class="ms">223 ms</div></div>
+    <div class="node" data-step><div class="orb">▤</div><h3>Subtitles</h3><p>Everyone reads their own language</p></div>
+  </div>
+  <div class="timeline" data-step>
+    <div class="small">Server time of one short sentence, median over 20 runs: <b style="color:var(--ink)">740 ms</b> in total (medians, so the two parts do not add up exactly)</div>
+    <div class="bar"><span class="stt">speech to text 502</span><span class="tr">translation 223</span></div>
+  </div>
+  <div class="foot"><span class="small">Whisper <code>small</code> + NLLB-200 600M on an Apple M4 Pro CPU, 10 clips of 1.7 to 3.3 s, after the speed-up. Server side only: browser recording, network and read-aloud are not included.</span></div>
+  <aside class="notes">Follow one sentence from left to right. The browser records one sentence and sends it over the WebSocket; the server transcribes it with Whisper, translates it with NLLB once per target language (not once per viewer), and sends the subtitle to everyone. The numbers are medians from docs/EVALUATION.md, section "Latency after the speed-up": speech to text 502 ms, translation 223 ms, median of the totals 740 ms (medians do not add up exactly, which is why the bar is labelled as server time and 740 is the median of the totals). One backend process, one WebSocket per participant, no queue, no database (DESIGN.md section 4). Be honest about the scope: this is the server only, on a Mac; the demo laptop is a different machine (see the speed slide).</aside>
+</section>
+
+<!-- 6 · MODELS -->
+<section class="slide" data-title="Models">
+  <div class="eyebrow">The models</div>
+  <h2>Open models, <em>on a laptop CPU.</em></h2>
+  <div class="cards">
+    <div class="card" data-step><div class="k">Speech to text</div><h3>Whisper <br>small</h3><p>faster-whisper on the CPU. Handles Turkish, English and German with one code path.</p><span class="chip">measured</span></div>
+    <div class="card" data-step><div class="k">Translation</div><h3>NLLB-200 600M</h3><p>Meta's distilled model, run through CTranslate2 int8. Any direction between our three languages.</p><span class="chip">measured</span></div>
+    <div class="card" data-step><div class="k">Summary</div><h3>Gemini <br>free tier</h3><p>Short summary and action items. Without a key an extractive fallback writes the summary.</p><span class="chip warn">no real key tested</span></div>
+    <div class="card" data-step><div class="k">Dubbing</div><h3>ElevenLabs</h3><p>Optional: each speaker is heard in a different voice, in Turkish, English or German. Off by default.</p><span class="chip">run with a real key</span></div>
+  </div>
+  <div class="foot"><span class="small">Course angle: generative AI models run and measured by us, not called as a black box. Gemini is tested only with mocks and a failing key; ElevenLabs dubbing ran end to end with a real key.</span></div>
+  <aside class="notes">Four models, one line on why each. Whisper small: good Turkish at an acceptable speed on a CPU (the evaluation compares base and small). NLLB-200 distilled 600M: one open model for every direction between tr, en and de, converted once to CTranslate2 int8 so it is fast on a CPU. Gemini free tier writes the summary; if there is no key, or the call fails, an extractive fallback writes it and the recap labels it "Basic summary (no AI key)". ElevenLabs is the optional dubbing: one distinct voice per speaker (T-45), model eleven_flash_v2_5, which covers Turkish, English and German. On 2026-12-18 the team ran it end to end with a real key: two speakers, two different voices, the caption arrived in about 0.75 s and the voice in about 1.3 s (team test, not in docs/EVALUATION.md, so say "about" and do not quote it as a benchmark). The Gemini chip is amber for a reason: no valid Gemini key was tested, only the no-key fallback and a failing key. Do not promise the real AI summary in the demo unless a key was tested before the day.</aside>
+</section>
+
+<!-- 7 · LIVE DEMO -->
+<section class="slide demo" data-title="Live demo">
+  <div class="eyebrow">Live demo · 3 minutes</div>
+  <h2>Let's <em>talk.</em></h2>
+  <div class="row">
+    <figure><div class="shot stage"><img src="../screenshots/stage-desktop.png" alt="The projector view: giant live captions in Turkish and English, a QR code to join from a phone, a reaction floating up"></div><figcaption>Projector: giant captions, QR, reactions</figcaption></figure>
+    <figure><div class="shot phone"><img src="../screenshots/listen-phone.png" alt="The audience page on a phone: the conversation in English, newest line large"></div><figcaption>Audience phone</figcaption></figure>
+    <figure><div class="shot recap"><img src="../screenshots/recap-desktop.png" alt="The meeting recap: summary, action items with owners, and the numbers of the meeting"></div><figcaption>Recap after End meeting</figcaption></figure>
+  </div>
+  <p class="demoline">Two windows, one laptop. Turkish in, English out. English in, Turkish out. Then <b>End meeting</b>: summary, action items, highlights, talk-time analytics.</p>
+  <aside class="notes">Switch to the browser. Follow the timed script in docs/DEMO.md (3:00): join and ready screen, five lines (Turkish, English, Turkish, English, one read aloud), End meeting, recap, transcript. Keep the sentence "Bütçe" out of the demo: Whisper small hears it as "Büyükçe" in every run. Use a new room name each time (a finished room refuses new joins). If something breaks, play the backup recording and say what you are watching (docs/DEMO.md "If something fails"). The three pictures were taken on 2026-12-18 from the current app with scripted participants and mock models: the projector page with the QR code and floating reactions, the audience page on a phone, and the recap with action items and the meeting numbers. Open items before the day: who presents and who drives the laptop, two timed rehearsals, and the real-model backup recording, which is still to be made.</aside>
+</section>
+
+<!-- 8 · EVALUATION 1: ACCURACY -->
+<section class="slide" data-title="Accuracy">
+  <div class="eyebrow">Evaluation · accuracy</div>
+  <h2>Turkish is <em>the hard part.</em></h2>
+  <div class="werbars" id="wer"></div>
+  <div class="big" style="grid-template-columns:repeat(2,1fr);margin-top:40px">
+    <div class="stat" data-step><div class="v"><span data-count="46.22" data-decimals="2">46.22</span></div><div class="l">BLEU, translation <b style="color:var(--ink)">Turkish → English</b> (30 sentences)</div></div>
+    <div class="stat" data-step><div class="v"><span data-count="32.0" data-decimals="1">32.0</span></div><div class="l">BLEU, translation <b style="color:var(--ink)">English → Turkish</b> (30 sentences)</div></div>
+  </div>
+  <div class="foot"><span class="chip warn">Caveat: WER comes from 20 synthetic voice clips; human recordings are still to come</span><span class="small">Word error rate, lower is better. 10 Turkish and 10 English sentences, macOS voices.</span></div>
+  <aside class="notes">Word error rate per Whisper size and language, from backend/eval/results/wer.csv: base 23.3% (Turkish) and 10.5% (English); small 15.6% and 11.4%. So small is clearly better for Turkish, about the same for English. BLEU from bleu.csv: Turkish to English 46.22, English to Turkish 32.0 on 30 sentence pairs, measured on clean text, so it scores the translator alone. Say it before anyone asks: the WER clips are synthetic (macOS text-to-speech: one Turkish voice, four English voices), 10 per language, so recognition is better than it would be with a real voice in a noisy room. The course asks for human recordings from at least 4 teammates (T-26); until they exist this slide must say "synthetic". When the human clips are recorded, run python -m eval.run_wer --models base small and replace the four WER values in deck.js (DATA.wer); the bars and the chip text follow.</aside>
+</section>
+
+<!-- 9 · EVALUATION 2: SPEED -->
+<section class="slide" data-title="Speed">
+  <div class="eyebrow">Evaluation · speed</div>
+  <h2>From <em>2 s and spiky</em> to <em>under 1 s.</em></h2>
+  <div class="legend small"><span><i class="sw" style="background:var(--rose)"></i>before the speed-up</span><span><i class="sw" style="background:var(--amber)"></i>after the speed-up</span><span>Total server time per clip, ms (median of 2 runs)</span></div>
+  <div class="scene3d"><div class="skyline" id="sky"></div></div>
+  <div class="speedstats">
+    <div class="stat" data-step><div class="v"><span data-count="2061">2061</span><small>→</small><span data-count="740">740</span></div><div class="l">median per sentence, ms (20 runs each)</div></div>
+    <div class="stat" data-step><div class="v"><span data-count="5008">5008</span><small>→</small><span data-count="868">868</span></div><div class="l">slowest sentence, ms</div></div>
+    <div class="stat" data-step><div class="v"><span data-count="1449">1449</span><small>ms</small></div><div class="l">p50, Whisper small, 60 utterances, earlier run. Target: 3000</div></div>
+  </div>
+  <div class="foot"><span class="chip warn">Caveat: not re-measured on the Windows demo laptop (4.3 s median there before the speed-up)</span><span class="small">Apple M4 Pro under other load, server side only, synthetic clips.</span></div>
+  <aside class="notes">The live demo only works if it is fast and predictable. Before the speed-up work the same sentences took a median of 2061 ms with a spread from 1430 to 5008 ms; the spread is what a live demo feels. After it (translation on CTranslate2 int8 with 4 threads, Whisper greedy decoding, models warmed up at start) every clip took 654 to 842 ms, maximum 868 ms. The bars are the per-clip medians from the table in docs/EVALUATION.md: rose is before, amber is after. The third number, 1449 ms, is the p50 of the earlier 60-utterance run with Whisper small against the 3000 ms target in DESIGN.md section 9. Be straight about the limit: these are server-side numbers on an M4 Pro, synthetic clips, no browser or network; the team's Windows demo laptop measured a 4.3 s median in T-22, before the speed-up, and was not re-measured. Rerun python -m eval.run_latency on that laptop if there is time and replace the numbers in deck.js (DATA.latency).</aside>
+</section>
+
+<!-- 10 · PROOF -->
+<section class="slide" data-title="It holds up">
+  <div class="eyebrow">Does it hold up?</div>
+  <h2>Tested like a <em>real product.</em></h2>
+  <div class="proof">
+    <div class="stat" data-step><h3>Tests</h3><div class="v"><span data-count="780">780</span></div><div class="l">368 backend + 412 frontend tests pass; lint clean; CI on every pull request</div></div>
+    <div class="stat" data-step><h3>Scenario runs</h3><div class="v"><span data-count="0">0</span><small>timeouts</small></div><div class="l">4 runs × 15 utterances in 3 languages through a real browser; 14 of 15 sentences transcribed exactly in every run</div></div>
+    <div class="stat" data-step><h3>Audience load</h3><div class="v"><span data-count="80">80</span><small>phones</small></div><div class="l">0 missed or wrong-language captions; every viewer within 5.2 ms of the first (mock models, one laptop)</div></div>
+  </div>
+  <div class="foot"><span class="small">Test counts re-run on 2026-12-18 on the main branch. Scenario runs: docs/FINAL-CHECK.md. Load test: docs/EVALUATION.md. Not tested: a real microphone in a real room, many real phones on real networks.</span></div>
+  <aside class="notes">Three proofs. One: 368 backend tests (5 slow real-model tests are skipped by default) and 412 frontend tests, re-run on 2026-12-18 on main (the camera work added many), plus lint and CI that also checks commit messages. Two: docs/FINAL-CHECK.md, four scenario runs, each with 15 utterances (6 Turkish, 6 English, 3 German) through real browsers: no timeouts, no error messages, summary visible on all three screens, transcript downloads in all three languages; Whisper wrote exactly what was said in 14 of 15 sentences each time; the one miss is always "Bütçe". Three: the audience test, 80 viewer WebSockets plus two speakers: nothing missed, doubled or in the wrong language, and every viewer has the caption within 5 ms of the first with mock models (1.5 ms with real models). The limit: all clients ran on the same laptop, so the phones' network time is not in the number. Still untested: a real microphone with the Chrome permission prompt, and real phones in numbers.</aside>
+</section>
+
+<!-- 11 · LIMITS -->
+<section class="slide" data-title="Limits and next">
+  <div class="eyebrow">Honest limits</div>
+  <h2>What it is not <em>yet.</em></h2>
+  <div class="two">
+    <div><h3>Limits</h3><ul>
+      <li data-step>Sentences are cut at pauses: it is not streaming recognition.</li>
+      <li data-step>Whisper still mishears some Turkish words ("Bütçe" becomes "Büyükçe").</li>
+      <li data-step>Small test sets: 20 clips, 30 sentences, no human voices yet.</li>
+      <li data-step>Rooms live in memory on one machine; other devices need a tunnel.</li>
+      <li data-step>Gemini summary not tried with a real key; video not tried on real networks (no relay set up).</li>
+    </ul></div>
+    <div class="next"><h3>Next</h3><ul>
+      <li data-step>Streaming recognition for subtitles while people speak.</li>
+      <li data-step>A larger test set with human voices from the whole team.</li>
+      <li data-step>A GPU or a hosted deployment over HTTPS.</li>
+    </ul></div>
+  </div>
+  <aside class="notes">Say the limits before the audience finds them; it reads as confidence. From docs/DEMO.md slide 7 and docs/submission-checklist.md: the microphone cuts a sentence after a pause, so subtitles appear per sentence and not word by word; Whisper small mishears "Bütçe"; the test sets are small and synthetic; rooms are in memory, one backend process, and other devices need a tunnel (docs/MULTI-DEVICE.md); the real Gemini path was never run with a valid key (ElevenLabs dubbing was, on 2026-12-18); camera video was tested with fake cameras only and has no TURN relay for strict networks. Next steps: streaming recognition, a human-voice test set, GPU or hosted. Do not add promises that are not in the repo.</aside>
+</section>
+
+<!-- 12 · TEAM -->
+<section class="slide" data-title="Team">
+  <div class="eyebrow">Team 25</div>
+  <h2>Six people, <em>one room.</em></h2>
+  <div class="team">
+    <div class="person" data-step><div class="av">AK</div><h3>Alparslan Kılınç</h3><p>Backend core, pipeline, frontend, evaluation and integration (34 plan tasks)</p></div>
+    <div class="person" data-step><div class="av">DK</div><h3>Doruk Bayram Kılıç</h3><p>Text-to-speech and the read-aloud toggle (3 tasks)</p></div>
+    <div class="person" data-step><div class="av">ZG</div><h3>Zerda Güngör</h3><p>Several devices, speaking indicator, dubbing voices, live AI panel (4 tasks)</p></div>
+    <div class="person" data-step><div class="av">SÇ</div><h3>Semiha Çıtırkı</h3><p>Visual polish, German, subtitle files and the meeting clock (4 tasks)</p></div>
+    <div class="person" data-step><div class="av">SK</div><h3>Serenay Kumandaveren</h3><p>Translation evaluation: BLEU script and sentence set (1 task)</p></div>
+    <div class="person" data-step><div class="av">YC</div><h3>Yiğit Burak Çetin</h3><p>Error handling and reconnect, live camera signalling and the camera UI (3 tasks)</p></div>
+  </div>
+  <div class="foot"><span class="small">Read from the progress table in docs/PLAN.md (owner per task) on 2026-12-18. The team confirms who presents which slide.</span></div>
+  <aside class="notes">Roles are read straight from the progress table in docs/PLAN.md (owner per task): 34 tasks Alparslan, 4 Zerda, 4 Semiha, 3 Doruk, 3 Yiğit, 1 Serenay (including the open ones). If the team shared the work differently in practice, change the six lines here before presenting; do not present numbers the team will contradict. Open: the "Presenter" column of the slide outline in docs/DEMO.md is still blank (open item "Who presents" in docs/PLAN.md). Decide, then write the names into these notes.</aside>
+</section>
+
+<!-- 13 · CLOSE -->
+<section class="slide cover" data-title="Thank you">
+  <div class="eyebrow">Thank you</div>
+  <h1>Questions?</h1>
+  <p class="lede">Open source, public on GitHub: <b style="color:var(--ink)">metaxylen/seng481-voice-meeting-assistant</b></p>
+  <div class="who"><span class="chip">Whisper small</span><span class="chip">NLLB-200 600M</span><span class="chip">FastAPI</span><span class="chip">Next.js</span><span class="chip">WebRTC</span><span class="chip">368 + 412 tests</span></div>
+  <aside class="notes">Stop on this slide and take questions. Likely questions and honest answers: Why not stream? Sentences are cut at pauses; streaming recognition is the next step. How good is Turkish? 15.6% WER with small on synthetic clips, weaker than English, human recordings pending. Does it need internet? Whisper and NLLB run locally; only the optional Gemini summary and ElevenLabs voices call out. Is the transcript saved? It is kept in memory during the meeting and offered as a download at the end; there is no database.</aside>
+</section>
+
+</div><!-- /rig -->
+</div><!-- /stage -->
+</div><!-- /viewport -->
+<div id="notes"></div>
+<script src="deck.js"></script>
+</body>
+</html>

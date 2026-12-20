@@ -5,6 +5,7 @@ import { BrandMark } from "@/components/BrandMark";
 import { JoinQr } from "@/components/JoinQr";
 import { ReactionLayer, type ReactionLayerHandle } from "@/components/ReactionLayer";
 import { speakerTint, TINT_TEXT } from "@/components/SpeakerChip";
+import { StageVideo } from "@/components/StageVideo";
 import { buildListenUrl, displayUrl } from "@/lib/invite";
 import { languageLabel } from "@/lib/languages";
 import {
@@ -18,8 +19,11 @@ import {
   visibleCaptions,
   type Pair,
 } from "@/lib/stage";
+import { pickFit, readingLiveLabel } from "@/lib/stageFit";
 import { useOrigin, usePrefersReducedMotion } from "@/lib/useOrigin";
+import { useStageCameraMesh } from "@/lib/rtc/useStageCameraMesh";
 import { speakingLabel, visibleSpeakers } from "@/lib/speaking";
+import { useFeaturedSpeaker } from "@/lib/useFeaturedSpeaker";
 import { useViewerSocket } from "@/lib/useViewerSocket";
 
 const HISTORY = 2; // lines of history above the live caption
@@ -36,6 +40,37 @@ export function StageScreen({ roomId }: { roomId: string }) {
     role: "stage",
     onReaction: (counts) => layer.current?.push(counts),
   });
+
+  // Camera video (T-51): the stage only receives. It never opens a camera or sends a track.
+  const mesh = useStageCameraMesh({
+    selfId: room.selfId,
+    status: room.status,
+    participants: room.participants,
+    ended: room.ended,
+    camera: room.camera,
+  });
+  const featuredId = useFeaturedSpeaker({
+    speakers: room.speakers,
+    captions: room.captions,
+    camerasOn: mesh.camerasOn,
+    streams: mesh.remoteStreams,
+  });
+  const featuredStream = featuredId ? (mesh.remoteStreams.get(featuredId) ?? null) : null;
+  const featuredPerson = featuredId
+    ? room.participants.find((p) => p.participant_id === featuredId)
+    : undefined;
+  const videoTarget = useMemo(
+    () =>
+      featuredId && featuredStream
+        ? {
+            key: featuredId,
+            stream: featuredStream,
+            name: featuredPerson?.name ?? "Speaker",
+            language: featuredPerson?.language ?? "",
+          }
+        : null,
+    [featuredId, featuredStream, featuredPerson?.name, featuredPerson?.language],
+  );
 
   // A clock for the "listening" pulse. It starts at 0 (no clock read while rendering) and
   // ticks every second; with 0, `isListening` only says "listening" for a room with no captions.
@@ -69,7 +104,36 @@ export function StageScreen({ roomId }: { roomId: string }) {
   const talking = room.ended ? [] : visibleSpeakers(room.speakers, null, now);
   const talkingLabel = speakingLabel(talking.map((s) => s.name));
   const parts = audienceParts(room.audience.byLanguage, languageLabel);
-  const connected = room.status === "open";
+
+  // Fit: a caption that is too tall for its space shrinks a step at a time (never under the
+  // top bar or the QR card). Plain DOM measuring after every render and on every resize.
+  const main = useRef<HTMLElement>(null);
+  const fit = () => {
+    const el = main.current;
+    const liveEl = el?.querySelector<HTMLElement>('.st-item[data-role="live"]');
+    if (!el || !liveEl) return;
+    const history = [...el.querySelectorAll<HTMLElement>('.st-item[data-role="hist"]')];
+    const pill = el.querySelector<HTMLElement>(".st-listening");
+    const pillH = pill ? pill.getBoundingClientRect().height + parseFloat(getComputedStyle(pill).marginTop || "0") : 0;
+    const room = el.clientHeight - parseFloat(getComputedStyle(el).paddingBottom || "0") - pillH;
+    // The history lines give way first (they shrink in CSS); the live caption must fit alone.
+    for (const h of history) h.style.display = "none";
+    const scale = pickFit((step) => {
+      el.style.setProperty("--st-fit", String(step));
+      return liveEl.getBoundingClientRect().height <= room;
+    });
+    el.style.setProperty("--st-fit", String(scale));
+    // A caption that needed the whole space leaves no room for history lines either.
+    for (const h of history) h.style.display = scale < 1 ? "none" : "";
+  };
+  useEffect(fit);
+  useEffect(() => {
+    const el = main.current;
+    if (!el) return;
+    const ro = new ResizeObserver(fit);
+    ro.observe(el);
+    return () => ro.disconnect();
+  });
 
   return (
     <div className="stage" data-reduced={reducedMotion ? "true" : "false"}>
@@ -94,11 +158,20 @@ export function StageScreen({ roomId }: { roomId: string }) {
             <span>{pair[0].toUpperCase()}</span>
             <i aria-hidden="true">⇄</i>
             <span>{pair[1].toUpperCase()}</span>
+            {languages
+              .filter((code) => !pair.includes(code))
+              .map((code) => (
+                <span key={code} className="st-pair-off">
+                  {code.toUpperCase()}
+                </span>
+              ))}
           </button>
         ) : null}
       </header>
 
-      <main className="st-main" aria-live="polite" aria-label="Live captions">
+      <StageVideo target={videoTarget} />
+
+      <main ref={main} className="st-main" aria-live="polite" aria-label="Live captions">
         {live && pair ? (
           <div className="st-stack">
             {shown.map((c, i) => {
@@ -141,18 +214,10 @@ export function StageScreen({ roomId }: { roomId: string }) {
               <i /><i /><i /><i /><i />
             </span>
             <p className="st-empty-title">
-              {room.ended
-                ? "The meeting has ended"
-                : connected
-                  ? "Waiting for the first words"
-                  : "Connecting to the room"}
+              {room.ended ? "The meeting has ended" : "Waiting for the first words"}
             </p>
             <p className="st-empty-sub">
-              {room.ended
-                ? "Thank you for listening."
-                : connected
-                  ? "Scan the code to read along in your language."
-                  : "The captions start as soon as the connection is up."}
+              {room.ended ? "Thank you for listening." : "Scan the code to read along in your language."}
             </p>
           </div>
         )}
@@ -200,13 +265,11 @@ export function StageScreen({ roomId }: { roomId: string }) {
                 </span>
               ))}
             </p>
-          ) : connected ? (
+          ) : (
             <p className="st-count st-count-empty">Nobody has joined from a phone yet</p>
-          ) : null}
-          {room.audience.total > 0 ? (
-            <p className="st-total">
-              {room.audience.total} {room.audience.total === 1 ? "person" : "people"} reading live
-            </p>
+          )}
+          {room.audience.total > 0 && parts.length > 1 ? (
+            <p className="st-total">{readingLiveLabel(room.audience.total)}</p>
           ) : null}
         </div>
       </footer>

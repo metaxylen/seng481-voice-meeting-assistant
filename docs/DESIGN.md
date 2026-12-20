@@ -12,7 +12,7 @@ A browser "meeting room" that shows live subtitles in each participant's own lan
 
 1. Each participant joins a room with a display name and a language (Turkish `tr` and English `en` required; a third language is a bonus).
 2. A participant taps the microphone once and speaks. The browser cuts their speech into sentences when they pause, and each sentence goes to the server as one recording.
-3. The server turns the audio into text with Whisper, then translates the text into the language of every other participant with Meta NLLB-200.
+3. The server turns the audio into text (Gemini for finished sentences with Whisper as the fallback, Whisper alone for the live partial captions), then translates the text into the language of every other participant with Meta NLLB-200.
 4. Everyone sees the subtitle in their own language with the speaker's name.
 5. At the end, the room offers a downloadable transcript and a short summary with action items.
 
@@ -28,6 +28,7 @@ Demo scenario (3 minutes, one laptop with 2 or 3 browser windows: a normal windo
 2. Doruk joins `demo` as "Doruk", language English.
 3. Serenay taps the microphone and says "Merhaba, toplantıyı başlatalım." Doruk's screen shows `Serenay: Hello, let's start the meeting.` Serenay's screen shows her own Turkish line.
 4. Doruk answers in English. Serenay sees it in Turkish.
+4a. Optional camera beat (T-49, T-50, T-51): before step 3 both speakers press the camera button (or `V`). Their faces appear as tiles in each room, and the projector page shows the face of whoever is speaking above the giant captions. The camera is a bonus layer: if it fails, the speakers turn it off and the translation demo goes on unchanged (`docs/DEMO.md`).
 5. Someone presses "End meeting". Both screens show the transcript download and the summary with action items.
 6. Optional last step: Doruk turns on "Read aloud" and hears the Turkish speech translated and spoken (ElevenLabs, one fixed voice).
 
@@ -42,7 +43,7 @@ Goals:
 
 Non-goals (each one is a decision, not an omission):
 
-- No WebRTC, no LiveKit, no voice between people. The app is the translation screen next to a real room or a Zoom/Discord call.
+- No media server (no LiveKit). Camera video and live voice between speakers are peer-to-peer WebRTC (T-49 and live voice, below). The stage and the audience phones never play live voices.
 - No voice cloning. The optional text-to-speech uses one pre-made ElevenLabs voice.
 - No database. Room state lives in memory and disappears when the backend restarts.
 - No accounts, no login, no authentication. A room is joined by knowing its name.
@@ -132,30 +133,44 @@ Language codes are lower-case two-letter codes from `languages.py`: `tr`, `en`, 
 | --- | --- | --- |
 | `join` | `room_id: str`, `name: str`, `language: str`, `tts: bool` (default `false`), `viewer: bool` (default `false`), `stage: bool` (default `false`) | `room_id` 1-40 chars of `[a-zA-Z0-9_-]`; `name` 1-30 chars; the room is created if absent. Joining a room whose meeting already ended gives `meeting_ended`: use a new room name for a new meeting. `viewer` and `stage` are described under "Viewers" below. |
 | `utterance` | `utterance_id: str`, `mime_type: str`, `audio_b64: str`, `duration_ms: int` | `utterance_id` is a client-generated UUID. `audio_b64` is one complete recording of one spoken sentence. |
+| `partial_audio` | `utterance_id: str` (1-64 chars, the id the final `utterance` will use), `mime_type: str`, `audio_b64: str`, `duration_ms: int` | Live partial captions: the audio of the sentence recorded so far, sent about once a second while the person speaks. Best effort and never stored: dropped without an error when this speaker already has a partial running, when the last one was under 0.5 s ago, when the model is busy with a final, when the audio is over 15 s, bad or too large, or when the `utterance` with the same id already arrived. Viewers cannot send it (`bad_message`). Answered by `caption_partial`; never translated, spoken, stored or counted. |
 | `test_utterance` | `utterance_id: str`, `mime_type: str`, `audio_b64: str`, `duration_ms: int`, `language: str`, `target_languages: str[]` (default `[]`, at most 4) | The pre-join check (section 12, "Ready screen"). Allowed before `join` only, never counts as a bad attempt. Limited per socket so one person cannot fill the shared model queue for a whole room: one test at a time (`test_busy`), five tests in total (`test_limit`, failed tests count, refusals do not), none once the socket has joined (`test_after_join`). Runs the same limits, Whisper and NLLB as `utterance`, but `language` says what the person speaks and `target_languages` what to translate into (the speaker's own language is skipped). Answered only to the sender with `test_result`; no room is created or touched and nothing is stored, so a test never reaches a transcript, a highlight or a summary. Errors are the `utterance` ones (`audio_empty`, `audio_too_large`, `no_speech`, `stt_failed`, `translation_failed`) plus `unsupported_language`, `test_busy`, `test_limit` and `test_after_join`, each with the `utterance_id`. |
 | `end_meeting` | none | Any participant can end the meeting; the server replies with `summary` to everyone. |
 | `leave` | none | Clean exit; the server also treats a socket close as `leave`. |
 | `react` | `emoji: str` | One of `👏 😂 😮 ❤️ 🔥` (anything else is `bad_message`). Any joined client may send it; the server drops more than 5 per second per sender without an error. Batched to the stage, see `reaction`. |
 | `speaking` | `active: bool` | Your microphone heard speech start (`true`) or stop (`false`). Only changes are relayed; a new `true` within 0.3 s of the last one is dropped (T-42). |
 | `ask` | `question_id: str` (1-64 chars), `question: str` (1-300 chars, not blank) | Ask the meeting (T-41): answered with `answer` from what was said so far. One question at a time and at most 6 a minute per connection; a refused question still gets an `answer` that says to wait. Viewers cannot ask (`bad_message`). |
+| `camera` | `on: bool` (strict boolean: `"true"` and `1` are `bad_message`) | Speakers only. Sets "my camera is on/off". `on: true` when already on, or `on: false` when already off, changes nothing and relays nothing. `on: true` while `MAX_CAMERAS` cameras are already on: the sender gets `error` `camera_limit` and nothing is relayed or stored. Otherwise the change is stored on the participant and relayed as `camera` (T-49). |
+| `mic` | `on: bool` (strict boolean) | Speakers only. Sets "my microphone is on (hands-free listening) / off" so every tile and avatar can show a mic badge. Only changes are relayed; the state is stored on the participant for late joiners. At most 8 changes per 5 s per connection are relayed (the stored state still follows); viewers get `bad_message`. Never audio. Clients that never send it stay "unknown": no badge. |
+| `chat` | `text: str` (1-500 chars after trimming; line breaks allowed, other control characters and bidi overrides are `bad_message`) | A text chat message in the sender's language (T-60). The server translates it once per language the room's people read (same translator and model lock as captions) and sends each person their own `chat` copy, the sender included. At most `CHAT_PER_MINUTE` per connection (default 20); more get `error` `chat_limit` and are dropped. Viewers get `bad_message`. |
+| `tts` | `on: bool` (strict boolean) | Switches read-aloud on or off after joining (the room header button), same meaning as `join.tts`. Not relayed; ignored for viewers. No reply. |
+| `rtc_offer`, `rtc_answer` | `to: str` (1 to 40 chars), `sdp: str` (1 to 16384 chars), optional `channel: "video" \| "voice"` (default `video`) | Speakers and the stage. Relayed to exactly one participant (T-49). `channel: "voice"` is the live-voice connection between speakers; `rtc_ice` takes the same field. |
+| `rtc_ice` | `to: str` (1 to 40 chars), `candidate: object` (the `RTCIceCandidateInit` the browser produced; its JSON must be at most 4096 bytes) | Speakers and the stage. Relayed to exactly one participant. End-of-candidates is not sent (T-49). |
 
 ### Server to client
 
 | `type` | Fields | Sent to |
 | --- | --- | --- |
-| `joined` | `participant_id: str`, `room_id: str`, `participants: Participant[]`, `assistant: bool` (the live AI assistant runs in this room, T-41; always `false` for viewers) | the joining client |
+| `joined` | `participant_id: str`, `room_id: str`, `participants: Participant[]`, `assistant: bool` (the live AI assistant runs in this room, T-41; always `false` for viewers), `started_at: float` (Unix seconds when the room was created; the meeting clock counts from it, T-48) | the joining client |
 | `participants` | `participants: Participant[]` | everyone in the room, after each join or leave |
 | `transcript` | `utterance_id`, `speaker_id`, `speaker_name`, `language`, `text`, `ts` | the speaker only |
 | `translation` | `utterance_id`, `speaker_id`, `speaker_name`, `source_language`, `target_language`, `source_text`, `text`, `translated: bool`, `ts`, `timings_ms: {stt: int, translate: int, total: int}` | every participant except the speaker |
+| `caption_partial` | `participant_id`, `name`, `language` (spoken), `utterance_id`, `text` (what Whisper heard of the sentence so far) | every speaker (the sender too) and the stage, not audience phones. The UI shows it dimmed under the speaker's name and replaces it when the final `transcript` (own) or `translation` with the same `utterance_id` arrives; a partial nothing replaces is dropped after 3 s. Transcripts, summaries, analytics and dubbing use finals only. |
 | `test_result` | `utterance_id`, `language` (spoken), `text` (what Whisper heard), `translations: {lang: text}` (one entry per requested target), `timings_ms: {stt, translate, total}` | the sender of the `test_utterance` only |
 | `tts_audio` | `utterance_id`, `mime_type` (`audio/mpeg`), `audio_b64`, `speaker_id`, `voice` (index of the dubbing voice, T-45) | speakers who joined with `tts: true` (Phase 3); never viewers, even if their `join` says `tts: true` |
 | `summary` | `language`, `text`, `action_items: str[]`, `backend` (`gemini` or `extractive`), `fallback_reason` (`ai_off`, `ai_failed` or null: why the summary is extractive) | each participant, in their own language, after `end_meeting` |
 | `speaking` | `participant_id`, `name`, `active` | the other speakers and the stage, but not audience phones, when someone's speech starts or stops, and `active: false` when a speaker leaves mid-sentence (T-42). The UI shows "Name is speaking" until that person's next `translation` arrives. |
+| `mic` | `participant_id`, `on` | the other speakers and the stage (never the sender, never audience phones); a newcomer also gets every state already known right after the cameras. |
+| `chat` | `id`, `participant_id`, `name`, `source_language`, `original`, `text`, `target_language`, `translated`, `ts` | every person in the room, the sender too, each in their own language (`text == original` and `translated: false` for the source language or when the translation failed); a newcomer gets the history (at most `MAX_CHAT_HISTORY`, default 200) in their language right after joining. Never audience phones or the stage (T-60). |
 | `live_summary` | `language`, `text`, `decisions: str[]`, `action_items: {owner: str or null, task: str, due: str or null}[]`, `ts` | each speaker in their own language, when new speech arrived, at most once per room every 30 s (one Gemini call makes every language). A late joiner gets the latest notes right after `joined`. Not sent to viewers or the stage (T-41) |
 | `answer` | `question_id`, `language`, `text` | the client that sent the `ask` only, in its language (T-41) |
 | `meeting_ended` | none | everyone, right after `end_meeting` is accepted and before `summary` |
 | `audience` | `total: int`, `by_language: {code: int}` | everyone in the room, when viewers join or leave (at most every 500 ms); a new viewer also gets it right after `joined` |
 | `reaction` | `counts: {emoji: int}` | stage viewers only: every reaction received in the last 250 ms, per emoji (one message per room per 250 ms, none when nobody reacted) |
+| `camera` | `participant_id: str`, `on: bool` | Every speaker except the sender, and the stage. Never an audience phone. A speaker or the stage that joins later gets one `camera` per camera that is already on, oldest first, right after `participants` (T-49). |
+| `rtc_offer`, `rtc_answer` | `from: str` (the sender's participant id), `sdp: str`, `channel: "voice"` only for live voice (video relays are unchanged) | Only the participant named in `to` (T-49). |
+| `rtc_ice` | `from: str`, `candidate: object` | Only the participant named in `to` (T-49). |
+| `rtc_close` | `participant_id: str` | Every speaker and the stage still in the room, when a speaker or the stage leaves or disconnects. Tells them to close the connection with that id (the stage is not in `participants`, so this is the only way speakers learn it went away) (T-49). |
 | `error` | `code: str`, `message: str`, `utterance_id: str or null` | the client that caused it |
 
 `Participant` = `{participant_id: str, name: str, language: str}`. `ts` is a Unix timestamp in seconds (float).
@@ -165,6 +180,8 @@ Language codes are lower-case two-letter codes from `languages.py`: `tr`, `en`, 
 A **viewer** reads captions and nothing else: `join` with `viewer: true`. It has no microphone (`utterance` and `end_meeting` from a viewer are `bad_message`, and so is `speaking`), is not a speaker, and is not listed in `participants` (so the speakers' screens do not change when 80 phones come and go). It is not limited by `MAX_PARTICIPANTS` but by `MAX_VIEWERS` (the stage is exempt), and viewer names may repeat (`Guest`). It receives a `translation` for every utterance in its own `language`, like a participant; when the speaker uses the same language the message has `translated: false` and the original text. It also gets `summary` in its language after `end_meeting`. Viewers are counted per language in `audience`.
 
 The **stage** (the projector page) is a viewer with `stage: true`. It is not counted in `audience`, and it gets one `translation` per language the people in the room use (speakers and viewers), all with the same `utterance_id`, so it can show two languages side by side and switch the pair. With only one language in the room it gets one `translation` with `translated: false`. Every `translation` carries `source_text`, so the stage always has the original.
+
+Camera video (T-49): viewers never send or receive camera messages; the stage is an exception for rtc only. An audience phone that sends `camera` or any `rtc_*` gets `bad_message`, and nothing camera-related is ever sent to it. The stage receives `camera` and `rtc_close`, may send and receive `rtc_offer`, `rtc_answer` and `rtc_ice`, and gets `bad_message` for `camera`: it only receives video, over one receive-only connection per camera that is on. More than `RTC_PER_SECOND = 60` `rtc_*` messages in one second from one connection are dropped silently (live-voice signaling has its own budget of the same size), `rtc_*` to an unknown id, to yourself or to an audience phone is dropped silently, and after `end_meeting` nothing camera-related is relayed (and no error is sent).
 
 Translation still runs once per language, however many viewers read it: the pipeline makes one translation per distinct target language and sends the same text to every viewer of that language, concurrently (`backend/app/pipeline.py`). The `audience` message is throttled per room (`backend/app/audience.py`): the first change goes out at once, further changes inside 500 ms collapse into one trailing message that carries the final numbers. `reaction` batches work the same way every 250 ms.
 
@@ -208,16 +225,20 @@ Example `translation` message:
 | `test_busy` | A `test_utterance` arrived while the previous one on this socket was still running |
 | `test_limit` | More than 5 `test_utterance` on one socket; reload the page to test again |
 | `test_after_join` | A `test_utterance` arrived on a socket that already joined a room |
+| `camera_limit` | A `camera` `on: true` arrived while `MAX_CAMERAS` cameras were already on in the room (T-49); the camera button shows it, no error banner |
+| `chat_limit` | More than `CHAT_PER_MINUTE` chat messages in 60 s on one connection (T-60); the message is dropped and the chat panel shows a calm note, no error banner |
 
 ## 7. HTTP endpoints
 
 | Method and path | Result |
 | --- | --- |
 | `GET /health` | `{"status": "ok"}` |
-| `GET /rooms/{room_id}/transcript?lang=tr` | `text/plain; charset=utf-8` transcript in that language, header `Content-Disposition: attachment; filename="transcript-<room_id>-<lang>.txt"`. `404` if the room is unknown. |
+| `GET /rooms/{room_id}/transcript?lang=tr&format=txt` | The transcript in that language. `format` is `txt` (default, `text/plain; charset=utf-8`), `srt` (`application/x-subrip; charset=utf-8`) or `vtt` (`text/vtt; charset=utf-8`, T-47); header `Content-Disposition: attachment; filename="transcript-<room_id>-<lang>.<format>"`. `404` if the room is unknown, `400` for a missing or unsupported `lang` or `format`. The `txt` file also has the chat messages (T-60) in time order as `[HH:MM:SS] Name (chat): text`; `srt` and `vtt` never do (chat has no timing). |
 | `GET /rooms/{room_id}/peek` | `{"room_id", "exists": bool, "ended": bool, "participants": [{"name", "language"}]}`. Who is in the room, for the ready screen; no ids, nothing is created (an unknown room is `exists: false` with no participants, status 200). `400` if the room id fails the pattern of section 6. |
 
 Transcript line format: `[HH:MM:SS] Speaker: text` (time is local time of the backend), one line per utterance, in `lang`; if an utterance has no translation into `lang`, the source text is used.
+
+Subtitle files (T-47): one cue per utterance, text `Speaker: text` on one line (same language rule). Times count from the room's creation, so they line up with a recording started with the meeting: a cue starts when its utterance was stored, lasts its reading time (`len(text) / 15` s, clamped to 1.5 to 7 s), ends no later than the next cue starts, and lasts at least 0.5 s. SRT numbers its cues and writes `HH:MM:SS,mmm`; WebVTT starts with `WEBVTT` and writes `HH:MM:SS.mmm`.
 
 ## 8. Audio format decisions
 
@@ -248,12 +269,17 @@ Backend variables are read in `backend/app/config.py` (`Settings`) from the proc
 | `BACKEND_HOST` | `127.0.0.1` | uvicorn bind address |
 | `BACKEND_PORT` | `8000` | uvicorn port |
 | `ALLOWED_ORIGINS` | `http://localhost:3000` | CORS origins, comma separated |
-| `SUPPORTED_LANGUAGES` | `tr,en` | Enabled language codes; add `de` etc. for the bonus language |
+| `SUPPORTED_LANGUAGES` | `tr,en,de,es,fr` | Enabled language codes. Must contain every language the join form offers (`frontend/lib/languages.ts`); a test fails when the two drift |
 | `MAX_PARTICIPANTS` | `6` | Per room |
 | `MAX_VIEWERS` | `300` | Audience viewers per room (the stage is not counted); the next phone gets `room_full_viewers` |
+| `MAX_CAMERAS` | `4` | Cameras on at once per room (minimum 1, T-49); the next `camera` `on: true` gets `camera_limit` |
+| `CHAT_PER_MINUTE` | `20` | Chat messages per minute per connection (T-60); more get `chat_limit` |
+| `MAX_CHAT_HISTORY` | `200` | Chat messages a room keeps for late joiners, the transcript download and the summary (T-60); older ones are dropped |
 | `MAX_AUDIO_BYTES` | `2000000` | Largest accepted decoded audio |
 | `MAX_UTTERANCE_SECONDS` | `30` | Longest accepted `duration_ms` |
 | `ROOM_TTL_MINUTES` | `120` | Idle rooms are dropped after this |
+| `DEMO_ROOM_ENABLED` | `1` | `1` replays the saved demo meeting in the room named by `DEMO_ROOM_ID` while someone is in it; `0` switches the demo room off |
+| `DEMO_ROOM_ID` | `canli-demo` | Room id of the saved demo meeting |
 | `MODEL_CONCURRENCY` | `1` | Parallel model calls. Keep at 1: the model classes are not thread-safe (section 4) |
 | `MOCK_MODELS` | `0` | `1` forces mock STT, translation, summary and TTS (no downloads, no keys) |
 | `WHISPER_BACKEND` | `faster-whisper` | `faster-whisper` or `mock` |
@@ -279,7 +305,7 @@ Backend variables are read in `backend/app/config.py` (`Settings`) from the proc
 | `ELEVENLABS_API_KEY` | empty | ElevenLabs key, optional, local `.env` only |
 | `ELEVENLABS_VOICE_ID` | `JBFqnCBsd6RMkjVDRZzb` | The one pre-made voice ("George" in the ElevenLabs quickstart) |
 | `ELEVENLABS_DUB_VOICE_IDS` | George, Sarah, Brian, Charlotte (default voices) | Dubbing (T-45): one voice per speaker in join order, kept for the meeting; empty means everyone gets `ELEVENLABS_VOICE_ID` |
-| `ELEVENLABS_MODEL_ID` | `eleven_flash_v2_5` | Low-latency model that covers Turkish and English |
+| `ELEVENLABS_MODEL_ID` | `eleven_flash_v2_5` | Low-latency model that covers Turkish, English and German |
 | `HF_HOME` | Hugging Face default | Optional: where models are cached |
 
 Frontend variables (in `frontend/.env.local`, names start with `NEXT_PUBLIC_` because the browser reads them):
@@ -288,6 +314,9 @@ Frontend variables (in `frontend/.env.local`, names start with `NEXT_PUBLIC_` be
 | --- | --- | --- |
 | `NEXT_PUBLIC_BACKEND_WS_URL` | `ws://localhost:8000/ws` | WebSocket endpoint |
 | `NEXT_PUBLIC_BACKEND_HTTP_URL` | `http://localhost:8000` | Transcript download base URL |
+| `NEXT_PUBLIC_TURN_URL` | empty | Optional TURN server for camera video across networks (T-49): one url or several separated by commas (`turn:` or `turns:`). Used only when all three TURN variables are set |
+| `NEXT_PUBLIC_TURN_USERNAME` | empty | TURN user name |
+| `NEXT_PUBLIC_TURN_CREDENTIAL` | empty | TURN password. Never commit a real value; it reaches the browser, so use a short-lived or demo-only credential |
 
 ## 11. Errors the user sees
 
@@ -348,7 +377,17 @@ Room screen (`/room/[roomId]`):
 
 The subtitle list auto-scrolls to the newest line. The user's own lines come from `transcript`, other people's lines from `translation`.
 
-Stage (`/room/<id>/stage`, T-39): the projector page. Joins as `stage`. The live caption is at least 56 px at 1920x1080 (68 px, stepping down to 60 and 56 for long sentences) and everything scales with the screen. The speaker's name and colour, the spoken language and its translation side by side (the pair comes from the room's languages and can be switched with the `TR ⇄ EN` button when there are more than two), the two lines before it fading above, new lines sliding in (reduced motion: in place), a "Listening" pulse after 7 s of silence, the live audience counter ("52 reading in Türkçe · 23 in English · 5 in Deutsch"), the QR code in the bottom-left corner and the reaction lane on the right edge.
+Stage (`/room/<id>/stage`, T-39): the projector page. Joins as `stage`. The live caption is at least 56 px at 1920x1080 (68 px, stepping down to 60 and 56 for long sentences) and everything scales with the screen. The speaker's name and colour, the spoken language and its translation side by side (the pair comes from the room's languages and can be switched with the `TR ⇄ EN` button when there are more than two; the button lists every room language, the pair in use first and highlighted, for example `TR ⇄ EN | DE`), the two lines before it fading above, new lines sliding in (reduced motion: in place), a "Listening" pulse after 7 s of silence, the live audience counter ("52 reading in Türkçe · 23 in English · 5 in Deutsch", and a total line such as "80 people reading live" only when more than one language is counted), the QR code in the bottom-left corner and the reaction lane on the right edge. A live caption that does not fit its space shrinks in steps (down to 60 percent) and drops the history lines instead of running under the top bar or the QR card. In a narrow window (under 700 px, for example a phone) the page scales from 760 px, the two languages stack and the QR card is hidden.
+
+Room: camera tiles and button (T-50): when a speaker turns the camera on (the camera button in the control dock, or `V`), the room shows a grid of 16:9 video tiles above the live captions, at most 6. Your own tile comes first and is mirrored; everyone else's shows a name and a language chip on a dark gradient. People without a camera get an avatar tile with their initials. A tile glows in the speaker's tint while that person talks (the T-42 signal). Wide screens use 1 to 4 columns (3 columns for 5 and 6 tiles); screens under 640 px use 2 columns, or 3 for 5 and 6 tiles; a last row that is not full is centred. A tile says "Connecting", "Reconnecting" or "Video unavailable" with a Reconnect button while its video is not there. The camera button has honest states: off, starting, on (amber dot), blocked, no camera or insecure page (phones need the https tunnel), busy, and room limit (`MAX_CAMERAS`, default 4); a problem opens a one-sentence note with Try again where that helps. The captions keep their cinema look and are never covered, and a room without a camera is exactly the room of before. Video travels peer to peer between speakers (WebRTC mesh); the server only relays signaling (section 6). The camera mesh carries video only.
+
+Room: people panel (T-59): the head count in the top bar is a button (shortcut `P`) that opens a list of everyone in the room: you first, then whoever is talking, then join order. Each row shows the avatar in the person's tint, the name ("You" for yourself), the language, a camera icon when their camera is on, the mic badge (speaking, listening or mic off, as each person reports it), and "Joined 3 min ago" as seen by this browser (people already there when you came in read "Here before you"; the server sends no join time). From 1024 px it is a non-modal 340 px drawer on the right that ends above the assistant corner card; captions, dock and video tiles make room for it. Below 1024 px it is a modal bottom sheet (at most 70% of the height) that keeps keyboard focus inside. Escape, the close button or a click outside closes it, and focus goes back to where it was.
+
+Room: text chat (T-60): the chat button in the dock (shortcut `C`; on phones it sits in the More menu) opens a chat where everyone writes in their own language and reads every message in theirs, translated once per language by the same translator as the captions. Messages are grouped by sender, your own on the right; a translated message has a "Show original" link that shows what was typed, per message. A message whose translation failed shows the original with "Not translated". Enter sends, Shift+Enter adds a line; a counter appears near the 500-character limit. While the chat is closed the dock button (phones: the More button) shows how many messages came in from others. Past `CHAT_PER_MINUTE` the panel shows a calm note and puts the refused message back in the field, with no red banner. It takes the people panel's place (only one of the two is open): from 1024 px a non-modal 360 px drawer on the right that ends above the assistant card and stays open while you use the room; below 1024 px a modal bottom sheet that closes on a tap outside. Late joiners read the history (at most `MAX_CHAT_HISTORY`) in their language. Audience phones and the stage never show chat. The chat is in the `txt` transcript download and in the end-of-meeting summary, never in `srt` or `vtt`.
+
+Live voice (`frontend/lib/rtc/voice*.ts`, `components/VoiceAudio.tsx`): remote participants hear each other like in Meet. Every speaker opens one audio-only WebRTC connection to every other speaker (up to the room's 6 speakers, camera on or off), separate from the camera mesh and signaled with `channel: "voice"`. The smaller participant id always offers, so offers never collide; the line is created at join and stays open, and the microphone is plugged in and out with `replaceTrack` (mic off = nothing is sent, no renegotiation). The track is the one `useHandsFreeMic` already opened (the browser asks once), now captured with echo cancellation, noise suppression and auto gain; captions and translation still segment the same stream. Remote voices play through hidden `<audio autoplay>` elements; if the browser blocks autoplay a "Click to enable audio" pill appears and any tap or key press retries. The header's **Hear voices** button (default on) mutes the other speakers for in-person demos, and the voices duck to 25% while a read-aloud clip plays. The stage and the audience phones stay silent (the projector shares the hall). Without a TURN server some network pairs cannot connect, as with video.
+
+Stage: speaker video (T-51): the projector page also receives the speakers' video (receive only: it never opens a camera, never sends a track and never asks for permission). The current speaker's face is shown in a 16:9 box above the giant captions, centred in the free middle of the header band (room name left, language switch right), about 296 px high at 1920x1080 and at most 31 percent of the screen height; under 700 px of height it is at most 30 percent or 18 rem. The box has a rounded corner, a hairline border, a soft shadow, a ring in the speaker's tint (the colour of their name in the captions), the name and language chip bottom-left on a dark gradient and a small amber "live" dot. Who is featured, in this order: (1) someone speaking now (phase `speaking`), the one who started last; (2) the author of the newest caption (by participant id, not by name) for 6 s after it arrived; (3) the person on screen now, while their video exists; (4) the first camera that has a video. Only people with an arrived video can be featured. Anti-flicker: a new speaker must have been speaking 350 ms before they replace the current person, the current person stays at least 1.5 s, and if the current video disappears the switch is immediate. Two stacked video layers cross-fade in 250 ms (instant with reduced motion); the new layer is shown only after its first frame played, so there is never a black box or a spinner, and the box takes no room (and the page is exactly the page of before, with no `.st-video` element) while no video plays. The giant captions keep their size tiers. The QR tile scales with the screen so a 720p projector keeps room for the captions.
 
 Audience page (`/listen/<id>`, T-40): what the QR code opens, a light phone page. Pick a language (three large buttons), optional name, then live captions full screen in that language, an "Original" toggle, the summary when the meeting ends, and the five reaction buttons in a dock at the bottom. It joins as `viewer`, reconnects by itself after a lost connection and remembers the language for the tab. The QR code encodes `<page origin>/listen/<room>`, so behind the T-33 tunnel it is the public https address.
 
@@ -376,6 +415,8 @@ Live highlights (T-34): the room shows "Highlights (auto-detected)" (desktop: in
 | Decision | Chosen | Rejected | Why |
 | --- | --- | --- | --- |
 | Voice between people | None (translation screen only) | WebRTC / LiveKit voice rooms | Doubles the project and none of it is generative AI. The owner asked for a boring architecture. |
+| Camera between people | WebRTC mesh, video only (T-49) | An SFU or media server (LiveKit, mediasoup) | A peer-to-peer mesh of at most 4 cameras needs no media server, only a relay on the existing room socket. |
+| Voice between people | A separate audio-only WebRTC mesh between speakers, "Hear voices" switch, silent stage | Audio inside the camera links, an SFU | Participants are remote now and must hear each other. A separate mesh works with the camera off and leaves the proven video code untouched; the switch and the silent stage avoid echo when people share a hall. |
 | Recognition style | Hands-free: one tap turns listening on, voice-activity detection cuts one utterance per sentence | Continuous streaming recognition; push-to-talk (hold a button) | Streaming Whisper needs chunk stitching and is hard to debug. Whole sentences translate better. Push-to-talk was built first and dropped: the first press triggers the permission prompt, which steals the release, so short or interrupted holds were discarded without any message. |
 | STT library | faster-whisper (CTranslate2) | openai-whisper on PyTorch | faster-whisper documents up to 4x speed on the same models, lower memory, int8 on CPU, and no system FFmpeg needed (PyAV bundles it). Useful for Windows laptops. openai-whisper stays as a documented alternative since it is the original PyTorch code. Both are MIT licensed. |
 | Translation | NLLB-200 distilled 600M | Whisper's own translate task, Google Translate API | Whisper translation only targets English. NLLB covers TR to EN and EN to TR and any third language with the same code path. License is CC-BY-NC, fine for a course. |

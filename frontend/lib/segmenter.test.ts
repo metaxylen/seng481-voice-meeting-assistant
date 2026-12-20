@@ -68,7 +68,7 @@ describe("segments", () => {
   it("keeps one segment through a short pause (under 800 ms)", () => {
     const { seg, t } = calibrated();
     let at = feed(seg, 0.2, 1000, t);
-    at = feed(seg, 0.004, 600, at.t);
+    at = feed(seg, 0.004, 700, at.t);
     const more = feed(seg, 0.2, 1000, at.t);
     expect(more.events).toEqual([]);
     expect(seg.state()).toBe("speaking");

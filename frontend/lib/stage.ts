@@ -6,6 +6,8 @@ import type { ParticipantInfo, TranslationMessage } from "@/lib/protocol";
 /** One thing a speaker said, with the text we hold in each language. */
 export type StageCaption = {
   id: string;
+  /** The speaker's participant id (T-51: the stage features their video). Older callers may omit it. */
+  speakerId?: string;
   speakerName: string;
   ts: number;
   /** When the newest part of it arrived here (browser clock, ms): drives "listening". */
@@ -45,6 +47,7 @@ export function addCaption(
   texts[msg.target_language] = msg.text;
   const merged: StageCaption = {
     id: msg.utterance_id,
+    speakerId: msg.speaker_id,
     speakerName: msg.speaker_name,
     ts: msg.ts,
     receivedAt,

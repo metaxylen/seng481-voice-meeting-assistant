@@ -1,0 +1,442 @@
+{
+ "room_id": "canli-demo",
+ "speakers": [
+  {
+   "name": "Mark",
+   "language": "en",
+   "voice": 0,
+   "voice_id": "MLmBbCIDVDZvIlWwWvFk",
+   "participant_id": "demo_1"
+  },
+  {
+   "name": "Serenay",
+   "language": "tr",
+   "voice": 1,
+   "voice_id": "FDs1ZX5J4e4f2c2erxtW",
+   "participant_id": "demo_2"
+  },
+  {
+   "name": "Lena",
+   "language": "de",
+   "voice": 2,
+   "voice_id": "I592VybgtSQDGgm2P1db",
+   "participant_id": "demo_3"
+  },
+  {
+   "name": "Lucía",
+   "language": "es",
+   "voice": 3,
+   "voice_id": "MRt19tD6rMokUrV2rr6Z",
+   "participant_id": "demo_4"
+  },
+  {
+   "name": "Camille",
+   "language": "fr",
+   "voice": 4,
+   "voice_id": "d3AXX0BlgJHYFCuH9X88",
+   "participant_id": "demo_5"
+  }
+ ],
+ "turns": [
+  {
+   "speaker": "Mark",
+   "language": "en",
+   "texts": {
+    "en": "Morning everyone. Let's talk about the launch plan.",
+    "tr": "Günaydın herkese. Lansman planını konuşalım.",
+    "de": "Guten Morgen zusammen. Lasst uns über den Launch-Plan sprechen.",
+    "es": "Buenos días a todos. Hablemos del plan de lanzamiento.",
+    "fr": "Bonjour à tous. Parlons du plan de lancement."
+   },
+   "duration_s": 2.48,
+   "gap_s": 0.6,
+   "audio_s": {
+    "orig": 2.48,
+    "tr": 2.76,
+    "de": 3.51,
+    "es": 2.85,
+    "fr": 2.44
+   }
+  },
+  {
+   "speaker": "Serenay",
+   "language": "tr",
+   "texts": {
+    "en": "Good morning. The product page is almost ready; we're running the final tests.",
+    "tr": "Günaydın. Ürün sayfası neredeyse hazır, son testleri yapıyoruz.",
+    "de": "Guten Morgen. Die Produktseite ist fast fertig, wir führen gerade die letzten Tests durch.",
+    "es": "Buenos días. La página del producto está casi lista; estamos haciendo las últimas pruebas.",
+    "fr": "Bonjour. La page produit est presque prête, nous faisons les derniers tests."
+   },
+   "duration_s": 4.39,
+   "gap_s": 0.6,
+   "audio_s": {
+    "orig": 4.39,
+    "en": 4.11,
+    "de": 5.46,
+    "es": 5.55,
+    "fr": 5.13
+   }
+  },
+  {
+   "speaker": "Lena",
+   "language": "de",
+   "texts": {
+    "en": "Good morning. The documentation is done; I'm just checking the examples.",
+    "tr": "Günaydın. Dokümantasyon hazır, sadece örnekleri kontrol ediyorum.",
+    "de": "Guten Morgen. Die Dokumentation ist fertig, ich prüfe nur noch die Beispiele.",
+    "es": "Buenos días. La documentación está terminada; solo estoy revisando los ejemplos.",
+    "fr": "Bonjour. La documentation est terminée, je vérifie juste les exemples."
+   },
+   "duration_s": 5.18,
+   "gap_s": 0.6,
+   "audio_s": {
+    "orig": 5.18,
+    "en": 4.34,
+    "tr": 4.29,
+    "es": 5.32,
+    "fr": 4.43
+   }
+  },
+  {
+   "speaker": "Lucía",
+   "language": "es",
+   "texts": {
+    "en": "Good morning. The social media material is ready.",
+    "tr": "Günaydın. Sosyal medya içerikleri hazır.",
+    "de": "Guten Morgen. Das Material für die sozialen Medien ist fertig.",
+    "es": "Buenos días. Ya tengo listo el material para las redes sociales.",
+    "fr": "Bonjour. Le contenu pour les réseaux sociaux est prêt."
+   },
+   "duration_s": 3.74,
+   "gap_s": 0.6,
+   "audio_s": {
+    "orig": 3.74,
+    "en": 2.67,
+    "tr": 2.53,
+    "de": 3.46,
+    "fr": 3.23
+   }
+  },
+  {
+   "speaker": "Camille",
+   "language": "fr",
+   "texts": {
+    "en": "Hello. Customer support is trained, so we can answer questions from day one.",
+    "tr": "Merhaba. Müşteri desteği eğitildi, lansmandan itibaren soruları yanıtlayabiliriz.",
+    "de": "Guten Tag. Der Kundensupport ist geschult, wir können ab dem Start Fragen beantworten.",
+    "es": "Hola. El soporte al cliente ya está formado, así que podemos responder preguntas desde el primer día.",
+    "fr": "Bonjour. Le support client est formé, on peut répondre aux questions dès le lancement."
+   },
+   "duration_s": 3.83,
+   "gap_s": 0.6,
+   "audio_s": {
+    "orig": 3.83,
+    "en": 3.55,
+    "tr": 4.25,
+    "de": 4.2,
+    "es": 4.67
+   }
+  },
+  {
+   "speaker": "Mark",
+   "language": "en",
+   "texts": {
+    "en": "Great. Are we still aiming for the fifteenth of March?",
+    "tr": "Harika. Hâlâ 15 Mart'ı hedefliyor muyuz?",
+    "de": "Super. Peilen wir immer noch den 15. März an?",
+    "es": "Genial. ¿Seguimos apuntando al 15 de marzo?",
+    "fr": "Parfait. On vise toujours le 15 mars ?"
+   },
+   "duration_s": 2.9,
+   "gap_s": 0.6,
+   "audio_s": {
+    "orig": 2.9,
+    "tr": 2.58,
+    "de": 2.85,
+    "es": 2.76,
+    "fr": 2.39
+   }
+  },
+  {
+   "speaker": "Serenay",
+   "language": "tr",
+   "texts": {
+    "en": "Yes, but we need to fix the bug on the payment screen first.",
+    "tr": "Evet, ama ödeme ekranındaki hatayı önce çözmemiz gerekiyor.",
+    "de": "Ja, aber zuerst müssen wir den Fehler auf der Bezahlseite beheben.",
+    "es": "Sí, pero primero tenemos que corregir el error de la pantalla de pago.",
+    "fr": "Oui, mais nous devons d'abord corriger le bug de l'écran de paiement."
+   },
+   "duration_s": 4.2,
+   "gap_s": 0.6,
+   "audio_s": {
+    "orig": 4.2,
+    "en": 3.27,
+    "de": 3.78,
+    "es": 5.08,
+    "fr": 4.02
+   }
+  },
+  {
+   "speaker": "Lena",
+   "language": "de",
+   "texts": {
+    "en": "I can help next week if you send me the bug list.",
+    "tr": "Hata listesini bana gönderirseniz gelecek hafta yardımcı olabilirim.",
+    "de": "Ich kann nächste Woche helfen, wenn ihr mir die Fehlerliste schickt.",
+    "es": "Puedo ayudar la semana que viene si me enviáis la lista de errores.",
+    "fr": "Je peux aider la semaine prochaine si vous m'envoyez la liste des bugs."
+   },
+   "duration_s": 3.92,
+   "gap_s": 0.6,
+   "audio_s": {
+    "orig": 3.92,
+    "en": 2.67,
+    "tr": 4.02,
+    "es": 4.06,
+    "fr": 3.41
+   }
+  },
+  {
+   "speaker": "Mark",
+   "language": "en",
+   "texts": {
+    "en": "Perfect. Serenay, can you send Lena the bug list today?",
+    "tr": "Mükemmel. Serenay, hata listesini bugün Lena'ya gönderebilir misin?",
+    "de": "Perfekt. Serenay, kannst du Lena die Fehlerliste heute schicken?",
+    "es": "Perfecto. Serenay, ¿puedes enviarle hoy la lista de errores a Lena?",
+    "fr": "Parfait. Serenay, peux-tu envoyer la liste des bugs à Lena aujourd'hui ?"
+   },
+   "duration_s": 3.27,
+   "gap_s": 0.6,
+   "audio_s": {
+    "orig": 3.27,
+    "tr": 4.39,
+    "de": 3.78,
+    "es": 3.32,
+    "fr": 4.06
+   }
+  },
+  {
+   "speaker": "Serenay",
+   "language": "tr",
+   "texts": {
+    "en": "Sure, I'll send it this afternoon.",
+    "tr": "Tabii, bugün öğleden sonra göndereceğim.",
+    "de": "Klar, ich schicke sie heute Nachmittag.",
+    "es": "Claro, la envío esta tarde.",
+    "fr": "Bien sûr, je l'envoie cet après-midi."
+   },
+   "duration_s": 2.53,
+   "gap_s": 0.6,
+   "audio_s": {
+    "orig": 2.53,
+    "en": 1.83,
+    "de": 2.39,
+    "es": 1.6,
+    "fr": 2.34
+   }
+  },
+  {
+   "speaker": "Camille",
+   "language": "fr",
+   "texts": {
+    "en": "We should also double-check the prices for Europe before the launch.",
+    "tr": "Lansmandan önce Avrupa için fiyatları da bir kez daha kontrol etmeliyiz.",
+    "de": "Wir sollten vor dem Launch auch die Preise für Europa noch einmal prüfen.",
+    "es": "También deberíamos revisar otra vez los precios para Europa antes del lanzamiento.",
+    "fr": "Il faudrait aussi revérifier les prix pour l'Europe avant le lancement."
+   },
+   "duration_s": 3.37,
+   "gap_s": 0.6,
+   "audio_s": {
+    "orig": 3.37,
+    "en": 3.23,
+    "tr": 3.41,
+    "de": 3.46,
+    "es": 3.83
+   }
+  },
+  {
+   "speaker": "Mark",
+   "language": "en",
+   "texts": {
+    "en": "Good point. I suggest we keep the price at nineteen euros.",
+    "tr": "İyi nokta. Fiyatı 19 euroda tutmayı öneriyorum.",
+    "de": "Guter Punkt. Ich schlage vor, den Preis bei 19 Euro zu belassen.",
+    "es": "Buen punto. Propongo mantener el precio en 19 euros.",
+    "fr": "Bon point. Je propose de garder le prix à 19 euros."
+   },
+   "duration_s": 2.76,
+   "gap_s": 0.6,
+   "audio_s": {
+    "orig": 2.76,
+    "tr": 3.09,
+    "de": 3.83,
+    "es": 3.46,
+    "fr": 2.95
+   }
+  },
+  {
+   "speaker": "Serenay",
+   "language": "tr",
+   "texts": {
+    "en": "I agree. We look cheaper than the competition and still high quality.",
+    "tr": "Bence de doğru. Rakiplerden daha ucuz ve kaliteli görünüyoruz.",
+    "de": "Das sehe ich auch so. Wir wirken günstiger als die Konkurrenz und trotzdem hochwertig.",
+    "es": "Estoy de acuerdo. Parecemos más baratos que la competencia y aun así de buena calidad.",
+    "fr": "Je suis d'accord. Nous paraissons moins chers que la concurrence tout en restant de qualité."
+   },
+   "duration_s": 3.69,
+   "gap_s": 0.6,
+   "audio_s": {
+    "orig": 3.69,
+    "en": 4.62,
+    "de": 5.13,
+    "es": 5.04,
+    "fr": 5.41
+   }
+  },
+  {
+   "speaker": "Lucía",
+   "language": "es",
+   "texts": {
+    "en": "I agree. Customers like a clear price with no surprises.",
+    "tr": "Katılıyorum. Müşteriler sürpriz içermeyen, net bir fiyatı seviyor.",
+    "de": "Ich stimme zu. Kunden mögen einen klaren Preis ohne Überraschungen.",
+    "es": "Estoy de acuerdo. A los clientes les gusta que el precio sea claro y sin sorpresas.",
+    "fr": "Je suis d'accord. Les clients apprécient un prix clair, sans mauvaises surprises."
+   },
+   "duration_s": 4.71,
+   "gap_s": 0.6,
+   "audio_s": {
+    "orig": 4.71,
+    "en": 3.13,
+    "tr": 4.2,
+    "de": 4.62,
+    "fr": 4.67
+   }
+  },
+  {
+   "speaker": "Lena",
+   "language": "de",
+   "texts": {
+    "en": "Agreed. Then the decision is made.",
+    "tr": "Kabul. O halde karar verildi.",
+    "de": "Einverstanden. Dann ist die Entscheidung gefallen.",
+    "es": "De acuerdo. Entonces la decisión está tomada.",
+    "fr": "D'accord. La décision est donc prise."
+   },
+   "duration_s": 3.13,
+   "gap_s": 0.6,
+   "audio_s": {
+    "orig": 3.13,
+    "en": 1.93,
+    "tr": 2.34,
+    "es": 2.67,
+    "fr": 2.58
+   }
+  },
+  {
+   "speaker": "Mark",
+   "language": "en",
+   "texts": {
+    "en": "Decision made, the price stays at nineteen euros.",
+    "tr": "Karar verildi: fiyat 19 euro olarak kalıyor.",
+    "de": "Entscheidung gefallen: Der Preis bleibt bei 19 Euro.",
+    "es": "Decisión tomada: el precio se queda en 19 euros.",
+    "fr": "Décision prise : le prix reste à 19 euros."
+   },
+   "duration_s": 2.62,
+   "gap_s": 0.6,
+   "audio_s": {
+    "orig": 2.62,
+    "tr": 2.67,
+    "de": 3.18,
+    "es": 3.41,
+    "fr": 2.67
+   }
+  },
+  {
+   "speaker": "Serenay",
+   "language": "tr",
+   "texts": {
+    "en": "So who will prepare the launch announcement?",
+    "tr": "Peki lansman duyurusunu kim hazırlayacak?",
+    "de": "Und wer bereitet die Launch-Ankündigung vor?",
+    "es": "Entonces, ¿quién preparará el anuncio del lanzamiento?",
+    "fr": "Alors, qui va préparer l'annonce du lancement ?"
+   },
+   "duration_s": 2.76,
+   "gap_s": 0.6,
+   "audio_s": {
+    "orig": 2.76,
+    "en": 2.16,
+    "de": 2.62,
+    "es": 3.09,
+    "fr": 2.44
+   }
+  },
+  {
+   "speaker": "Mark",
+   "language": "en",
+   "texts": {
+    "en": "I will write the announcement and share it on Friday.",
+    "tr": "Duyuruyu ben yazacağım ve Cuma günü paylaşacağım.",
+    "de": "Ich schreibe die Ankündigung und teile sie am Freitag.",
+    "es": "Yo redactaré el anuncio y lo compartiré el viernes.",
+    "fr": "Je rédige l'annonce et je la partage vendredi."
+   },
+   "duration_s": 2.58,
+   "gap_s": 0.6,
+   "audio_s": {
+    "orig": 2.58,
+    "tr": 2.81,
+    "de": 3.09,
+    "es": 2.76,
+    "fr": 2.34
+   }
+  },
+  {
+   "speaker": "Lena",
+   "language": "de",
+   "texts": {
+    "en": "Great. I'll take care of translating the announcement into German.",
+    "tr": "Harika. Duyurunun Almancaya çevirisini ben üstleniyorum.",
+    "de": "Super. Ich übernehme die Übersetzung der Ankündigung ins Deutsche.",
+    "es": "Genial. Yo me encargo de traducir el anuncio al alemán.",
+    "fr": "Super. Je m'occupe de la traduction de l'annonce en allemand."
+   },
+   "duration_s": 4.29,
+   "gap_s": 0.6,
+   "audio_s": {
+    "orig": 4.29,
+    "en": 3.51,
+    "tr": 3.69,
+    "es": 3.18,
+    "fr": 3.55
+   }
+  },
+  {
+   "speaker": "Lucía",
+   "language": "es",
+   "texts": {
+    "en": "I'll post it on social media on Friday afternoon.",
+    "tr": "Cuma öğleden sonra sosyal medyada ben paylaşırım.",
+    "de": "Ich veröffentliche sie am Freitagnachmittag in den sozialen Medien.",
+    "es": "Yo me encargo de publicarlo en redes sociales el viernes por la tarde.",
+    "fr": "Je la publie sur les réseaux sociaux vendredi après-midi."
+   },
+   "duration_s": 3.32,
+   "gap_s": 0.6,
+   "audio_s": {
+    "orig": 3.32,
+    "en": 2.72,
+    "tr": 2.99,
+    "de": 3.83,
+    "fr": 2.9
+   }
+  }
+ ]
+}

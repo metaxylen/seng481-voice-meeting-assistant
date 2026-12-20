@@ -2,7 +2,6 @@
 
 import { useParams, useRouter } from "next/navigation";
 import { useEffect, useMemo, useSyncExternalStore } from "react";
-import { PageLoading } from "@/components/PageLoading";
 import { ReadyScreen } from "@/components/ReadyScreen";
 import { parseJoinInfo, readJoinInfoRaw } from "@/lib/session";
 
@@ -25,7 +24,11 @@ export function ReadyClient() {
   }, [missing, roomId, router]);
 
   if (raw === null || missing || info === null) {
-    return <PageLoading label="Getting ready…" />;
+    return (
+      <main className="flex flex-1 items-center justify-center">
+        <p className="text-muted">Getting ready&hellip;</p>
+      </main>
+    );
   }
   return <ReadyScreen info={info} onJoin={() => router.push("/room/" + encodeURIComponent(roomId))} />;
 }

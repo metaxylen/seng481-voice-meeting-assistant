@@ -1,10 +1,18 @@
 "use client";
 
 import { useCallback, useEffect, useReducer, useRef } from "react";
+import type { CameraChannel } from "@/lib/rtc/contract";
 import { DEMO_SCRIPT, DEMO_SELF_ID, DEMO_SUMMARY } from "@/lib/demo";
 import { parseServerMessage, type ServerMessage } from "@/lib/protocol";
 import { initialRoomState, roomReducer } from "@/lib/roomState";
 import type { RoomApi } from "@/lib/useRoomSocket";
+
+// The scripted demo has no backend and no other people: camera video is inert.
+const DEMO_CAMERA: CameraChannel = {
+  cameras: [],
+  send: () => false,
+  subscribe: () => () => {},
+};
 
 /**
  * Same shape as useRoomSocket, but fed by a script instead of a WebSocket.
@@ -31,8 +39,8 @@ export function useDemoRoom(): RoomApi {
   }, [feed]);
 
   const sendUtterance = useCallback(
-    (): string => {
-      const id = crypto.randomUUID();
+    (_audioB64?: string, _mimeType?: string, _durationMs?: number, utteranceId?: string): string => {
+      const id = utteranceId ?? crypto.randomUUID();
       // Like the backend in mock mode: what you said comes back as your own line.
       timers.current.push(
         setTimeout(
@@ -61,6 +69,30 @@ export function useDemoRoom(): RoomApi {
 
   const noop = useCallback(() => {}, []);
 
+  // Text chat (T-60) without a backend: your message comes back as your own, untranslated.
+  const chatCount = useRef(0);
+  const sendChat = useCallback(
+    (text: string): boolean => {
+      const original = text.trim();
+      if (!original) return false;
+      chatCount.current += 1;
+      feed({
+        type: "chat",
+        id: `demo_chat_${chatCount.current}`,
+        participant_id: DEMO_SELF_ID,
+        name: "Doruk",
+        source_language: "en",
+        original,
+        text: original,
+        target_language: "en",
+        translated: false,
+        ts: Date.now() / 1000,
+      });
+      return true;
+    },
+    [feed],
+  );
+
   return {
     status: state.status,
     selfId: state.selfId,
@@ -71,14 +103,24 @@ export function useDemoRoom(): RoomApi {
     error: state.error,
     ttsQueue: state.ttsQueue,
     speakers: state.speakers,
+    partials: state.partials,
+    startedAt: state.startedAt,
     setSpeaking: noop,
+    setMic: noop,
+    setTts: noop,
+    mics: state.mics,
     // The scripted demo has no backend: `joined` without `assistant` shows the "needs a key" note.
     assistant: state.assistant,
     ask: useCallback(() => false, []),
+    chat: state.chat,
+    chatLimited: state.chatLimited,
+    sendChat,
     sendUtterance,
+    sendPartial: useCallback(() => false, []),
     endMeeting,
     leave: noop,
     reconnect: noop,
     clearError: useCallback(() => dispatch({ type: "clearError" }), []),
+    camera: DEMO_CAMERA,
   };
 }

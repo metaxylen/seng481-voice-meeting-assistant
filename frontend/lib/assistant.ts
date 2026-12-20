@@ -86,3 +86,101 @@ export function assistantNotice(state: AssistantState): string | null {
 export function hasFreshNotes(notes: LiveSummaryMessage | null, seenTs: number): boolean {
   return notes !== null && notes.ts > seenTs;
 }
+
+// ---- corner card (desktop) and answer timeout ----
+
+/** The card lives in the bottom-right corner from this viewport width; below it the drawer is used. */
+export const CARD_MIN_WIDTH = 1024;
+export const CARD_MEDIA_QUERY = `(min-width: ${CARD_MIN_WIDTH}px)`;
+
+/** Below this width the card has no room beside the captions and dock, so it starts as a pill (opening it floats it over the room). */
+export const CARD_ROOM_WIDTH = 1280;
+export const CARD_ROOM_QUERY = `(min-width: ${CARD_ROOM_WIDTH}px)`;
+
+/** An answer that takes longer than this counts as failed on screen (the backend may never reply). */
+export const ANSWER_TIMEOUT_MS = 15_000;
+export const TIMEOUT_NOTICE = "Couldn't answer right now, try again";
+
+export const ASSISTANT_MINIMISED_KEY = "assistantMinimised";
+
+/** Reads whether the reader collapsed the card to a pill; expanded by default, storage may throw. */
+export function loadMinimised(storage: Pick<Storage, "getItem"> | null | undefined): boolean {
+  try {
+    return storage?.getItem(ASSISTANT_MINIMISED_KEY) === "1";
+  } catch {
+    return false;
+  }
+}
+
+/** The reader's saved choice, or null when they never made one (storage may throw). */
+export function loadMinimisedChoice(storage: Pick<Storage, "getItem"> | null | undefined): boolean | null {
+  try {
+    const v = storage?.getItem(ASSISTANT_MINIMISED_KEY);
+    return v === "1" ? true : v === "0" ? false : null;
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Where the card's top may sit: the viewport height left under the lowest camera tile or avatar that
+ * shares its columns (bottoms are viewport y values), less the gap above and the margin below.
+ * Never below minHeight, so the header and the question box always stay.
+ */
+export function cardMaxHeight(
+  viewportHeight: number,
+  obstacleBottoms: readonly number[],
+  gap = 16,
+  bottomMargin = 24,
+  minHeight = 176,
+): number | null {
+  if (obstacleBottoms.length === 0) return null;
+  const lowest = Math.max(...obstacleBottoms);
+  return Math.max(minHeight, Math.floor(viewportHeight - lowest - gap - bottomMargin));
+}
+
+export function saveMinimised(storage: Pick<Storage, "setItem"> | null | undefined, minimised: boolean): void {
+  try {
+    storage?.setItem(ASSISTANT_MINIMISED_KEY, minimised ? "1" : "0");
+  } catch {
+    // Ignore: the choice still applies for this visit.
+  }
+}
+
+/** When each unanswered question was first seen (ms); answered ones are dropped. Returns the same object when nothing changed. */
+export function trackAsked(
+  seen: Readonly<Record<string, number>>,
+  questions: readonly AssistantQuestion[],
+  nowMs: number,
+): Record<string, number> {
+  const next: Record<string, number> = {};
+  let changed = false;
+  for (const q of questions) {
+    if (q.answer !== null) continue;
+    next[q.id] = seen[q.id] ?? nowMs;
+    if (seen[q.id] === undefined) changed = true;
+  }
+  if (!changed && Object.keys(next).length === Object.keys(seen).length) return seen;
+  return next;
+}
+
+export type QuestionStatus = "answered" | "thinking" | "timeout";
+
+export function questionStatus(
+  q: AssistantQuestion,
+  seen: Readonly<Record<string, number>>,
+  nowMs: number,
+): QuestionStatus {
+  if (q.answer !== null) return "answered";
+  const since = seen[q.id];
+  return since !== undefined && nowMs - since >= ANSWER_TIMEOUT_MS ? "timeout" : "thinking";
+}
+
+/** Like waitingForAnswer, but a question that timed out no longer blocks asking again. */
+export function stillThinking(
+  questions: readonly AssistantQuestion[],
+  seen: Readonly<Record<string, number>>,
+  nowMs: number,
+): boolean {
+  return questions.some((q) => questionStatus(q, seen, nowMs) === "thinking");
+}

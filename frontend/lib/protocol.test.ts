@@ -1,9 +1,13 @@
 import { describe, expect, it } from "vitest";
 import {
+  buildChatMessage,
+  buildCameraMessage,
   buildEndMeetingMessage,
   buildJoinMessage,
   buildLeaveMessage,
   buildReactMessage,
+  buildTtsMessage,
+  buildRtcMessage,
   buildTestUtteranceMessage,
   buildUtteranceMessage,
   parseServerMessage,
@@ -174,5 +178,92 @@ describe("test_result and test_utterance", () => {
       language: "tr",
       target_languages: ["en"],
     });
+  });
+});
+
+describe("camera and WebRTC signaling messages (T-49)", () => {
+  const parse = (value: unknown) => parseServerMessage(JSON.stringify(value));
+  const candidate = { candidate: "candidate:1 1 udp 1 10.0.0.2 5000 typ host", sdpMid: "0", sdpMLineIndex: 0 };
+
+  it("accepts valid camera, rtc_offer, rtc_answer, rtc_ice and rtc_close", () => {
+    const valid = [
+      { type: "camera", participant_id: "p_2", on: true },
+      { type: "camera", participant_id: "p_2", on: false },
+      { type: "rtc_offer", from: "p_1", sdp: "v=0" },
+      { type: "rtc_answer", from: "p_1", sdp: "v=0" },
+      { type: "rtc_ice", from: "p_1", candidate },
+      { type: "rtc_close", participant_id: "p_3" },
+    ];
+    for (const message of valid) expect(parse(message), message.type).toEqual(message);
+  });
+
+  it("rejects each when a field is missing or has the wrong type", () => {
+    const invalid = [
+      { type: "camera", participant_id: "p_2", on: "true" },
+      { type: "camera", participant_id: "p_2" },
+      { type: "camera", on: true },
+      { type: "rtc_offer", from: 3, sdp: "v=0" },
+      { type: "rtc_offer", sdp: "v=0" },
+      { type: "rtc_answer", from: "p_1" },
+      { type: "rtc_answer", from: "p_1", sdp: 5 },
+      { type: "rtc_ice", from: "p_1", candidate: "x" },
+      { type: "rtc_ice", from: "p_1", candidate: [candidate] },
+      { type: "rtc_ice", from: "p_1", candidate: null },
+      { type: "rtc_ice", candidate },
+      { type: "rtc_close" },
+      { type: "rtc_close", participant_id: 1 },
+    ];
+    for (const message of invalid) expect(parse(message), JSON.stringify(message)).toBeNull();
+  });
+
+  it("builds exactly the wire JSON", () => {
+    expect(JSON.parse(buildCameraMessage(true))).toEqual({ type: "camera", on: true });
+    expect(buildCameraMessage(false)).toBe('{"type":"camera","on":false}');
+    expect(buildRtcMessage({ type: "rtc_offer", to: "p_2", sdp: "v=0" })).toBe(
+      '{"type":"rtc_offer","to":"p_2","sdp":"v=0"}',
+    );
+    expect(buildRtcMessage({ type: "rtc_answer", to: "p_1", sdp: "a" })).toBe(
+      '{"type":"rtc_answer","to":"p_1","sdp":"a"}',
+    );
+    expect(JSON.parse(buildRtcMessage({ type: "rtc_ice", to: "p_4", candidate }))).toEqual({
+      type: "rtc_ice",
+      to: "p_4",
+      candidate,
+    });
+  });
+});
+
+describe("buildTtsMessage", () => {
+  it("is the tts message the server expects", () => {
+    expect(JSON.parse(buildTtsMessage(true))).toEqual({ type: "tts", on: true });
+  });
+});
+
+describe("chat messages (T-60)", () => {
+  const chat = {
+    type: "chat",
+    id: "c_1",
+    participant_id: "p_1",
+    name: "Ayse",
+    source_language: "tr",
+    original: "Merhaba",
+    text: "Hello",
+    target_language: "en",
+    translated: true,
+    ts: 1700000000,
+  };
+
+  it("parses a chat message", () => {
+    expect(parseServerMessage(JSON.stringify(chat))).toEqual(chat);
+  });
+
+  it("rejects a chat message with a missing or wrong field", () => {
+    expect(parseServerMessage(JSON.stringify({ ...chat, text: 5 }))).toBeNull();
+    expect(parseServerMessage(JSON.stringify({ ...chat, translated: "yes" }))).toBeNull();
+    expect(parseServerMessage(JSON.stringify({ ...chat, original: undefined }))).toBeNull();
+  });
+
+  it("builds the client chat message", () => {
+    expect(JSON.parse(buildChatMessage("  hi  "))).toEqual({ type: "chat", text: "hi" });
   });
 });

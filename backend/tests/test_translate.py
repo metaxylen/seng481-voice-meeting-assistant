@@ -17,3 +17,9 @@ def test_get_translator_mock_in_tests():
 
 def test_nllb_codes_are_mapped():
     assert languages.get_language("tr").nllb == "tur_Latn"
+
+
+def test_mock_translator_handles_german_both_ways():
+    t = MockTranslator()
+    assert t.translate("Merhaba", "tr", "de") == "[de] Merhaba"
+    assert t.translate("Hallo", "de", "en") == "[en] Hallo"
