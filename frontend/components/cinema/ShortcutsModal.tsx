@@ -10,6 +10,7 @@ const SHORTCUTS = [
   { key: "O", label: "Show or hide original words" },
   { key: "V", label: "Turn the camera on or off" },
   { key: "P", label: "Show the people in the room" },
+  { key: "C", label: "Open the chat" },
   { key: "Z", label: "Toggle Zen focus mode" },
   { key: "?", label: "Open keyboard shortcuts" },
   { key: "Esc", label: "Close open panels & dialogs" },

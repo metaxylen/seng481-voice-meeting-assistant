@@ -35,6 +35,7 @@ class ErrorCode(StrEnum):
     TEST_LIMIT = "test_limit"
     TEST_AFTER_JOIN = "test_after_join"
     CAMERA_LIMIT = "camera_limit"
+    CHAT_LIMIT = "chat_limit"
 
 
 class ProtocolError(Exception):
@@ -135,6 +136,31 @@ class AskMessage(BaseModel):
         return value
 
 
+MAX_CHAT_CHARS = 500
+# Control characters except the line break (Shift+Enter), plus line/paragraph separators and the
+# bidi overrides and isolates, which could make a message read differently from what was typed.
+_UNSAFE_CHAT_CHAR_RE = re.compile("[\u0000-\u0009\u000b-\u001f\u007f-\u009f\u2028\u2029\u202a-\u202e\u2066-\u2069]")
+
+
+class ChatMessage(BaseModel):
+    """A text chat message (T-60), typed in the sender's own language."""
+
+    type: Literal["chat"]
+    text: str = Field(max_length=4 * MAX_CHAT_CHARS)
+
+    @field_validator("text")
+    @classmethod
+    def _valid_text(cls, value: str) -> str:
+        value = value.strip()
+        if not value:
+            raise ValueError("chat text is empty")
+        if len(value) > MAX_CHAT_CHARS:
+            raise ValueError("chat text is too long")
+        if _UNSAFE_CHAT_CHAR_RE.search(value):
+            raise ValueError("chat text contains control characters")
+        return value
+
+
 class CameraMessage(BaseModel):
     """My camera started (on) or stopped (T-49). Only the state: video goes peer to peer."""
 
@@ -205,6 +231,7 @@ ClientMessage = (
     | SpeakingMessage
     | ReactMessage
     | AskMessage
+    | ChatMessage
     | CameraMessage
     | MicMessage
     | TtsPreferenceMessage
@@ -403,6 +430,21 @@ class RtcCloseMessage(BaseModel):
 
     type: Literal["rtc_close"] = "rtc_close"
     participant_id: str
+
+
+class ChatRelayMessage(BaseModel):
+    """One chat message for one reader (T-60): `text` is in the reader's language."""
+
+    type: Literal["chat"] = "chat"
+    id: str
+    participant_id: str
+    name: str
+    source_language: str
+    original: str
+    text: str
+    target_language: str
+    translated: bool
+    ts: float
 
 
 class MeetingEndedMessage(BaseModel):

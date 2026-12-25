@@ -23,6 +23,9 @@ class Settings(BaseSettings):
     max_viewers: int = 300
     # Cameras on at once in one room (T-49): a peer-to-peer mesh of 4 fits one laptop's upload.
     max_cameras: int = Field(default=4, ge=1)
+    # Translated text chat (T-60): messages per minute per connection, and per-room history.
+    chat_per_minute: int = Field(default=20, ge=1)
+    max_chat_history: int = Field(default=200, ge=1)
     max_audio_bytes: int = 2_000_000
     max_utterance_seconds: int = 30
     room_ttl_minutes: int = 120

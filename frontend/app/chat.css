@@ -1,0 +1,306 @@
+/*
+  The chat panel (T-60). It takes the people panel's place (people-panel.css): from 1024 px a
+  non-modal 360 px drawer on the right that ends above the assistant card or pill, and the
+  captions, the dock and the video tiles make room for it; below 1024 px a modal bottom sheet
+  with a handle. Only one of the two panels is open at a time.
+*/
+
+.cinema .chat-layer {
+  position: fixed;
+  inset: 0;
+  z-index: 40;
+  pointer-events: none;
+}
+
+.cinema .chat-backdrop {
+  position: absolute;
+  inset: 0;
+  background: rgb(0 0 0 / 0.55);
+  pointer-events: auto;
+}
+
+.cinema .chat-panel {
+  position: absolute;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  pointer-events: auto;
+  /* Phone: bottom sheet, tall enough for a conversation and the keyboard. */
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: min(75dvh, 40rem);
+  border-radius: 1.5rem 1.5rem 0 0;
+  padding-bottom: env(safe-area-inset-bottom);
+  animation: slide-in-up 260ms cubic-bezier(0.2, 0.8, 0.2, 1) both;
+}
+
+.cinema .chat-handle {
+  align-self: center;
+  width: 2.5rem;
+  height: 0.3125rem;
+  margin-top: 0.625rem;
+  border-radius: 9999px;
+  background: rgb(255 255 255 / 0.25);
+}
+
+.cinema .chat-list {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: 0.5rem 1rem 0.75rem;
+}
+
+.cinema .chat-empty {
+  padding: 1.5rem 0.5rem;
+  text-align: center;
+  color: var(--muted);
+  font-size: 1rem;
+}
+
+.cinema .chat-group {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  margin-top: 0.875rem;
+}
+
+.cinema .chat-group[data-own="true"] {
+  align-items: flex-end;
+}
+
+.cinema .chat-name {
+  display: flex;
+  align-items: center;
+  gap: 0.375rem;
+  margin: 0 0.5rem 0.25rem;
+  color: var(--tint);
+  font-size: 0.875rem;
+  font-weight: 700;
+}
+
+.cinema .chat-bubbles {
+  display: flex;
+  flex-direction: column;
+  align-items: inherit;
+  gap: 0.25rem;
+  max-width: 88%;
+}
+
+.cinema .chat-bubble {
+  border-radius: 1.125rem;
+  border-top-left-radius: 0.375rem;
+  padding: 0.5rem 0.875rem 0.375rem;
+  background: rgb(255 255 255 / 0.07);
+  border: 1px solid color-mix(in srgb, var(--tint) 30%, transparent);
+}
+
+.cinema .chat-bubble[data-own="true"] {
+  border-top-left-radius: 1.125rem;
+  border-top-right-radius: 0.375rem;
+  background: color-mix(in srgb, var(--tint) 16%, #14161b);
+}
+
+.cinema .chat-text,
+.cinema .chat-original {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.cinema .chat-text {
+  color: var(--fg);
+  font-size: 1rem;
+  line-height: 1.45;
+}
+
+.cinema .chat-original {
+  margin-top: 0.25rem;
+  border-left: 2px solid color-mix(in srgb, var(--tint) 60%, transparent);
+  padding-left: 0.5rem;
+  color: var(--soft);
+  font-size: 0.9375rem;
+  font-style: italic;
+  line-height: 1.4;
+}
+
+.cinema .chat-original .chat-lang {
+  margin-right: 0.375rem;
+}
+
+.cinema .chat-lang {
+  border-radius: 9999px;
+  padding: 0 0.375rem;
+  background: rgb(255 255 255 / 0.08);
+  font-size: 0.6875rem;
+  color: var(--soft);
+  font-style: normal;
+  font-weight: 700;
+  text-transform: uppercase;
+}
+
+.cinema .chat-meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.25rem 0.625rem;
+  margin-top: 0.125rem;
+  color: var(--muted);
+  font-size: 0.75rem;
+}
+
+.cinema .chat-toggle {
+  min-height: 1.75rem;
+  border-radius: 9999px;
+  padding: 0 0.25rem;
+  color: var(--soft);
+  font-weight: 600;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
+.cinema .chat-toggle:hover {
+  color: var(--fg);
+}
+
+.cinema .chat-form {
+  border-top: 1px solid rgb(255 255 255 / 0.08);
+  padding: 0.75rem 1rem 0.625rem;
+}
+
+.cinema .chat-note {
+  margin-bottom: 0.5rem;
+  border-left: 3px solid var(--amber);
+  border-radius: 0.5rem;
+  padding: 0.375rem 0.625rem;
+  background: rgb(242 170 60 / 0.1);
+  color: var(--fg);
+  font-size: 0.875rem;
+}
+
+.cinema .chat-field {
+  flex: 1;
+  min-height: 2.75rem;
+  max-height: 8rem;
+  resize: none;
+  field-sizing: content;
+  border-radius: 1.25rem;
+  border: 1px solid rgb(255 255 255 / 0.14);
+  padding: 0.625rem 1rem;
+  background: rgb(255 255 255 / 0.05);
+  color: var(--fg);
+  font-size: 1rem;
+  line-height: 1.4;
+}
+
+.cinema .chat-field::placeholder {
+  color: var(--muted);
+}
+
+.cinema .chat-field:focus-visible {
+  outline: 2px solid var(--amber);
+  outline-offset: 1px;
+}
+
+.cinema .chat-field[aria-invalid="true"] {
+  border-color: var(--danger);
+}
+
+.cinema .chat-send {
+  display: flex;
+  flex-shrink: 0;
+  align-items: center;
+  justify-content: center;
+  width: 2.75rem;
+  height: 2.75rem;
+  border-radius: 9999px;
+  background: var(--amber);
+  color: var(--page);
+  transition: filter 150ms ease, opacity 150ms ease;
+}
+
+.cinema .chat-send:hover:not(:disabled) {
+  filter: brightness(1.1);
+}
+
+.cinema .chat-send:disabled {
+  cursor: not-allowed;
+  opacity: 0.35;
+}
+
+.cinema .chat-hint {
+  display: flex;
+  justify-content: space-between;
+  gap: 0.5rem;
+  margin-top: 0.375rem;
+  padding: 0 0.25rem;
+  color: var(--muted);
+  font-size: 0.75rem;
+}
+
+.cinema .chat-hint [data-over="true"] {
+  color: var(--danger);
+  font-weight: 700;
+}
+
+@media (min-width: 1024px) {
+  .cinema .chat-panel {
+    left: auto;
+    right: 1rem;
+    top: 4.5rem;
+    bottom: 5.5rem; /* clears the assistant pill (bottom 1.5rem, 2.75rem tall) */
+    width: 22.5rem;
+    height: auto;
+    border-radius: 1.5rem;
+    animation: slide-in-right 320ms cubic-bezier(0.2, 0.8, 0.2, 1) both;
+  }
+
+  /* With the assistant card open the drawer ends 1 rem above it, so the card stays visible. */
+  .cinema[data-card="open"] .chat-panel {
+    bottom: calc(1.5rem + min(50dvh, 32rem) + 1rem);
+    min-height: 16rem;
+  }
+
+  /* The room makes space for the drawer: captions, dock and tiles stay clear of it. */
+  .cinema.cinema.cinema[data-chat="open"] > main > [role="log"] {
+    padding-right: 24.5rem;
+  }
+
+  .cinema.cinema[data-chat="open"] .dock-zone[data-transcript="closed"] {
+    right: 23.5rem;
+  }
+
+  .cinema[data-chat="open"] .vgrid-wrap {
+    margin-right: 23.5rem;
+  }
+}
+
+/* Laptop screens with the assistant card open leave the drawer short: give the list the room. */
+@media (min-width: 1024px) and (max-height: 900px) {
+  .cinema[data-card="open"] .chat-sub,
+  .cinema[data-card="open"] .chat-hint:not(:has(#chat-counter)) {
+    display: none;
+  }
+
+  .cinema[data-card="open"] .chat-head {
+    padding-top: 0.625rem;
+  }
+
+  .cinema[data-card="open"] .chat-form {
+    padding-top: 0.5rem;
+    padding-bottom: 0.625rem;
+  }
+}
+
+@media (max-width: 1023.98px) {
+  /* Phones and tablets: the keyboard hint is noise on touch screens. */
+  .cinema .chat-hint > span:first-child {
+    visibility: hidden;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .cinema .chat-panel {
+    animation: none;
+  }
+}

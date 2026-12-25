@@ -73,10 +73,6 @@
 
   slides.forEach(function (s, i) {
     s.style.transform = slideTransform(poseFor(i));
-    var n = document.createElement('div');
-    n.className = 'num';
-    n.textContent = String(i + 1).padStart(2, '0') + ' / ' + String(slides.length).padStart(2, '0');
-    if (i > 0) { s.appendChild(n); }
   });
   var notesCss = document.createElement('style');
   notesCss.textContent = 'aside.notes{display:none}';
@@ -227,7 +223,7 @@
   }
 
   function updateChrome() {
-    hud.textContent = (current + 1) + ' / ' + slides.length + ' · ' + slides[current].getAttribute('data-title');
+    hud.textContent = slides[current].getAttribute('data-title');
     var a = slides[current].querySelector('.notes');
     notesBox.textContent = a ? a.textContent.trim() : '';
   }

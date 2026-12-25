@@ -2,18 +2,29 @@
 
 import Link from "next/link";
 import { useCallback, useState } from "react";
+import "@/app/lobby.css";
 import { BrandMark } from "@/components/BrandMark";
+import { LobbyPreview } from "@/components/LobbyPreview";
 import { PipelineCheck } from "@/components/PipelineCheck";
 import { SpeakerChip } from "@/components/SpeakerChip";
 import { languageLabel } from "@/lib/languages";
 import { nameInUse, pickTargetLanguage, roomIsFull, ROOM_CAPACITY } from "@/lib/precheck";
-import type { JoinInfo } from "@/lib/session";
+import { saveJoinInfo, type JoinInfo } from "@/lib/session";
+import { useLobbyPreview } from "@/lib/useLobbyPreview";
 import { usePeek } from "@/lib/usePeek";
 
 export function ReadyScreen({ info, onJoin }: { info: JoinInfo; onJoin(): void }) {
   const peek = usePeek(info.roomId);
   const [passed, setPassed] = useState(false);
   const onPassedChange = useCallback((value: boolean) => setPassed(value), []);
+  const lobby = useLobbyPreview();
+  // Join: save the camera and mic choice for the room, then stop the preview so the camera light
+  // goes out before the room opens its own stream (never two streams at once).
+  const join = () => {
+    saveJoinInfo({ ...info, ...lobby.preview.choice() });
+    lobby.preview.dispose();
+    onJoin();
+  };
 
   const others = peek.people;
   const target = pickTargetLanguage(info.language, others);
@@ -31,11 +42,14 @@ export function ReadyScreen({ info, onJoin }: { info: JoinInfo; onJoin(): void }
       </header>
 
       <main className="ready-main">
-        <PipelineCheck
-          language={info.language}
-          targetLanguage={target}
-          onPassedChange={onPassedChange}
-        />
+        <div className="lobby-col">
+          <LobbyPreview preview={lobby.preview} state={lobby.state} name={info.name} />
+          <PipelineCheck
+            language={info.language}
+            targetLanguage={target}
+            onPassedChange={onPassedChange}
+          />
+        </div>
 
         <aside aria-labelledby="ready-title" className="ready-card ready-join">
           <p className="ready-room">
@@ -99,7 +113,7 @@ export function ReadyScreen({ info, onJoin }: { info: JoinInfo; onJoin(): void }
             <button
               type="button"
               className="ready-btn ready-btn-main"
-              onClick={onJoin}
+              onClick={join}
               disabled={full}
               data-passed={passed && !full}
             >
@@ -109,7 +123,7 @@ export function ReadyScreen({ info, onJoin }: { info: JoinInfo; onJoin(): void }
               </svg>
             </button>
             {passed || full ? null : (
-              <button type="button" className="ready-skip" onClick={onJoin}>
+              <button type="button" className="ready-skip" onClick={join}>
                 Skip test
               </button>
             )}
