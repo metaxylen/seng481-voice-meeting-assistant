@@ -11,6 +11,8 @@ from app.demo import replay
 from app.main import create_app
 from app.services import build_services
 
+_RealRecording = replay.Recording  # the fixture below swaps in a fast copy
+
 
 class _Boom:
     """Any model or TTS call during replay is a bug."""
@@ -146,7 +148,7 @@ def test_disabled_by_setting():
 
 
 def test_recording_is_complete():
-    rec = replay.Recording()
+    rec = _RealRecording()
     assert len(rec.turns) == 20
     assert {t.speaker for t in rec.turns} == {s["name"] for s in rec.speakers}
     for i, t in enumerate(rec.turns):
@@ -154,3 +156,46 @@ def test_recording_is_complete():
         assert rec.audio_b64(i, "orig")
         for lang in t.texts.keys() - {t.language}:
             assert rec.audio_b64(i, lang)
+    # every clip has its length stored, so the replay can wait for it
+    for t in rec.turns:
+        assert set(t.audio_s) == {"orig"} | (t.texts.keys() - {t.language})
+        assert all(0.5 < s < 10 for s in t.audio_s.values())
+
+
+def test_speaker_stays_speaking_for_the_clip_a_read_aloud_listener_hears():
+    turn = _RealRecording().turns[1]  # Serenay (tr): the German dub is longer than her own clip
+    with TestClient(_app()) as c, c.websocket_connect("/ws") as ws:
+        _join(ws, name="Hans", language="de", tts=True)
+        room = c.app.state.services.rooms.get_or_create("canli-demo")
+        player = c.app.state.services.demo
+        assert player._hold(room, turn) == pytest.approx(turn.audio_s["de"])
+        ws.send_json({"type": "tts", "on": False})
+        ws.send_json({"type": "react", "emoji": "👍"})
+        time.sleep(0.2)
+        assert player._hold(room, turn) == turn.duration_s
+
+
+def test_speaking_caption_and_voice_start_together_and_speaking_ends_after():
+    with TestClient(_app()) as c, c.websocket_connect("/ws") as ws:
+        _join(ws, name="Ayse", language="tr", tts=True)
+        msgs = _collect(ws, lambda m: m["type"] == "speaking" and m["active"] is False)
+        kinds = [m["type"] for m in msgs if m["type"] != "participants"]
+        assert kinds[0] == "speaking" and msgs[0]["active"] is True
+        assert kinds.index("translation") < kinds.index("tts_audio") < len(kinds) - 1
+
+
+def test_each_dub_follows_its_own_caption_in_order():
+    with TestClient(_app()) as c, c.websocket_connect("/ws") as ws:
+        _join(ws, name="Ayse", language="tr", tts=True)
+        msgs = _collect(ws, lambda m: m["type"] == "tts_audio" and m["utterance_id"].endswith("-4"))
+        captions = [m["utterance_id"] for m in msgs if m["type"] == "translation"]
+        audio = [m["utterance_id"] for m in msgs if m["type"] == "tts_audio"]
+        assert audio == captions  # one clip per caption, same order, nothing skipped
+
+
+def test_read_aloud_can_be_switched_on_after_joining():
+    with TestClient(_app()) as c, c.websocket_connect("/ws") as ws:
+        _join(ws, name="Ayse", language="tr", tts=False)
+        ws.send_json({"type": "tts", "on": True})
+        msgs = _collect(ws, lambda m: m["type"] == "tts_audio", limit=400)
+        assert msgs[-1]["type"] == "tts_audio"

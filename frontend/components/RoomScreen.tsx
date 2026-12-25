@@ -15,7 +15,10 @@ import { ControlDock } from "@/components/cinema/ControlDock";
 import { EndDialog } from "@/components/cinema/EndDialog";
 import { LiveStatusPill } from "@/components/cinema/LiveStatusPill";
 import { ShortcutsModal } from "@/components/cinema/ShortcutsModal";
-import { CheckIcon, LinkIcon, PeopleIcon, SpeakerIcon } from "@/components/cinema/icons";
+import { CheckIcon, LinkIcon, PeopleIcon, SpeakerIcon, VoicesIcon } from "@/components/cinema/icons";
+import { ChatPanel } from "@/components/cinema/ChatPanel";
+import { PEOPLE_OPENER, PeoplePanel } from "@/components/cinema/PeoplePanel";
+import { VoiceAudio } from "@/components/VoiceAudio";
 import { PeopleRow } from "@/components/cinema/PeopleRow";
 import { TranscriptDrawer } from "@/components/cinema/TranscriptDrawer";
 import { VideoGrid } from "@/components/cinema/VideoGrid";
@@ -23,10 +26,13 @@ import { TINT_VAR } from "@/components/cinema/tint";
 import "@/app/cinema.css";
 import "@/app/camera.css";
 import { blobToBase64 } from "@/lib/audio";
-import { AudioQueue, createAudioPlayer, toDataUrl } from "@/lib/audioQueue";
+import { DEMO_ROOM_ID } from "@/lib/session";
+import { AudioQueue, createAudioPlayer, pendingClips, toDataUrl, unlockAudio } from "@/lib/audioQueue";
 import { hasFreshNotes } from "@/lib/assistant";
 import { useAssistantMinimised, useCardLayout } from "@/lib/useAssistantCard";
 import "@/app/assistant.css";
+import "@/app/people-panel.css";
+import "@/app/chat.css";
 import { cameraButtonModel } from "@/lib/cameraButton";
 import { buildTiles } from "@/lib/cameraTiles";
 import { BACKEND_HTTP_URL } from "@/lib/config";
@@ -35,9 +41,11 @@ import { collectHighlights } from "@/lib/highlights";
 import { buildInviteUrl } from "@/lib/invite";
 import { diffParticipants, type PresenceToast } from "@/lib/participantToasts";
 import { buildTranscriptUrl } from "@/lib/transcriptUrl";
+import { nextJoinTimes, peopleRows } from "@/lib/peoplePanel";
 import { isInteractiveTarget, resolveShortcut, topmostLayer } from "@/lib/roomShortcuts";
 import type { CameraStatus } from "@/lib/rtc/contract";
 import { useRoomCamera, useRoomCameraPeople } from "@/lib/rtc/cameraProvider";
+import { useVoiceMesh } from "@/lib/rtc/useVoiceMesh";
 import { useCaptionSize } from "@/lib/useCaptionSize";
 import { useHandsFreeMic } from "@/lib/useHandsFreeMic";
 import type { RecordedAudio } from "@/lib/useRecorder";
@@ -63,8 +71,10 @@ const PRESENCE_TOAST_MS = 3000;
  * Read-aloud for a participant who joined with `tts` (T-25): hands new `ttsQueue` clips to an
  * AudioQueue, offers Mute, and returns whether to show the "Read aloud unavailable" toast.
  */
-function useReadAloud(room: RoomApi, enabled: boolean) {
-  const [muted, setMuted] = useState(false);
+function useReadAloud(room: RoomApi, initial: boolean) {
+  // Read-aloud can be switched on or off any time (the header button); it starts as joined.
+  const [enabled, setEnabled] = useState(initial);
+  const muted = !enabled;
   const [unavailable, setUnavailable] = useState(false);
   // Dubbing (T-45): the utterance being read aloud now, for the badge on its caption.
   const [nowPlaying, setNowPlaying] = useState<string | null>(null);
@@ -81,7 +91,6 @@ function useReadAloud(room: RoomApi, enabled: boolean) {
   }, [audioCount]);
 
   useEffect(() => {
-    if (!enabled) return;
     const player = createAudioPlayer();
     playerRef.current = player;
     queueRef.current = new AudioQueue(
@@ -94,21 +103,31 @@ function useReadAloud(room: RoomApi, enabled: boolean) {
       queueRef.current?.clear();
       player.stop();
     };
-  }, [enabled]);
+  }, []);
+
+  // Direct-join visitors start with read-aloud on: their first click anywhere unlocks audio.
+  useEffect(() => {
+    const unlock = () => unlockAudio();
+    window.addEventListener("pointerdown", unlock, { once: true });
+    return () => window.removeEventListener("pointerdown", unlock);
+  }, []);
 
   useEffect(() => {
     const queue = queueRef.current;
     const fresh = room.ttsQueue.slice(handedOver.current);
     handedOver.current = room.ttsQueue.length;
-    if (!enabled || muted || !queue) return;
-    fresh.forEach((msg) => queue.enqueue(toDataUrl(msg), msg.utterance_id));
-  }, [room.ttsQueue, enabled, muted]);
+    if (!enabled || !queue) return;
+    const clips = pendingClips(fresh);
+    // The voice must say what the newest caption says: clips still waiting are older, drop them.
+    if (clips.length > 0) queue.clear();
+    clips.forEach((msg) => queue.enqueue(toDataUrl(msg), msg.utterance_id));
+  }, [room.ttsQueue, enabled]);
 
   // Ducking (T-45): while someone else is talking live, the dubbed voice steps back.
   const othersSpeaking = room.speakers.length > 0;
   useEffect(() => {
     playerRef.current?.duck(dubbingVolume(othersSpeaking));
-  }, [othersSpeaking, enabled]);
+  }, [othersSpeaking]);
 
   // Only translated lines get audio (the server skips untranslated same-language text).
   useEffect(() => {
@@ -127,11 +146,16 @@ function useReadAloud(room: RoomApi, enabled: boolean) {
   }, [unavailable]);
 
   function toggleMute() {
-    if (!muted) {
+    if (enabled) {
       queueRef.current?.clear();
       playerRef.current?.stop();
+    } else {
+      unlockAudio(); // this click is the user gesture browsers want before they play sound
     }
-    setMuted(!muted);
+    // Clips that arrived while it was off are old news: only later ones are read.
+    handedOver.current = room.ttsQueue.length;
+    room.setTts(!enabled);
+    setEnabled(!enabled);
   }
 
   const nowPlayingVoice = nowPlaying
@@ -205,6 +229,8 @@ export function RoomScreen({
   demo,
   language,
   tts = false,
+  startCamera = false,
+  startMic = false,
   speakingIds,
 }: {
   roomId: string;
@@ -214,6 +240,9 @@ export function RoomScreen({
   language: string;
   /** The participant ticked "Read translations aloud" on the join form. */
   tts?: boolean;
+  /** The ready page's choice (T-57): open the camera / start listening once the room is joined. */
+  startCamera?: boolean;
+  startMic?: boolean;
   /**
    * Who is talking right now, by participant id. Leave it out: the room builds it from the real
    * `speaking` events and your mic (`lib/useSpeakingIds.ts`). Pass a set to force one (tests).
@@ -251,8 +280,9 @@ export function RoomScreen({
       selfId={selfId}
       demo={demo}
       language={language}
-      tts={tts}
       readAloud={readAloud}
+      startCamera={startCamera}
+      startMic={startMic}
       speakingOverride={speakingIds}
     />
   );
@@ -269,7 +299,10 @@ function TopLine({
   onInvite,
   onLeave,
   readAloud,
+  voices,
   isSpeaking,
+  peopleOpen,
+  onPeople,
   startedAt,
 }: {
   roomId: string;
@@ -282,9 +315,14 @@ function TopLine({
   inviteCopied: boolean;
   onInvite: () => void;
   onLeave: () => void;
-  /** Present when the participant joined with read-aloud. */
+  /** The read-aloud button: always there in a live room, on or off (muted). */
   readAloud?: { muted: boolean; toggle: () => void };
+  /** The "Hear voices" switch: the other speakers' live voices (off for in-person demos). */
+  voices?: { hear: boolean; toggle: () => void };
   isSpeaking?: boolean;
+  /** The people panel (T-59): the head count opens it. */
+  peopleOpen?: boolean;
+  onPeople?: () => void;
 }) {
   const live = status === "open";
   return (
@@ -330,20 +368,48 @@ function TopLine({
             startedAt={startedAt}
           />
         </div>
-        <span
-          aria-label={`${people} ${people === 1 ? "person" : "people"} in the room`}
-          className={`${live ? "" : "max-sm:hidden "}flex min-h-11 items-center gap-1.5 rounded-full px-2.5 text-base font-bold tabular-nums text-soft`}
-        >
-          <PeopleIcon />
-          {people}
-        </span>
+        {onPeople ? (
+          <button
+            type="button"
+            onClick={onPeople}
+            aria-expanded={Boolean(peopleOpen)}
+            aria-label={`${people} ${people === 1 ? "person" : "people"} in the room. Show people`}
+            title="People (P)"
+            {...{ [PEOPLE_OPENER]: "" }}
+            className={`${live ? "" : "max-sm:hidden "}flex min-h-11 min-w-11 items-center justify-center gap-1.5 rounded-full px-2.5 text-base font-bold tabular-nums text-soft transition-colors hover:bg-white/10 hover:text-fg aria-expanded:bg-white/12 aria-expanded:text-fg`}
+          >
+            <PeopleIcon />
+            {people}
+          </button>
+        ) : (
+          <span
+            aria-label={`${people} ${people === 1 ? "person" : "people"} in the room`}
+            className={`${live ? "" : "max-sm:hidden "}flex min-h-11 items-center gap-1.5 rounded-full px-2.5 text-base font-bold tabular-nums text-soft`}
+          >
+            <PeopleIcon />
+            {people}
+          </span>
+        )}
+        {voices ? (
+          <button
+            type="button"
+            onClick={voices.toggle}
+            aria-pressed={!voices.hear}
+            aria-label={voices.hear ? "Mute other people's voices" : "Hear other people's voices"}
+            title={voices.hear ? "Hear voices: on (tap to mute the other speakers)" : "Hear voices: off"}
+            className="glass flex min-h-11 min-w-11 items-center justify-center gap-1.5 rounded-full px-3 text-sm font-bold text-fg transition-colors hover:bg-white/12 aria-pressed:text-muted"
+          >
+            <VoicesIcon muted={!voices.hear} className="size-5" />
+            <span className="max-lg:sr-only">Hear voices</span>
+          </button>
+        ) : null}
         {readAloud ? (
           <button
             type="button"
             onClick={readAloud.toggle}
             aria-pressed={readAloud.muted}
-            aria-label={readAloud.muted ? "Unmute read-aloud" : "Mute read-aloud"}
-            title={readAloud.muted ? "Unmute read-aloud" : "Mute read-aloud"}
+            aria-label={readAloud.muted ? "Turn read-aloud on" : "Turn read-aloud off"}
+            title={readAloud.muted ? "Turn read-aloud on (hear translations)" : "Turn read-aloud off"}
             className="glass flex size-11 items-center justify-center rounded-full text-fg transition-colors hover:bg-white/12 aria-pressed:text-muted"
           >
             <SpeakerIcon muted={readAloud.muted} className="size-5" />
@@ -438,8 +504,9 @@ function CinemaRoom({
   selfId,
   demo,
   language,
-  tts,
   readAloud,
+  startCamera = false,
+  startMic = false,
   speakingOverride,
 }: {
   roomId: string;
@@ -447,8 +514,9 @@ function CinemaRoom({
   selfId?: string | null;
   demo?: boolean;
   language: string;
-  tts: boolean;
   readAloud: ReadAloud;
+  startCamera?: boolean;
+  startMic?: boolean;
   speakingOverride?: ReadonlySet<string>;
 }) {
   const router = useRouter();
@@ -465,6 +533,11 @@ function CinemaRoom({
   const [captionSize, chooseCaptionSize] = useCaptionSize();
   const [zenMode, setZenMode] = useState(false);
   const [shortcutsOpen, setShortcutsOpen] = useState(false);
+  const [peopleOpen, setPeopleOpenState] = useState(false);
+  // Text chat (T-60). It shares the right-hand place with the people panel: one at a time.
+  const [chatOpen, setChatOpenState] = useState(false);
+  // Newest chat message the reader has seen (its ts); later ones from others count as unread.
+  const [chatSeenTs, setChatSeenTs] = useState(0);
   const copyTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   async function onRecorded(audio: RecordedAudio): Promise<void> {
@@ -503,7 +576,56 @@ function CinemaRoom({
     ended: room.ended,
     camera: room.camera,
   });
+  // Live voice (remote speakers hear each other): the mic stream is the one the captions use.
+  const [hearVoices, setHearVoices] = useState(true);
+  const voice = useVoiceMesh({
+    selfId: selfId ?? null,
+    participants: room.participants,
+    ended: room.ended,
+    camera: room.camera,
+    micStream: mic.stream,
+    enabled: !demo,
+  });
   const tilePeople = useRoomCameraPeople(room.participants, selfId ?? null);
+  // The people panel (T-59): join times are what this browser saw, the server sends none.
+  const [joinTimes, setJoinTimes] = useState<ReadonlyMap<string, number | null>>(() => new Map());
+  const participantIds = room.participants.map((p) => p.participant_id).join(" ");
+  useEffect(() => {
+    if (!selfId || participantIds === "") return;
+    const ids = participantIds.split(" ");
+    const timer = window.setTimeout(() => setJoinTimes((prev) => nextJoinTimes(prev, ids, selfId, Date.now())), 0);
+    return () => window.clearTimeout(timer);
+  }, [participantIds, selfId]);
+  const people = useMemo(
+    () =>
+      peopleRows({
+        participants: room.participants,
+        selfId,
+        speakingIds: speaking,
+        camerasOn: camera.camerasOn,
+        mics,
+        joinTimes,
+      }),
+    [room.participants, selfId, speaking, camera.camerasOn, mics, joinTimes],
+  );
+  const newestChatTs = room.chat.at(-1)?.ts ?? 0;
+  const setChatOpen = useCallback(
+    (open: boolean) => {
+      setChatOpenState(open);
+      if (open) setPeopleOpenState(false);
+      setChatSeenTs(newestChatTs); // opening or closing: everything so far is read
+    },
+    [newestChatTs],
+  );
+  const setPeopleOpen = useCallback((open: boolean) => {
+    setPeopleOpenState(open);
+    if (open) setChatOpenState(false);
+  }, []);
+  const chatUnread = chatOpen
+    ? 0
+    : room.chat.filter((m) => m.ts > chatSeenTs && m.participant_id !== selfId).length;
+  const closePeople = useCallback(() => setPeopleOpen(false), [setPeopleOpen]);
+  const closeChat = useCallback(() => setChatOpen(false), [setChatOpen]);
   const tiles = useMemo(
     () => buildTiles({ participants: tilePeople, selfId, camera, speakingIds: speaking, mics }),
     [tilePeople, selfId, camera, speaking, mics],
@@ -528,6 +650,18 @@ function CinemaRoom({
     }
     void toggleCamera();
   }, [cameraModel.problem, cameraModel.action, retryCamera, toggleCamera]);
+
+  // The ready page's choice (T-57), applied once, the first time the room is joined: the same
+  // start paths as the dock buttons, so nothing about the camera or the mic is duplicated here.
+  const appliedLobbyChoice = useRef(false);
+  const { toggle: toggleMic, phase: micPhase } = mic;
+  const { start: startCameraNow, status: cameraStatus } = camera;
+  useEffect(() => {
+    if (appliedLobbyChoice.current || !open || !selfId) return;
+    appliedLobbyChoice.current = true;
+    if (startMic && micPhase === "off") toggleMic();
+    if (startCamera && cameraStatus === "off") void startCameraNow();
+  }, [open, selfId, startMic, startCamera, micPhase, cameraStatus, toggleMic, startCameraNow]);
 
   // Tell the room when your mic hears you (T-42). Only real changes are sent.
   const sentSpeaking = useRef(false);
@@ -598,6 +732,8 @@ function CinemaRoom({
         const layer = topmostLayer({
           end: endOpen,
           shortcuts: shortcutsOpen,
+          people: peopleOpen,
+          chat: chatOpen,
           assistant: assistantOpen,
           transcript: transcriptOpen,
           cameraNote: cameraNoteShown,
@@ -607,6 +743,8 @@ function CinemaRoom({
         e.stopPropagation();
         if (layer === "end") setEndOpen(false);
         else if (layer === "shortcuts") setShortcutsOpen(false);
+        else if (layer === "people") setPeopleOpen(false);
+        else if (layer === "chat") setChatOpen(false);
         else if (layer === "assistant") toggleAssistant();
         else if (layer === "transcript") setTranscriptOpen(false);
         else setCameraNoteOpen(false);
@@ -618,7 +756,8 @@ function CinemaRoom({
         ctrlKey: e.ctrlKey,
         altKey: e.altKey,
         interactive: isInteractiveTarget(e.target),
-        modalOpen: endOpen || shortcutsOpen,
+        // The phone sheet is modal; the desktop drawer leaves the other shortcuts working.
+        modalOpen: endOpen || shortcutsOpen || ((peopleOpen || chatOpen) && !cardLayout),
       });
       if (!action) return;
       e.preventDefault();
@@ -627,11 +766,26 @@ function CinemaRoom({
       else if (action === "transcript") setTranscriptOpen((v) => !v);
       else if (action === "assistant") toggleAssistant();
       else if (action === "camera") pressCamera();
+      else if (action === "people") setPeopleOpen(!peopleOpen);
+      else if (action === "chat") setChatOpen(!chatOpen);
       else setShowOriginal((v) => !v);
     }
     window.addEventListener("keydown", onKey, true);
     return () => window.removeEventListener("keydown", onKey, true);
-  }, [endOpen, shortcutsOpen, assistantOpen, transcriptOpen, toggleAssistant, cameraNoteShown, pressCamera]);
+  }, [
+    endOpen,
+    shortcutsOpen,
+    peopleOpen,
+    setPeopleOpen,
+    chatOpen,
+    setChatOpen,
+    cardLayout,
+    assistantOpen,
+    transcriptOpen,
+    toggleAssistant,
+    cameraNoteShown,
+    pressCamera,
+  ]);
 
   const presenceToasts = usePresenceToasts(room, selfId);
   const lastLine = room.lines.at(-1);
@@ -643,6 +797,8 @@ function CinemaRoom({
       className="cinema"
       data-hero={!zenMode && showTiles ? "true" : undefined}
       data-card={assistantMode === "card" ? "open" : "closed"}
+      data-people={peopleOpen && cardLayout ? "open" : undefined}
+      data-chat={chatOpen && cardLayout ? "open" : undefined}
       style={{ "--glow": TINT_VAR[glowTint] } as CSSProperties}
     >
       {!zenMode ? (
@@ -655,9 +811,12 @@ function CinemaRoom({
           inviteCopied={inviteCopied}
           onInvite={onCopyInvite}
           onLeave={room.leave}
-          readAloud={tts ? { muted: readAloud.muted, toggle: readAloud.toggleMute } : undefined}
+          readAloud={demo ? undefined : { muted: readAloud.muted, toggle: readAloud.toggleMute }}
+          voices={demo ? undefined : { hear: hearVoices, toggle: () => setHearVoices((on) => !on) }}
           isSpeaking={speaking.size > 0}
           startedAt={room.startedAt}
+          peopleOpen={peopleOpen}
+          onPeople={() => setPeopleOpen(!peopleOpen)}
         />
       ) : (
         <button
@@ -686,6 +845,8 @@ function CinemaRoom({
           </kbd>
         </button>
       )}
+
+      <VoiceAudio streams={voice.remoteStreams} hear={hearVoices} ducked={readAloud.dubbing !== null} />
 
       {!zenMode && showTiles ? <VideoGrid tiles={tiles} onReconnect={camera.reconnectPeer} /> : null}
 
@@ -767,13 +928,16 @@ function CinemaRoom({
           assistantOpen={assistantMode === "drawer" || assistantMode === "card"}
           onAssistant={toggleAssistant}
           assistantFresh={hasFreshNotes(room.assistant.notes, notesSeenTs)}
+          chatOpen={chatOpen}
+          onChat={() => setChatOpen(!chatOpen)}
+          chatUnread={chatUnread}
           showOriginal={showOriginal}
           onShowOriginal={() => setShowOriginal((v) => !v)}
           zenMode={zenMode}
           onZenMode={() => setZenMode((v) => !v)}
           onShortcuts={() => setShortcutsOpen(true)}
           onEnd={() => setEndOpen(true)}
-          endDisabled={!open}
+          endDisabled={!open || roomId === DEMO_ROOM_ID}
         />
         <MicStatus mic={mic} disabled={!open} />
       </div>
@@ -799,6 +963,18 @@ function CinemaRoom({
         fresh={hasFreshNotes(room.assistant.notes, notesSeenTs)}
         onExpand={toggleAssistant}
       />
+      {peopleOpen ? <PeoplePanel rows={people} wide={cardLayout} onClose={closePeople} /> : null}
+      {chatOpen ? (
+        <ChatPanel
+          messages={room.chat}
+          selfId={selfId ?? null}
+          wide={cardLayout}
+          canSend={open && !room.ended}
+          limited={room.chatLimited}
+          onSend={room.sendChat}
+          onClose={closeChat}
+        />
+      ) : null}
       <ShortcutsModal open={shortcutsOpen} onClose={() => setShortcutsOpen(false)} />
       {endOpen ? (
         <EndDialog

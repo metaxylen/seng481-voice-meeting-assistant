@@ -5,6 +5,8 @@ import { KindIcon } from "@/components/Highlights";
 import { AssistantIcon, CloseIcon, SendIcon } from "@/components/cinema/icons";
 import {
   assistantNotice,
+  CARD_ROOM_QUERY,
+  cardMaxHeight,
   cleanQuestion,
   MAX_QUESTION_CHARS,
   ownerLabel,
@@ -65,6 +67,7 @@ export function AssistantPanel({
   const [draft, setDraft] = useState("");
   const [now, setNow] = useState(() => Date.now());
   const closeButton = useRef<HTMLButtonElement>(null);
+  const card = useRef<HTMLElement>(null);
   const thread = useRef<HTMLDivElement>(null);
   const notes = assistant.notes;
   const notice = assistantNotice(assistant);
@@ -96,6 +99,53 @@ export function AssistantPanel({
       before?.focus?.();
     };
   }, [drawer]);
+
+  // Beside the captions and dock (>= 1280 px) the card keeps its top below the camera tiles and avatars
+  // that share its columns; its notes area scrolls instead.
+  const floating = mode === "card";
+  useEffect(() => {
+    const el = card.current;
+    const room = el?.closest(".cinema");
+    if (!floating || !el || !room) return;
+    let frame: ReturnType<typeof setTimeout> | undefined;
+    const sizes = new ResizeObserver(() => schedule());
+    function fit() {
+      frame = undefined;
+      if (!el || !room) return;
+      if (!window.matchMedia(CARD_ROOM_QUERY).matches) {
+        el.style.maxHeight = "";
+        return;
+      }
+      const box = el.getBoundingClientRect();
+      const obstacles = [...room.querySelectorAll(".vgrid-wrap, .vtile, section[aria-label='People'] > *")];
+      obstacles.forEach((n) => sizes.observe(n)); // re-fit when a tile's size settles (observing twice is a no-op)
+      const bottoms = obstacles
+        .filter((n) => !n.classList.contains("vgrid-wrap"))
+        .map((n) => n.getBoundingClientRect())
+        .filter((r) => r.width > 0 && r.left < box.right && r.right > box.left)
+        .map((r) => r.bottom);
+      const max = cardMaxHeight(window.innerHeight, bottoms);
+      const next = max === null ? "" : `${max}px`;
+      if (next === el.style.maxHeight) return;
+      el.style.maxHeight = next;
+      // Tiles keep resizing for a moment after a resize: look once more until the height holds.
+      setTimeout(schedule, 250);
+    }
+    function schedule() {
+      frame ??= setTimeout(fit, 30);
+    }
+    schedule();
+    window.addEventListener("resize", schedule);
+    sizes.observe(room);
+    const watcher = new MutationObserver(schedule);
+    watcher.observe(room, { childList: true, subtree: true, attributes: true, attributeFilter: ["data-hero", "data-count"] });
+    return () => {
+      window.removeEventListener("resize", schedule);
+      watcher.disconnect();
+      sizes.disconnect();
+      clearTimeout(frame);
+    };
+  }, [floating]);
 
   // "updated 40 s ago" stays true while the panel is open.
   // While a question is on its way the clock ticks every second so the 15 s timeout shows on time.
@@ -379,6 +429,7 @@ export function AssistantPanel({
   if (!drawer) {
     return (
       <aside
+        ref={card}
         aria-label="AI assistant"
         className="assistant-card glass dock fixed bottom-6 right-4 z-20 flex flex-col overflow-hidden rounded-3xl bg-[#131417]/88"
       >

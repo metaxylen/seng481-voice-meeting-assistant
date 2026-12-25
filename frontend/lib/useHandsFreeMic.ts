@@ -65,11 +65,23 @@ export type HandsFreeMic = {
    * zero until `resume()` runs from a user gesture.
    */
   suspended: boolean;
+  /** The open microphone stream while listening (live voice sends its track), else null. */
+  stream: MediaStream | null;
   resume(): void;
   toggle(): void;
   /** Calls `fn` with the current level (0 to 1) every tick; returns the unsubscribe function. */
   subscribeLevel(fn: (level: number) => void): () => void;
 };
+
+/** Speech-friendly capture: no echo of the other people's voices coming from the speakers. */
+export function micConstraints(deviceId?: string): MediaTrackConstraints {
+  return {
+    ...(deviceId ? { deviceId: { exact: deviceId } } : {}),
+    echoCancellation: true,
+    noiseSuppression: true,
+    autoGainControl: true,
+  };
+}
 
 export function useHandsFreeMic(
   onSegment: (audio: RecordedAudio) => Promise<void> | void,
@@ -87,6 +99,7 @@ export function useHandsFreeMic(
   const [pending, setPending] = useState(0);
   const [failure, setFailure] = useState<string | null>(null);
   const [suspended, setSuspended] = useState(false);
+  const [micStream, setMicStream] = useState<MediaStream | null>(null);
   const ctxRef = useRef<AudioContext | null>(null);
   const deviceIdRef = useRef(options.deviceId);
   useEffect(() => {
@@ -132,9 +145,7 @@ export function useHandsFreeMic(
     let stream: MediaStream;
     try {
       const deviceId = deviceIdRef.current;
-      stream = await navigator.mediaDevices.getUserMedia({
-        audio: deviceId ? { deviceId: { exact: deviceId } } : true,
-      });
+      stream = await navigator.mediaDevices.getUserMedia({ audio: micConstraints(deviceId) });
     } catch (err) {
       startingRef.current = false;
       setFailure(err instanceof DOMException ? err.name : "NotAllowedError");
@@ -263,8 +274,10 @@ export function useHandsFreeMic(
     };
     const timer = setInterval(tick, TICK_MS);
 
+    setMicStream(stream);
     setPhase("listening");
     stopRef.current = () => {
+      setMicStream(null);
       clearInterval(timer);
       const event = segmenter.flush(performance.now());
       if (segmentTake) {
@@ -343,6 +356,7 @@ export function useHandsFreeMic(
     manual: !analysable,
     failure,
     suspended,
+    stream: analysable ? micStream : null,
     resume,
     toggle,
     subscribeLevel,

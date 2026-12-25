@@ -129,7 +129,9 @@ describe("room state and wire format", () => {
 import {
   ANSWER_TIMEOUT_MS,
   ASSISTANT_MINIMISED_KEY,
+  cardMaxHeight,
   loadMinimised,
+  loadMinimisedChoice,
   questionStatus,
   saveMinimised,
   stillThinking,
@@ -168,6 +170,22 @@ describe("minimised card state", () => {
     };
     expect(loadMinimised(broken)).toBe(false);
     expect(() => saveMinimised(broken, true)).not.toThrow();
+  });
+});
+
+describe("card placement", () => {
+  it("tells a saved choice from none", () => {
+    const store = (v: string | null) => ({ getItem: () => v });
+    expect(loadMinimisedChoice(store(null))).toBeNull();
+    expect(loadMinimisedChoice(store("1"))).toBe(true);
+    expect(loadMinimisedChoice(store("0"))).toBe(false);
+    expect(loadMinimisedChoice(null)).toBeNull();
+    expect(loadMinimisedChoice({ getItem: () => { throw new Error("blocked"); } })).toBeNull();
+  });
+  it("keeps the card below the lowest tile, but never shorter than its header and question box", () => {
+    expect(cardMaxHeight(900, [])).toBeNull();
+    expect(cardMaxHeight(900, [300, 612])).toBe(900 - 612 - 16 - 24);
+    expect(cardMaxHeight(600, [590])).toBe(176);
   });
 });
 

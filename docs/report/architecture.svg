@@ -1,70 +1,73 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 580" width="1000" height="580" font-family="Helvetica, Arial, sans-serif">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 640" width="1000" height="640" font-family="Helvetica, Arial, sans-serif">
   <defs>
     <marker id="ar" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 z" fill="#374151"/></marker>
   </defs>
-  <rect width="1000" height="580" fill="#ffffff"/>
-  <!-- groups -->
-  <rect x="20" y="60" width="250" height="420" rx="10" fill="#f3f4f6" stroke="#9ca3af"/>
-  <text x="145" y="84" text-anchor="middle" font-size="14" font-weight="700" fill="#111827">Speaker browser (Next.js)</text>
-  <rect x="350" y="60" width="330" height="490" rx="10" fill="#fff7ed" stroke="#d97706"/>
-  <text x="515" y="84" text-anchor="middle" font-size="14" font-weight="700" fill="#111827">Backend (FastAPI, one process)</text>
-  <text x="870" y="84" text-anchor="middle" font-size="14" font-weight="700" fill="#111827">Other clients</text>
-
+  <rect width="1000" height="640" fill="#ffffff"/>
+  <rect x="20" y="70" width="250" height="470" rx="10" fill="#f3f4f6" stroke="#9ca3af"/>
+  <text x="145" y="94" text-anchor="middle" font-size="14" font-weight="700" fill="#111827">Speaker browser (Next.js)</text>
+  <rect x="350" y="70" width="330" height="545" rx="10" fill="#fff7ed" stroke="#d97706"/>
+  <text x="515" y="94" text-anchor="middle" font-size="14" font-weight="700" fill="#111827">Backend (FastAPI, one process)</text>
+  <text x="760" y="94" text-anchor="start" font-size="14" font-weight="700" fill="#111827">Other clients</text>
   <g font-size="12.5" fill="#111827" text-anchor="middle">
-    <!-- browser boxes -->
     <rect x="40" y="110" width="210" height="50" rx="6" fill="#fff" stroke="#6b7280"/>
     <text x="145" y="131">Microphone + voice-activity</text><text x="145" y="148">segmenter (hands-free)</text>
-    <rect x="40" y="185" width="210" height="50" rx="6" fill="#fff" stroke="#6b7280"/>
-    <text x="145" y="206">MediaRecorder</text><text x="145" y="223">one clip per sentence</text>
-    <rect x="40" y="260" width="210" height="50" rx="6" fill="#fff" stroke="#6b7280"/>
-    <text x="145" y="281">WebSocket client</text><text x="145" y="298">JSON, base64 audio</text>
-    <rect x="40" y="335" width="210" height="110" rx="6" fill="#fff" stroke="#6b7280"/>
-    <text x="145" y="360">Live captions</text><text x="145" y="378">assistant panel, reactions</text><text x="145" y="396">camera tiles, recap,</text><text x="145" y="414">subtitle download</text>
-    <!-- backend boxes -->
+    <rect x="40" y="180" width="210" height="50" rx="6" fill="#fff" stroke="#6b7280"/>
+    <text x="145" y="201">MediaRecorder: partial clips</text><text x="145" y="218">while speaking, final per sentence</text>
+    <rect x="40" y="250" width="210" height="50" rx="6" fill="#fff" stroke="#6b7280"/>
+    <text x="145" y="271">WebSocket client</text><text x="145" y="288">JSON, base64 audio</text>
+    <rect x="40" y="320" width="210" height="100" rx="6" fill="#fff" stroke="#6b7280"/>
+    <text x="145" y="344">Live and partial captions</text><text x="145" y="362">assistant card, reactions,</text><text x="145" y="380">recap, subtitle download,</text><text x="145" y="398">read-aloud playback</text>
+    <rect x="40" y="440" width="210" height="80" rx="6" fill="#fff" stroke="#2563eb"/>
+    <text x="145" y="464">WebRTC (720p camera,</text><text x="145" y="482">live voice) tiles and</text><text x="145" y="500">audio, per-peer bitrate</text>
+
     <rect x="370" y="110" width="290" height="55" rx="6" fill="#fff" stroke="#b45309"/>
-    <text x="515" y="133">WebSocket /ws, RoomManager</text><text x="515" y="151">in-memory rooms, no database</text>
-    <rect x="370" y="195" width="290" height="45" rx="6" fill="#fff" stroke="#b45309"/>
-    <text x="515" y="215">Speech to text</text><text x="515" y="232">faster-whisper small</text>
-    <rect x="370" y="270" width="290" height="55" rx="6" fill="#fff" stroke="#b45309"/>
-    <text x="515" y="291">Translation, once per language</text><text x="515" y="309">NLLB-200 600M, CTranslate2 int8</text>
-    <rect x="370" y="355" width="290" height="55" rx="6" fill="#fff" stroke="#b45309"/>
-    <text x="515" y="376">Fan-out to every reader</text><text x="515" y="394">speakers, stage, audience phones</text>
-    <rect x="370" y="435" width="140" height="50" rx="6" fill="#fff" stroke="#b45309"/>
-    <text x="440" y="456">Transcript store</text><text x="440" y="473">TXT, SRT, VTT</text>
-    <rect x="520" y="435" width="140" height="50" rx="6" fill="#fff" stroke="#b45309"/>
-    <text x="590" y="456">Summary and</text><text x="590" y="473">live assistant</text>
-    <rect x="370" y="500" width="290" height="35" rx="6" fill="#fff" stroke="#b45309"/>
-    <text x="515" y="522">Dubbing: one voice per speaker</text>
-    <!-- right column -->
+    <text x="515" y="133">WebSocket /ws, RoomManager</text><text x="515" y="151">in-memory rooms, WebRTC signaling relay</text>
+    <rect x="370" y="185" width="290" height="50" rx="6" fill="#fff" stroke="#b45309"/>
+    <text x="515" y="206">Speech to text</text><text x="515" y="223">Gemini transcribe (finals); Whisper small</text>
+    <rect x="370" y="255" width="290" height="70" rx="6" fill="#fff" stroke="#b45309"/>
+    <text x="515" y="276">Translation, once per language</text><text x="515" y="294">Gemini first (3 s deadline)</text><text x="515" y="312">fallback NLLB-200 600M, CTranslate2 int8</text>
+    <rect x="370" y="345" width="290" height="55" rx="6" fill="#fff" stroke="#b45309"/>
+    <text x="515" y="366">Fan-out to every reader</text><text x="515" y="384">speakers, stage, audience phones</text>
+    <rect x="370" y="420" width="140" height="50" rx="6" fill="#fff" stroke="#b45309"/>
+    <text x="440" y="441">Transcript store</text><text x="440" y="458">TXT, SRT, VTT</text>
+    <rect x="520" y="420" width="140" height="50" rx="6" fill="#fff" stroke="#b45309"/>
+    <text x="590" y="441">Summary and</text><text x="590" y="458">live assistant</text>
+    <rect x="370" y="490" width="290" height="40" rx="6" fill="#fff" stroke="#b45309"/>
+    <text x="515" y="515">Dubbing: one voice per speaker</text>
+    <rect x="370" y="548" width="290" height="50" rx="6" fill="#fff" stroke="#b45309"/>
+    <text x="515" y="569">Saved demo room "canli-demo"</text><text x="515" y="586">replays 5-language meeting, no models</text>
+
     <rect x="760" y="110" width="220" height="55" rx="6" fill="#fff" stroke="#6b7280"/>
-    <text x="870" y="131">Other speakers</text><text x="870" y="149">captions, camera tiles</text>
-    <rect x="760" y="195" width="220" height="45" rx="6" fill="#fff" stroke="#6b7280"/>
-    <text x="870" y="215">Stage (projector)</text><text x="870" y="232">two languages, QR, reactions</text>
+    <text x="870" y="131">Other speakers</text><text x="870" y="149">captions, camera, live voice</text>
+    <rect x="760" y="195" width="220" height="50" rx="6" fill="#fff" stroke="#6b7280"/>
+    <text x="870" y="216">Stage (projector)</text><text x="870" y="233">two languages, QR, reactions</text>
     <rect x="760" y="270" width="220" height="55" rx="6" fill="#fff" stroke="#6b7280"/>
     <text x="870" y="291">Audience phones</text><text x="870" y="309">scan QR, pick a language</text>
-    <rect x="760" y="430" width="220" height="45" rx="6" fill="#fff" stroke="#6b7280" stroke-dasharray="5 4"/>
-    <text x="870" y="449">Gemini API</text><text x="870" y="466">summary, assistant (optional)</text>
-    <rect x="760" y="495" width="220" height="45" rx="6" fill="#fff" stroke="#6b7280" stroke-dasharray="5 4"/>
-    <text x="870" y="514">ElevenLabs API</text><text x="870" y="531">speech synthesis (optional)</text>
+    <rect x="760" y="425" width="220" height="45" rx="6" fill="#fff" stroke="#6b7280" stroke-dasharray="5 4"/>
+    <text x="870" y="444">Gemini API</text><text x="870" y="461">translation, summary, assistant</text>
+    <rect x="760" y="490" width="220" height="45" rx="6" fill="#fff" stroke="#6b7280" stroke-dasharray="5 4"/>
+    <text x="870" y="509">ElevenLabs API</text><text x="870" y="526">speech synthesis (optional)</text>
   </g>
-
   <g stroke="#374151" stroke-width="1.6" fill="none" marker-end="url(#ar)">
-    <path d="M145 160 V185"/><path d="M145 235 V260"/>
-    <path d="M250 285 H310 V137 H370"/>
-    <path d="M515 165 V195"/><path d="M515 240 V270"/><path d="M515 325 V355"/>
-    <path d="M370 382 H250"/>
-    <path d="M660 382 H710 V292 H760"/>
-    <path d="M710 382 V217 H760" marker-end="url(#ar)"/>
-    <path d="M710 382 V137 H760"/>
-    <path d="M660 460 H760" stroke-dasharray="5 4"/>
-    <path d="M660 518 H760" stroke-dasharray="5 4"/>
+    <path d="M145 160 V180"/><path d="M145 230 V250"/>
+    <path d="M250 275 H310 V137 H370"/>
+    <path d="M515 165 V185"/><path d="M515 235 V255"/><path d="M515 325 V345"/>
+    <path d="M370 372 H250"/>
+    <path d="M660 372 H710 V297 H760"/>
+    <path d="M710 372 V220 H760"/>
+    <path d="M710 372 V137 H760"/>
+    <path d="M660 300 H690 V448 H760" stroke-dasharray="5 4"/>
+    <path d="M660 445 H690" stroke-dasharray="5 4" marker-end="none"/>
+    <path d="M660 510 H760" stroke-dasharray="5 4"/>
   </g>
-  <g stroke="#374151" stroke-width="1.6" fill="none" stroke-dasharray="6 4" marker-end="url(#ar)" marker-start="url(#ar)">
-    <path d="M145 60 V42 H950 V110"/>
+  <g stroke="#2563eb" stroke-width="1.8" fill="none" stroke-dasharray="6 4" marker-end="url(#ar)" marker-start="url(#ar)">
+    <path d="M145 70 V48 H950 V110"/>
   </g>
-  <g font-size="11.5" fill="#374151">
-    <text x="500" y="35" text-anchor="middle">Camera video: WebRTC peer to peer between speakers and stage, signaling relayed over /ws</text>
-    <text x="258" y="375" font-size="11">captions</text>
-    <text x="298" y="215" font-size="11" transform="rotate(-90 298 215)" text-anchor="middle">utterance</text>
+  <g font-size="11.5" fill="#1d4ed8">
+    <text x="508" y="40" text-anchor="middle">Camera video and live voice: WebRTC peer to peer (audio mesh and video mesh), signaling relayed over /ws</text>
+  </g>
+  <g font-size="11" fill="#374151">
+    <text x="280" y="268">utterance</text>
+    <text x="285" y="364">captions</text>
   </g>
 </svg>

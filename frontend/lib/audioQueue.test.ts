@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { AudioQueue, toDataUrl } from "@/lib/audioQueue";
+import { AudioQueue, pendingClips, toDataUrl } from "@/lib/audioQueue";
 
 /** A fake `play` whose clips finish only when the test says so. */
 function fakePlayer() {
@@ -88,5 +88,13 @@ describe("AudioQueue now playing (T-45)", () => {
     queue.enqueue("a");
     expect(seen).toEqual([null]);
     expect(player.calls).toEqual(["a"]);
+  });
+});
+
+describe("pendingClips", () => {
+  it("keeps only the newest clip when several piled up", () => {
+    expect(pendingClips(["a", "b", "c"])).toEqual(["c"]);
+    expect(pendingClips(["a"])).toEqual(["a"]);
+    expect(pendingClips([])).toEqual([]);
   });
 });

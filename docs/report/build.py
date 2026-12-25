@@ -17,7 +17,7 @@ th{background:#e8e8e8}
 code{font-family:Menlo,monospace;font-size:8.6pt;background:#f1f1f1;padding:0 2pt}
 img{max-width:100%;display:block;margin:6pt auto;border:1px solid #ccc}
 img[src$=".svg"]{border:none;max-height:none;width:100%}
-figure.fig{margin:8pt 0;break-inside:avoid;text-align:center}figure.fig img{max-height:64mm;width:auto}
+figure.fig{margin:8pt 0;break-inside:avoid;text-align:center}figure.fig img{max-height:62mm;width:auto}
 .keep{margin-top:4pt}ol{font-size:8.6pt}ol li{margin-bottom:1pt}.pb{break-after:page}
 .title-page{text-align:center;padding-top:50mm}
 .title-page .course{font-size:14pt;letter-spacing:.08em;text-transform:uppercase;color:#444}
@@ -29,7 +29,8 @@ figure.fig{margin:8pt 0;break-inside:avoid;text-align:center}figure.fig img{max-
 .team li{margin:3pt 0}
 .title-page .date{margin-top:30pt;font-size:12pt;text-align:center}.repo{font-size:10pt;color:#555;text-align:center}
 .figrow{display:flex;gap:14pt;align-items:flex-start;justify-content:center;break-inside:avoid}
-.figrow figure{margin:0;flex:1}.figrow figure.narrow{flex:0 0 22%}.figrow figure img{max-height:60mm;width:auto}
+.figrow figure{margin:0;flex:1}.figrow figure.narrow{flex:0 0 22%}.figrow figure img{max-height:66mm;width:auto}
+figure.fig img[src$='.svg']{width:100%;max-height:none}
 figcaption{font-size:9pt;color:#333;text-align:center}
 '''
 html=f'<!doctype html><html lang="en"><head><meta charset="utf-8"><title>Voice Translation Meeting Assistant - SENG 481 report</title><style>{css}</style></head><body>{body}</body></html>'

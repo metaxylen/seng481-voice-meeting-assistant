@@ -1,14 +1,15 @@
 "use client";
 
 import { useEffect, useId, useRef, useState, type ReactNode } from "react";
-import { AssistantIcon, CloseIcon, EndIcon, MoreIcon, OriginalIcon, TextSizeIcon, TranscriptIcon } from "@/components/cinema/icons";
+import { CHAT_OPENER } from "@/components/cinema/ChatPanel";
+import { AssistantIcon, ChatIcon, CloseIcon, EndIcon, MoreIcon, OriginalIcon, TextSizeIcon, TranscriptIcon } from "@/components/cinema/icons";
 import { CAPTION_SIZES, type CaptionSize } from "@/lib/captionSize";
 
 /**
  * The small floating cluster at the bottom: caption size, transcript, mic, camera, AI notes,
- * original words, zen, shortcuts, end. On phones the row must stay inside its pill from 320 px
- * (see lib/dockFit.ts), so caption size and original words live in a More menu there, and zen
- * and shortcuts (keyboard-only) are hidden. The keyboard shortcuts work on every size.
+ * chat, original words, zen, shortcuts, end. On phones the row must stay inside its pill from
+ * 320 px (see lib/dockFit.ts), so caption size, chat and original words live in a More menu
+ * there, and zen and shortcuts (keyboard-only) are hidden. The keyboard shortcuts work on every size.
  */
 export function ControlDock({
   mic,
@@ -21,6 +22,9 @@ export function ControlDock({
   assistantOpen,
   onAssistant,
   assistantFresh,
+  chatOpen,
+  onChat,
+  chatUnread,
   showOriginal,
   onShowOriginal,
   zenMode,
@@ -42,6 +46,10 @@ export function ControlDock({
   onAssistant: () => void;
   /** New notes since the panel was last open: a small amber dot. */
   assistantFresh: boolean;
+  /** The translated text chat (T-60) and how many messages from others came in while it was closed. */
+  chatOpen: boolean;
+  onChat: () => void;
+  chatUnread: number;
   showOriginal: boolean;
   onShowOriginal: () => void;
   /** Hide top bar and people strip to focus solely on live captions. */
@@ -115,6 +123,18 @@ export function ControlDock({
         </button>
         <button
           type="button"
+          onClick={onChat}
+          aria-pressed={chatOpen}
+          aria-label={chatUnread > 0 && !chatOpen ? `Chat (${chatUnread} new)` : "Chat"}
+          title="Chat (C)"
+          className="dock-btn dock-btn-desktop relative"
+          {...{ [CHAT_OPENER]: "" }}
+        >
+          <ChatIcon />
+          {chatUnread > 0 && !chatOpen ? <UnreadBadge count={chatUnread} /> : null}
+        </button>
+        <button
+          type="button"
           onClick={onShowOriginal}
           aria-pressed={showOriginal}
           aria-label="Show original words"
@@ -128,6 +148,9 @@ export function ControlDock({
           onCaptionSize={onCaptionSize}
           showOriginal={showOriginal}
           onShowOriginal={onShowOriginal}
+          chatOpen={chatOpen}
+          onChat={onChat}
+          chatUnread={chatUnread}
         />
         <button
           type="button"
@@ -240,16 +263,34 @@ function CaptionSizeMenu({
 }
 
 /** Phones only: caption size and "Show original words" in one small menu, so the dock fits at 320 px. */
+/** The amber count on a dock button: new messages since the panel was last open. */
+function UnreadBadge({ count }: { count: number }) {
+  return (
+    <span
+      aria-hidden="true"
+      className="absolute -right-0.5 -top-0.5 flex h-5 min-w-5 items-center justify-center rounded-full bg-amber px-1 text-[0.75rem] font-bold leading-none text-page"
+    >
+      {count > 99 ? "99+" : count}
+    </span>
+  );
+}
+
 function MoreMenu({
   captionSize,
   onCaptionSize,
   showOriginal,
   onShowOriginal,
+  chatOpen,
+  onChat,
+  chatUnread,
 }: {
   captionSize: CaptionSize;
   onCaptionSize: (size: CaptionSize) => void;
   showOriginal: boolean;
   onShowOriginal: () => void;
+  chatOpen: boolean;
+  onChat: () => void;
+  chatUnread: number;
 }) {
   const [open, setOpen] = useState(false);
   const root = useRef<HTMLDivElement>(null);
@@ -277,12 +318,15 @@ function MoreMenu({
         type="button"
         aria-expanded={open}
         aria-controls={id}
-        aria-label="More controls"
+        aria-label={chatUnread > 0 && !chatOpen ? `More controls (${chatUnread} new chat messages)` : "More controls"}
         title="More controls"
         onClick={() => setOpen((o) => !o)}
-        className="dock-btn"
+        className="dock-btn relative"
       >
         <MoreIcon />
+        {chatUnread > 0 && !chatOpen ? (
+          <span aria-hidden="true" className="live-dot absolute right-1 top-1 size-2.5 rounded-full bg-amber" />
+        ) : null}
       </button>
       {open ? (
         <div id={id} role="group" aria-label="More controls" className="glass glass-solid panel-up dock-more-panel">
@@ -318,6 +362,27 @@ function MoreMenu({
           >
             <OriginalIcon className="size-5" />
             Show original words
+          </button>
+          <button
+            type="button"
+            aria-pressed={chatOpen}
+            onClick={() => {
+              setOpen(false);
+              onChat();
+            }}
+            className={
+              "flex min-h-11 items-center justify-center gap-2 rounded-full px-4 text-base font-semibold transition-colors " +
+              (chatOpen ? "bg-fg text-page" : "text-soft hover:bg-white/10 hover:text-fg")
+            }
+            {...{ [CHAT_OPENER]: "" }}
+          >
+            <ChatIcon className="size-5" />
+            Chat
+            {chatUnread > 0 && !chatOpen ? (
+              <span className="rounded-full bg-amber px-1.5 text-[0.75rem] font-bold leading-5 text-page">
+                {chatUnread > 99 ? "99+" : chatUnread} new
+              </span>
+            ) : null}
           </button>
         </div>
       ) : null}

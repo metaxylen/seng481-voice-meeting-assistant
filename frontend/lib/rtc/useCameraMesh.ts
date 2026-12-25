@@ -15,6 +15,7 @@ import type {
   PeerState,
   UseCameraMesh,
 } from "@/lib/rtc/contract";
+import { isVoiceEvent } from "@/lib/rtc/voice";
 import { buildIceServers } from "@/lib/rtc/iceServers";
 import {
   createCameraMesh,
@@ -251,7 +252,7 @@ export const useCameraMesh: UseCameraMesh = (room: CameraRoomInput, options = {}
     mesh.setRoster(rosterRef.current);
     const unsubscribe = subscribe((event) => {
       if (event.type === "camera_limit") onLimitRef.current();
-      else mesh.handleEvent(event);
+      else if (!isVoiceEvent(event)) mesh.handleEvent(event); // live voice has its own mesh
     });
     const stream = streamRef.current;
     if (stream) {

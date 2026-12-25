@@ -147,3 +147,21 @@ def test_joined_carries_room_start_time(app, client):
         second = b.receive_json()
         room = app.state.services.rooms.get("demo")
         assert first["started_at"] == second["started_at"] == room.created_at
+
+
+def test_join_ended_empty_room_starts_a_fresh_meeting(app, client):
+    app.state.services.rooms.get_or_create("again").ended = True
+    with client.websocket_connect("/ws") as ws:
+        ws.send_json(join_msg(room="again"))
+        assert ws.receive_json()["type"] == "joined"
+
+
+def test_demo_room_cannot_be_ended(app, client):
+    with client.websocket_connect("/ws") as ws:
+        ws.send_json(join_msg(room="canli-demo"))
+        ws.receive_json()
+        ws.receive_json()
+        ws.send_json({"type": "end_meeting"})
+        ws.send_json({"type": "ping"})
+    room = app.state.services.rooms.get("canli-demo")
+    assert room is None or not room.ended

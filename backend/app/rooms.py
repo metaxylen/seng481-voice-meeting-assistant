@@ -47,6 +47,19 @@ class TranscriptEntry:
     ts: float
 
 
+@dataclass
+class ChatEntry:
+    """A chat message (T-60) and its translations so far (language -> text; missing = not yet)."""
+
+    chat_id: str
+    participant_id: str
+    name: str
+    source_language: str
+    original: str
+    translations: dict[str, str]
+    ts: float
+
+
 class RoomError(Exception):
     def __init__(self, code: ErrorCode, message: str):
         super().__init__(message)
@@ -59,6 +72,9 @@ class Room:
     room_id: str
     participants: dict[str, Participant] = field(default_factory=dict)
     entries: list[TranscriptEntry] = field(default_factory=list)
+    # Text chat (T-60), oldest first, capped at MAX_CHAT_HISTORY.
+    chat: list[ChatEntry] = field(default_factory=list)
+    chat_next_id: int = 1
     ended: bool = False
     last_activity: float = field(default_factory=time.time)
     # When the room was created: subtitle files (T-47) and the meeting clock (T-48) count from here.
@@ -177,6 +193,9 @@ class RoomManager:
 
     def get(self, room_id: str) -> Room | None:
         return self._rooms.get(room_id)
+
+    def delete(self, room_id: str) -> None:
+        self._rooms.pop(room_id, None)
 
     def delete_if_empty(self, room_id: str) -> None:
         room = self._rooms.get(room_id)

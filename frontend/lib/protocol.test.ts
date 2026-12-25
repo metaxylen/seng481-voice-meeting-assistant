@@ -1,10 +1,12 @@
 import { describe, expect, it } from "vitest";
 import {
+  buildChatMessage,
   buildCameraMessage,
   buildEndMeetingMessage,
   buildJoinMessage,
   buildLeaveMessage,
   buildReactMessage,
+  buildTtsMessage,
   buildRtcMessage,
   buildTestUtteranceMessage,
   buildUtteranceMessage,
@@ -228,5 +230,40 @@ describe("camera and WebRTC signaling messages (T-49)", () => {
       to: "p_4",
       candidate,
     });
+  });
+});
+
+describe("buildTtsMessage", () => {
+  it("is the tts message the server expects", () => {
+    expect(JSON.parse(buildTtsMessage(true))).toEqual({ type: "tts", on: true });
+  });
+});
+
+describe("chat messages (T-60)", () => {
+  const chat = {
+    type: "chat",
+    id: "c_1",
+    participant_id: "p_1",
+    name: "Ayse",
+    source_language: "tr",
+    original: "Merhaba",
+    text: "Hello",
+    target_language: "en",
+    translated: true,
+    ts: 1700000000,
+  };
+
+  it("parses a chat message", () => {
+    expect(parseServerMessage(JSON.stringify(chat))).toEqual(chat);
+  });
+
+  it("rejects a chat message with a missing or wrong field", () => {
+    expect(parseServerMessage(JSON.stringify({ ...chat, text: 5 }))).toBeNull();
+    expect(parseServerMessage(JSON.stringify({ ...chat, translated: "yes" }))).toBeNull();
+    expect(parseServerMessage(JSON.stringify({ ...chat, original: undefined }))).toBeNull();
+  });
+
+  it("builds the client chat message", () => {
+    expect(JSON.parse(buildChatMessage("  hi  "))).toEqual({ type: "chat", text: "hi" });
   });
 });

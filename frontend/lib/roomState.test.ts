@@ -160,3 +160,39 @@ describe("roomReducer cameras (T-49)", () => {
     for (const msg of events) expect(roomReducer(s, { type: "server", msg })).toBe(s);
   });
 });
+
+describe("chat (T-60)", () => {
+  const chat = (id: string) => ({
+    type: "chat" as const,
+    id,
+    participant_id: "p_2",
+    name: "Bob",
+    source_language: "en",
+    original: "Hello",
+    text: "Merhaba",
+    target_language: "tr",
+    translated: true,
+    ts: 1,
+  });
+  const joined = {
+    type: "joined" as const,
+    participant_id: "p_1",
+    room_id: "r",
+    participants: [],
+  };
+
+  it("adds messages once and clears them on a new join", () => {
+    let state = roomReducer(initialRoomState, { type: "server", msg: chat("c_1") });
+    state = roomReducer(state, { type: "server", msg: chat("c_1") });
+    expect(state.chat.map((m) => m.id)).toEqual(["c_1"]);
+    state = roomReducer(state, { type: "server", msg: joined });
+    expect(state.chat).toEqual([]);
+  });
+
+  it("counts chat_limit without the red error banner", () => {
+    const limit = { type: "error" as const, code: "chat_limit", message: "slow down", utterance_id: null };
+    const state = roomReducer(initialRoomState, { type: "server", msg: limit });
+    expect(state.chatLimited).toBe(1);
+    expect(state.error).toBeNull();
+  });
+});

@@ -11,7 +11,7 @@ import base64
 import json
 import logging
 import time
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from pathlib import Path
 
 from app.protocol import (
@@ -44,6 +44,7 @@ class Turn:
     texts: dict[str, str]
     duration_s: float
     gap_s: float
+    audio_s: dict[str, float] = field(default_factory=dict)  # clip length by "orig" or language
 
 
 class Recording:
@@ -52,7 +53,7 @@ class Recording:
         self.room_id: str = data["room_id"]
         self.speakers: list[dict] = data["speakers"]
         self.turns = [
-            Turn(t["speaker"], t["language"], t["texts"], t["duration_s"], t["gap_s"])
+            Turn(t["speaker"], t["language"], t["texts"], t["duration_s"], t["gap_s"], t.get("audio_s", {}))
             for t in data["turns"]
         ]
         self._audio_dir = audio_dir
@@ -147,14 +148,27 @@ class DemoReplayer:
             )
             if speaker is None:
                 return False
+            # One timeline per turn: speaking on, caption and voice at the same moment, speaking
+            # stays on while the clip plays, then off and a short gap before the next turn.
             await self._broadcast_speaking(room, speaker, True)
-            ok = await self._sleep(room, turn.duration_s)
-            if ok:
-                await self._deliver(room, speaker, index, turn, f"demo-{round_no}-{index}")
+            await self._deliver(room, speaker, index, turn, f"demo-{round_no}-{index}")
+            ok = await self._sleep(room, self._hold(room, turn))
             await self._broadcast_speaking(room, speaker, False)
             if not ok or not await self._sleep(room, turn.gap_s):
                 return False
         return True
+
+    def _hold(self, room: Room, turn: Turn) -> float:
+        """How long the speaker stays "speaking": the longest clip a read-aloud listener is
+        hearing for this turn (their dub, or the original for the speaker's language), and at
+        least the original. The caption and the voice arrive together at the start, so the
+        speaking light, caption and sound all end together and the next turn starts after."""
+        clips = [
+            turn.audio_s.get("orig" if p.language == turn.language else p.language, 0.0)
+            for p in self._real(room)
+            if p.tts and not p.stage
+        ]
+        return max([turn.duration_s, *clips])
 
     async def _broadcast_speaking(self, room: Room, speaker: Participant, active: bool) -> None:
         message = SpeakingStatusMessage(

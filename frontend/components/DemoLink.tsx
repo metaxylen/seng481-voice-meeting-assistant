@@ -1,9 +1,10 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { saveJoinInfo } from "@/lib/session";
+import { DEMO_ROOM_ID, saveJoinInfo } from "@/lib/session";
 
-export const DEMO_ROOM_ID = "canli-demo";
+export { DEMO_ROOM_ID };
+
 
 /** Reads the form's language (or the browser's) and name (or a guest name) and opens the demo room. */
 export function DemoLink() {
