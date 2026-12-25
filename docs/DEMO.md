@@ -180,6 +180,28 @@ Speaker positions: laptop in the middle, Speaker TR on the left (left window), S
 
 Timing notes from the rehearsals: per line ____ s on average, slowest line ____ s, End meeting to summary ____ s.
 
+### Automated rehearsal, T-55 (2026-12-18, agent, no humans)
+
+Run by an AI agent on one MacBook Pro (Apple M4 Pro, macOS 27.2.1), `scripts/demo.sh --local` from a fresh worktree of `origin/main` (commit `f69d115`), **real models** (`MOCK_MODELS=0`, `WHISPER_MODEL=small`, real keys from `backend/.env`), custom ports 3045/3046/8045, driven by headless Chrome 159 over the DevTools protocol with Chrome's fake camera. The speaker's "microphone" was a synthesized Turkish sentence ("Günaydın, toplantıyı başlatalım.", macOS `say`) injected as the microphone stream (Chrome's fake-audio-file flag gave no usable speech). Whole driven run: about 85 s (a shortened flow, not the 3:00 script). Raw screenshots: `docs/screenshots/T-55/`. A silent recording of this run (1920x1080 H.264, 83 s, 3.5 MB, beat labels burned in) is embedded in the hidden last slide, "Backup demo", of `docs/presentation/SENG481-Meeting-Translate.pptx`; the PDF copy does not contain it. This run predates later changes on `main` (speech recognition #83, live voice between participants #82, demo room audio #78, text chat #101, lobby preview #95) and was not repeated on the current `main`.
+
+| Beat | What ran | Result |
+| --- | --- | --- |
+| Home, "Watch a live demo" | opened the recorded room `canli-demo` and watched 12 s | PASS: 6 people, replayed captions, `02-recorded-room.jpg` |
+| Stage page, `canli-demo`, 1920x1080 | `/room/canli-demo/stage` with the QR card | PASS: `03-stage-recorded.jpg` |
+| Join live room `demo-t55r7` (Serenay, TR) and a second tab (Doruk, EN) | join form, ready screen, "Skip test", room | PASS, about 7 s from "Join room" click to the room |
+| Camera on | press **V** | PASS: fake camera tile, `06-room-camera.jpg`; stage showed Serenay's face above the captions in the video |
+| Spoken line, real Whisper + NLLB | the Turkish sentence | PASS: the caption "Günaydın, toplantıyı başlatalım." and the translation "Good morning, let's start the meeting." appeared 4.0 s after the microphone was opened (polled every 0.5 s); Doruk's tab and the stage showed both, `08-stage-live.jpg` |
+| End meeting | red button, **End for everyone** | PASS: recap with summary, 1 action item, numbers; under 1 s after the click (polled every 0.3 s); `09-recap.jpg` |
+
+Glitches seen:
+
+1. Reusing a room name after its meeting ended gives "This meeting has ended. Use a new room name for a new meeting." (designed behaviour, listed in "If something fails"): use a fresh `demo-N` for every run. Cost this run two failed attempts.
+2. The first two driven attempts produced no caption at all because Chrome's fake audio file flag delivered no speech; test-harness issue, not an app bug.
+3. The stage page of a live room keeps showing "Nobody has joined from a phone" (no phone joined in this run); the stage did not switch to a recap when the meeting ended (only the room tabs did). Not verified whether that is intended.
+4. The log above names one injected sentence, but the recap in `09-recap.jpg` counts 3 utterances and 9 words in 13 s, and `08-stage-live.jpg` shows an earlier Serenay entry fading above the current caption. The cause was not investigated.
+
+NOT TESTED (needs people or devices): a real projector, real phones (iPhone Safari, Android Chrome) through the QR, reactions from phones on the stage, the assistant question, two laptops, venue Wi-Fi, the Cloudflare tunnel, ElevenLabs read-aloud audio, live human presenters and real voices, the full 3:00 script with all five lines in both directions, the failure drill, the second rehearsal, per-beat stopwatch timings by a human, camera checks on real devices (`docs/CAMERA-CHECK.md` M-1, M-6, M-9 to M-15).
+
 Camera rehearsal log (T-51; the rehearsals need the real team on real devices, nothing here was filled in by an agent):
 
 | Run | Date | Room | Who ran it | Real duration (limit 3:10) | What went wrong |
@@ -194,7 +216,7 @@ Failure drill "camera dies live" (do it once, with a stopwatch): date ____, time
 Two recordings, both kept **outside git** (no video goes into the repo):
 
 1. **Offline UI recording (exists).** A 67-second screen recording of the demo-mode room (`/room/demo?demo=1`, scripted fake meeting, no backend and no models): join screen filled in, captions arriving, a microphone tap, End meeting twice, the recap with summary, action items and Download transcript. It shows the screens only, not a real translation. MP4 (H.264, 1280x760, about 1 MB) plus a 34-second GIF of the same run. Copy both onto the USB stick: path on the stick `____`. A third, short recording (to make) shows the stage switching between two speakers.
-2. **Real run recording (still to make; it must now include the camera beat).** One good rehearsal run with real models, with the camera beat, recorded with the system screen recorder (Windows: Win+Alt+R in Xbox Game Bar; macOS: Cmd+Shift+5). This is the one to play if the live demo fails. Path on the laptop `____`, copy on the USB stick `____`.
+2. **Real run recording (still to make; it must now include the camera beat).** One good rehearsal run with real models, with the camera beat, recorded with the system screen recorder (Windows: Win+Alt+R in Xbox Game Bar; macOS: Cmd+Shift+5). This is the one to play if the live demo fails. Until it exists, the silent automated T-55 recording (fake camera, synthesized voice) in the hidden last slide of the PowerPoint deck is the stand-in. Path on the laptop `____`, copy on the USB stick `____`.
 
 ## Morning checklist
 
